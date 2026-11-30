@@ -162,7 +162,7 @@ function P.RunDialog(id, target, presets)
 			getters[i] = function() local _, d = ctl:GetSelected() return d or "" end
 		elseif a.t == "choice" and a.opt then
 			local opts = {}
-			for _, o in ipairs(a.opt) do opts[#opts + 1] = { o, o } end
+			for _, o in ipairs(a.opt) do opts[#opts + 1] = { o, P.L("ch_" .. o, nil, o) } end
 			ctl = UI.Combo(sc, opts, pre or a.opt[1])
 			getters[i] = function() local _, d = ctl:GetSelected() return d or "" end
 		elseif a.t == "bool" then
@@ -231,15 +231,26 @@ end
 -- List of actions for a player, used by the players tab, scoreboard and right-click menus.
 -- Each action has a group (grp) so the players tab can show them in sections,
 -- and toggles carry their current state (on) so their button lights up.
-P.QuickGroups = { "move", "state", "life", "punish", "manage" }
+P.QuickGroups = { "move", "state", "life", "ttt", "punish", "manage" }
 
 -- the networked states the quick actions depend on (the players tab rebuilds its
 -- buttons when this string changes)
 local STATE_KEYS = { "pr_frozen", "pr_muted", "pr_gagged", "pr_jailed", "pr_god", "pr_cloak" }
+-- TTT: out of the round as far as this client may know (a missing player still
+-- looks alive to the living, so the buttons never give a death away)
+function P.TTTOut(ply)
+	if ScoreGroup then return ScoreGroup(ply) ~= (GROUP_TERROR or 1) end
+	return not ply:Alive()
+end
+
 function P.QuickState(ply)
 	if not IsValid(ply) then return "" end
 	local out = {}
 	for i, k in ipairs(STATE_KEYS) do out[i] = ply:GetNW2Bool(k) and "1" or "0" end
+	-- TTT: in / out of the round and pending slays change the TTT buttons
+	if P.IsTTT and P.IsTTT() then
+		out[#out + 1] = (P.TTTOut(ply) and "d" or "a") .. ply:GetNW2Int("pr_slaynr", 0) .. (ply:GetNW2Bool("pr_fspec", false) and "s" or "")
+	end
 	return table.concat(out)
 end
 
@@ -286,6 +297,41 @@ function P.QuickActions(ply)
 	add("strip", P.L("qa_strip"), "wrench", nil, true)
 	add("clearprops", P.L("qa_clearprops"), "hammer", nil, true)
 
+	-- TTT: revive, slay next round, role, karma, credits, spectator mode
+	if P.IsTTT and P.IsTTT() then
+		grp = "ttt"
+		if P.TTTOut(ply) then add("revive", P.L("qa_revive"), "heart_plus") end
+		add("slaynr", P.L("qa_slaynr"), "skull", function()
+			UI.Form(P.L("qa_slaynr") .. ": " .. ply:Nick(), {
+				{ "n", "number", P.L("arg_rounds"), 1 },
+				{ "reason", "text", P.L("arg_reason"), "" },
+			}, function(v) P.RunCmd("slaynr", { t, tostring(math.Clamp(math.floor(v.n or 1), 1, 20)), v.reason }) end)
+		end, true)
+		if ply:GetNW2Int("pr_slaynr", 0) > 0 then add("unslaynr", P.L("qa_unslaynr"), "undo") end
+		add("forcerole", P.L("qa_forcerole"), "badge", function()
+			UI.Form(P.L("qa_forcerole") .. ": " .. ply:Nick(), {
+				{ "role", "choice", P.L("arg_role"), "traitor", { { "traitor", P.L("role_traitor") }, { "detective", P.L("role_detective") }, { "innocent", P.L("role_innocent") } } },
+				{ "when", "choice", P.L("arg_when"), "now", { { "now", P.L("ch_now") }, { "next", P.L("ch_next") } } },
+			}, function(v) P.RunCmd("forcerole", { t, v.role or "traitor", v.when or "now" }) end)
+		end)
+		add("karma", P.L("qa_karma"), "scale", function()
+			local cur = ply.GetBaseKarma and math.Round(ply:GetBaseKarma()) or 1000
+			UI.Form(P.L("qa_karma") .. ": " .. ply:Nick(), { { "n", "number", P.L("arg_amount"), cur } }, function(v)
+				if v.n then P.RunCmd("karma", { t, tostring(math.max(0, math.floor(v.n))) }) end
+			end)
+		end)
+		add("credits", P.L("qa_credits"), "coin_plus", function()
+			UI.Form(P.L("qa_credits") .. ": " .. ply:Nick(), { { "n", "number", P.L("arg_amount"), 1 } }, function(v)
+				P.RunCmd("credits", { t, tostring(math.floor(v.n or 1)) })
+			end)
+		end)
+		if ply:GetNW2Bool("pr_fspec", false) then
+			add("unforcespec", P.L("qa_unforcespec"), "eye_ok", nil, false, true)
+		else
+			add("forcespec", P.L("qa_forcespec"), "eye")
+		end
+	end
+
 	grp = "punish"
 	add("slay", P.L("qa_slay"), "skull", nil, true)
 	if not ply:IsBot() then
@@ -328,6 +374,7 @@ end
 -- scoreboard card and the user sheet.
 P.QuickGroupStyle = {
 	move = { col = "sky", icon = "portal" },
+	ttt = { col = "crimson", icon = "crosshair" },
 	state = { col = "bronze", icon = "gear" },
 	life = { col = "laurel", icon = "heart" },
 	punish = { col = "crimson", icon = "hammer" },

@@ -17,7 +17,7 @@ local P = Praetor
 
 P.Commands = P.Commands or {}
 P.Aliases = P.Aliases or {}
-P.Categories = { "moderation", "teleport", "player", "fun", "chat", "users", "server", "darkrp", "custom", "addons" }
+P.Categories = { "moderation", "teleport", "player", "fun", "chat", "users", "server", "darkrp", "ttt", "custom", "addons" }
 
 -- One pixel icon per built-in command (materials/praetor/icons). The "_ok",
 -- "_no", "_plus", "_minus", "_id" and "_snow" versions carry a small seal in the
@@ -43,12 +43,14 @@ P.CmdIcons = {
 	setjob = "brief", jobban = "brief_no", unjobban = "brief_ok", whitelist = "brief_plus", unwhitelist = "brief_minus",
 	rpdemote = "chevdown", setmoney = "coin", addmoney = "coin_plus", rpname = "pen", arrest = "cuffs",
 	unarrest = "cuffs_ok", wanted = "target", unwanted = "target_no", license = "license", unlicense = "license_no",
+	slaynr = "skull", unslaynr = "undo", forcerole = "badge", karma = "scale", revive = "heart_plus",
+	forcespec = "eye", unforcespec = "eye_ok", credits = "coin_plus", roundrestart = "reload",
 }
 
 -- fallback by category (commands from other addons without an icon)
 P.CatIcons = {
 	moderation = "hammer", teleport = "portal", player = "user", fun = "rocket", chat = "bubble",
-	users = "crown", server = "gear", darkrp = "brief", custom = "wrench", addons = "box",
+	users = "crown", server = "gear", darkrp = "brief", ttt = "crosshair", custom = "wrench", addons = "box",
 }
 
 function P.CmdIcon(id)
@@ -323,6 +325,7 @@ if SERVER then
 	addType("choice", {
 		parse = function(_, str, arg)
 			local low = str:lower()
+			if arg.alias and arg.alias[low] then return arg.alias[low] end
 			for _, o in ipairs(arg.options or {}) do
 				if o:lower() == low then return o end
 			end
@@ -407,6 +410,16 @@ if SERVER then
 					local okType = nxt and nxt.type ~= "player" and nxt.type ~= "offline" and (nxt.type ~= "text" or arg.self_default == true)
 					if nt and okType and nt.parse(caller, raw, nxt) ~= nil then
 						out[i] = selfValue(caller, arg)
+						shifted = true
+					end
+				end
+				-- an optional value that may be left out (only where the command says so,
+				-- never a ban time): "!slaynr bob rdm" is bob, 1 round, "rdm"
+				if v == nil and not shifted and arg.optional and arg.skippable then
+					local nxt = def.args[i + 1]
+					local nt = nxt and P.ArgTypes[nxt.type]
+					if nt and nt.parse(caller, raw, nxt) ~= nil then
+						if istable(arg.default) then out[i] = table.Copy(arg.default) else out[i] = arg.default end
 						shifted = true
 					end
 				end

@@ -265,6 +265,10 @@ P.AddTab("logs", {
 			if not IsValid(tbl) then return end
 			tbl:Clear()
 			pager:SetPage(d.page or 0, #d.rows > 0)
+			if d.locked and not state.lockedSaid then
+				state.lockedSaid = true
+				P.Toast(P.L("log_ttt_locked"), P.L("log_ttt_locked_d"), "warn", 6)
+			end
 			if #d.rows == 0 then tbl:Empty(P.L("log_none"), "scroll", P.L("log_none_hint")) return end
 			for _, r in ipairs(d.rows) do addRow(r) end
 		end)

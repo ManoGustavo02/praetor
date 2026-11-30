@@ -185,6 +185,10 @@ P.Defaults = {
 	-- darkrp
 	rp_blacklist_kick = true,       -- move players out of a job when they get blacklisted
 	rp_wl_bypass = true,            -- owners and ranks with job_wl_bypass ignore restricted jobs
+	-- ttt
+	ttt_fair = true,                -- staff alive in a round don't see its logs, the ESP or ghosts
+	ttt_slay_announce = true,       -- tell everyone when !slaynr slays someone
+	ttt_tags = true,                -- TAB: players can tag others (friend, suspect, kill...)
 
 	-- automod (like Discord's): blocked words, exceptions and a filter for GIF / image links
 	automod             = true,

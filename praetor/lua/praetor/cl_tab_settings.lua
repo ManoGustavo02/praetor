@@ -127,6 +127,11 @@ local SECTIONS = {
 		{ "rp_blacklist_kick", "bool" },
 		{ "rp_wl_bypass", "bool" },
 	} },
+	{ "ttt", {
+		{ "ttt_fair", "bool" },
+		{ "ttt_slay_announce", "bool" },
+		{ "ttt_tags", "bool" },
+	} },
 }
 
 local function send(k, v)
@@ -396,7 +401,7 @@ P.AddTab("settings", {
 
 		if P.MyHas("settings") then
 			for _, sec in ipairs(SECTIONS) do
-				if sec[1] ~= "darkrp" or P.IsDarkRP() then
+				if (sec[1] ~= "darkrp" or P.IsDarkRP()) and (sec[1] ~= "ttt" or P.IsTTT()) then
 					anchors[sec[1]] = UI.Section(sc, P.L("setsec_" .. sec[1]), P.L("setsecd_" .. sec[1], nil, ""))
 					navBtn(sec[1], P.L("setsec_" .. sec[1]))
 					if sec[1] == "anticrash" then

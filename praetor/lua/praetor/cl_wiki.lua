@@ -596,6 +596,51 @@ pt = { title = "DarkRP e comandos personalizados", sub = "Indo além", blocks = 
 	{ "p", "A aba Comandos Personalizados cria comandos novos com blocos, sem código: dê um nome, escolha quem pode usar e arraste ações (teleportar, dar arma, mandar mensagem, se, para cada...). Eles funcionam no chat como qualquer outro comando." },
 } } },
 
+-- ==================================================================== ttt
+{ id = "ttt", icon = "crosshair",
+en = { title = "TTT", sub = "Trouble in Terrorist Town (and TTT2)", blocks = {
+	{ "p", "In TTT the TAB, the logs and the chat follow the rules of the round: nothing shows a role or a death that you could not know." },
+	{ "h", "The TAB" },
+	{ "b", {
+		"Groups like TTT's own: terrorists, missing in action, confirmed dead and spectators. Missing players look alive to whoever is alive.",
+		"Your role, traitors you know and detectives show with their colour. Columns: score, deaths, karma (red when low) and ping. At the top: round, time left and rounds until the map changes.",
+		"Click a player and use \"Tag\" to mark them as friend, suspect, avoid, kill or missing. Only you see it, in the TAB and under the crosshair. It is cleared every round.",
+		"A skull next to the name: the player has a slay waiting for the next round.",
+	} },
+	{ "h", "Commands" },
+	{ "b", {
+		"!slaynr <player> [rounds] [reason]: slays at the start of the next round(s). Works on players who left: it waits for them. The player becomes innocent first, so the round keeps its traitors. !unslaynr cancels.",
+		"!forcerole <player> <traitor|detective|innocent> [now|next]: changes the role now or in the next round (trading with someone, so the number of traitors stays the same).",
+		"!revive <player> [body|spawn]: brings a dead player back during the round, standing where the body was.",
+		"!karma <player> [amount], !credits <player> [amount], !forcespec / !unforcespec (AFK players), !roundrestart.",
+		"The same actions are in the TTT section of the player card (TAB and Players tab).",
+	} },
+	{ "tip", "Role changes and credits only show in the chat of staff who are not playing the round." },
+	{ "h", "Fair play" },
+	{ "p", "Settings > TTT > \"Fair play for alive staff\": staff who are alive in a round don't see the logs of that round, the ESP or invisible players until they die or the round ends." },
+} },
+pt = { title = "TTT", sub = "Trouble in Terrorist Town (e TTT2)", blocks = {
+	{ "p", "No TTT o TAB, os logs e o chat seguem as regras da rodada: nada mostra um papel ou uma morte que você não poderia saber." },
+	{ "h", "O TAB" },
+	{ "b", {
+		"Grupos iguais aos do próprio TTT: terroristas, desaparecidos, mortos confirmados e espectadores. Quem está vivo vê os desaparecidos como vivos.",
+		"O seu papel, os traidores que você conhece e os detetives aparecem com a cor deles. Colunas: pontos, mortes, karma (vermelho quando baixo) e ping. No topo: a rodada, o tempo que falta e as rodadas até trocar o mapa.",
+		"Clique num jogador e use \"Marcação\" para marcar como amigo, suspeito, evitar, matar ou sumido. Só você vê, no TAB e embaixo da mira. Some a cada rodada.",
+		"Uma caveira do lado do nome: o jogador tem um slay marcado para a próxima rodada.",
+	} },
+	{ "h", "Comandos" },
+	{ "b", {
+		"!slaynr <jogador> [rodadas] [motivo]: mata no começo da(s) próxima(s) rodada(s). Funciona em quem saiu: espera ele voltar. O jogador vira inocente antes, então a rodada não perde traidor. !unslaynr cancela.",
+		"!forcerole <jogador> <traitor|detective|innocent> [now|next]: muda o papel agora ou na próxima rodada (trocando com alguém, para o número de traidores continuar o mesmo). Aceita também traidor, detetive e inocente.",
+		"!revive <jogador> [body|spawn]: revive um jogador morto no meio da rodada, em pé onde estava o corpo.",
+		"!karma <jogador> [valor], !credits <jogador> [valor], !forcespec / !unforcespec (jogadores AFK), !roundrestart.",
+		"As mesmas ações ficam na seção TTT do cartão do jogador (TAB e aba Jogadores).",
+	} },
+	{ "tip", "Mudanças de papel e créditos só aparecem no chat da staff que não está jogando a rodada." },
+	{ "h", "Jogo justo" },
+	{ "p", "Configurações > TTT > \"Jogo justo para staff vivo\": staff vivo numa rodada não vê os logs dessa rodada, o ESP nem jogadores invisíveis até morrer ou a rodada acabar." },
+} } },
+
 -- ==================================================================== faq
 { id = "faq", icon = "info",
 en = { title = "Common questions", sub = "Quick answers", blocks = {

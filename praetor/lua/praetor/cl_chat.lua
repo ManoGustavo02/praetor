@@ -107,6 +107,14 @@ end
 hook.Add("OnPlayerChat", "Praetor.Chat", function(ply, text, teamChat, dead, prefixText, col1, col2)
 	local mode = P.ChatMode()
 	if mode == "off" or engine.ActiveGamemode() == "murder" then return end
+	-- TTT: the same rules as its own chat: detectives in blue, spectators count
+	-- as dead, and only traitors / detectives have a team chat
+	if engine.ActiveGamemode() == "terrortown" and IsValid(ply) and not prefixText then
+		if ply.IsActiveDetective and ply:IsActiveDetective() then prefixText, col1 = ply:Nick(), Color(50, 200, 255) end
+		local spec = TEAM_SPEC ~= nil and ply:Team() == TEAM_SPEC
+		if spec then dead = true end
+		if teamChat and (spec or not (ply.IsSpecial and ply:IsSpecial())) then teamChat = false end
+	end
 	return P.ChatPlayerLine(ply, text, teamChat, dead, prefixText, col1, col2)
 end)
 

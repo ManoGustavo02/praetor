@@ -19,6 +19,7 @@ local shared = {
 	"sh_cmd_server.lua",
 	"sh_cmd_users.lua",
 	"sh_cmd_darkrp.lua",
+	"sh_cmd_ttt.lua",
 	"sh_rpcmds.lua",
 	"sh_cmd_sits.lua",
 	"sh_cmd_votes.lua",

@@ -1,22 +1,34 @@
 [h2]1.7.1[/h2]
 [b]English[/b]
-Fixes for DarkRP and the menu, and a more complete job whitelist: jobs can now be limited to chosen ranks (VIP, VIP+...).
+Full TTT support, a more complete job whitelist for DarkRP (jobs limited to chosen ranks like VIP and VIP+) and fixes for the menu.
 [list]
-[*][b]Who can take each job[/b]: in the Jobs tab, the Access button of a job chooses between "Everyone" and "Only allowed ranks and players", and which ranks. Ranks that inherit a chosen rank get it too (choose VIP and VIP+ gets it if it inherits VIP). Players on the job's whitelist can always take it.
+[*][b]TTT commands[/b]: !slaynr (slays at the start of the next rounds, also players who left, who get it when they come back; !unslaynr cancels), !forcerole (traitor, detective or innocent, now or next round), !revive (brings a dead player back during the round, where the body was), !karma, !credits, !forcespec / !unforcespec for AFK players and !roundrestart. A slain player is made innocent first and forced roles are traded with someone, so the round keeps its number of traitors. The same actions are in a TTT section of the player card.
+[*][b]No role leaks[/b]: role changes and credits only show in the chat of staff who are not playing the round, and the buttons of the player card never show that a missing player is dead.
+[*][b]Fair play for alive staff[/b]: staff who are alive in a round don't see the logs of that round, the ESP or invisible players until they die or the round ends (Settings > TTT).
+[*][b]TTT TAB[/b]: your own role now shows when you are innocent, TTT2 roles show with their own name and colour, players can tag others as friend, suspect, avoid, kill or missing (shown in the TAB and under the crosshair, like TTT's own TAB), the top shows the round and the time left (respecting haste mode), low karma turns amber or red, players out of the round are dimmer and a skull shows who has a slay waiting.
+[*][b]TTT chat[/b]: detectives show in blue again and team chat follows TTT's rules, like TTT's own chat.
+[*][b]Who can take each job[/b] (DarkRP): in the Jobs tab, the Access button of a job chooses between "Everyone" and "Only allowed ranks and players", and which ranks. Ranks that inherit a chosen rank get it too (choose VIP and VIP+ gets it if it inherits VIP). Players on the job's whitelist can always take it.
 [*][b]F4 shows the access[/b]: restricted jobs show the badge of the rank they need (or "Whitelist") in the list, and the job page has a "Who can take it" box with every rank and whether the job is open for you and why. Locked jobs say so on the button.
 [*][b]Whitelist fixed[/b]: owners and every admin with "manage jobs" could take whitelist jobs without being on the list, so it looked like it did nothing. Now only owners and ranks with the new permission "Take restricted jobs without being allowed" (superadmin by default) skip it, they get a notice when they do, and Settings > DarkRP > "Owners skip restricted jobs" turns it off to test.
 [*][b]Rank in the DarkRP TAB[/b]: with the extra DarkRP columns the rank badge had no room and didn't show. Names now get a little narrower to make room, and on narrow screens the rank shows under the name.
 [*][b]Lists in the menu[/b]: the coloured stripe at the start of each row (users, bans, logs, jobs...) was on top of the first letter of the name. The columns now start after it.
+[*][b]TAB header[/b]: a long server name no longer runs under the counters at the top on smaller screens.
 [/list]
 
 [b]Português[/b]
-Correções no DarkRP e no menu, e uma whitelist de profissões mais completa: as profissões agora podem ser limitadas a cargos escolhidos (VIP, VIP+...).
+Suporte completo ao TTT, uma whitelist de profissões mais completa no DarkRP (profissões limitadas a cargos escolhidos, como VIP e VIP+) e correções no menu.
 [list]
-[*][b]Quem pode pegar cada profissão[/b]: na aba Profissões, o botão Acesso de uma profissão escolhe entre "Todos" e "Só cargos e jogadores liberados", e quais cargos. Cargos que herdam um cargo escolhido também ganham (escolha VIP e o VIP+ ganha se herdar o VIP). Quem está na whitelist da profissão sempre pode pegar.
+[*][b]Comandos de TTT[/b]: !slaynr (mata no começo das próximas rodadas, inclusive quem saiu, que recebe quando voltar; !unslaynr cancela), !forcerole (traidor, detetive ou inocente, agora ou na próxima rodada), !revive (revive um jogador morto no meio da rodada, onde estava o corpo), !karma, !credits, !forcespec / !unforcespec para jogadores AFK e !roundrestart. Quem leva slay vira inocente antes e os papéis forçados são trocados com alguém, então a rodada mantém o número de traidores. As mesmas ações ficam numa seção TTT do cartão do jogador.
+[*][b]Sem vazar papel[/b]: mudanças de papel e créditos só aparecem no chat da staff que não está jogando a rodada, e os botões do cartão do jogador nunca mostram que um desaparecido morreu.
+[*][b]Jogo justo para staff vivo[/b]: staff vivo numa rodada não vê os logs dessa rodada, o ESP nem jogadores invisíveis até morrer ou a rodada acabar (Configurações > TTT).
+[*][b]TAB do TTT[/b]: o seu próprio papel agora aparece quando você é inocente, os papéis do TTT2 aparecem com nome e cor próprios, os jogadores podem marcar os outros como amigo, suspeito, evitar, matar ou sumido (aparece no TAB e embaixo da mira, como no TAB do próprio TTT), o topo mostra a rodada e o tempo que falta (respeitando o modo haste), karma baixo fica amarelo ou vermelho, quem está fora da rodada fica mais apagado e uma caveira mostra quem tem slay marcado.
+[*][b]Chat do TTT[/b]: os detetives voltam a aparecer em azul e o chat de equipe segue as regras do TTT, como no chat do próprio TTT.
+[*][b]Quem pode pegar cada profissão[/b] (DarkRP): na aba Profissões, o botão Acesso de uma profissão escolhe entre "Todos" e "Só cargos e jogadores liberados", e quais cargos. Cargos que herdam um cargo escolhido também ganham (escolha VIP e o VIP+ ganha se herdar o VIP). Quem está na whitelist da profissão sempre pode pegar.
 [*][b]O F4 mostra o acesso[/b]: profissões restritas mostram na lista o selo do cargo que precisam (ou "Whitelist"), e a página da profissão tem um quadro "Quem pode pegar" com todos os cargos e se ela está liberada para você e por quê. As bloqueadas avisam no botão.
 [*][b]Whitelist corrigida[/b]: donos e todo admin com "gerenciar profissões" pegavam profissões de whitelist sem estar na lista, então parecia que ela não fazia nada. Agora só donos e cargos com a permissão nova "Pegar profissões restritas sem estar liberado" (superadmin por padrão) passam, recebem um aviso quando isso acontece, e Configurações > DarkRP > "Donos passam pelas profissões restritas" desliga isso para testar.
 [*][b]Cargo no TAB do DarkRP[/b]: com as colunas a mais do DarkRP o selo do cargo ficava sem espaço e não aparecia. Agora os nomes ficam um pouco mais estreitos para abrir espaço, e em telas estreitas o cargo aparece embaixo do nome.
 [*][b]Listas do menu[/b]: a faixa colorida no começo de cada linha (usuários, bans, logs, profissões...) ficava em cima da primeira letra do nome. Agora as colunas começam depois dela.
+[*][b]Topo do TAB[/b]: um nome de servidor longo não passa mais por baixo dos contadores do topo em telas menores.
 [/list]
 
 [h2]1.7.0[/h2]

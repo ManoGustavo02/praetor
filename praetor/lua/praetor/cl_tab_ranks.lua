@@ -162,7 +162,7 @@ local function editor(right, name)
 		table.insert(byCat[p.cat or "addons"], id)
 	end
 	local cats = {}
-	for _, c in ipairs({ "general", "moderation", "teleport", "player", "fun", "chat", "users", "ranks", "tags", "reports", "logs", "spawn", "server", "darkrp", "custom", "addons" }) do
+	for _, c in ipairs({ "general", "moderation", "teleport", "player", "fun", "chat", "users", "ranks", "tags", "reports", "logs", "spawn", "server", "darkrp", "ttt", "custom", "addons" }) do
 		if byCat[c] then cats[#cats + 1] = c end
 	end
 	for c in pairs(byCat) do if not table.HasValue(cats, c) then cats[#cats + 1] = c end end

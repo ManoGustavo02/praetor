@@ -6,7 +6,7 @@ local S = P.S
 
 -- colour of each command category (icon squares and section headers)
 local CAT_TINT = { moderation = "crimson", teleport = "sky", player = "laurel", fun = "amber", chat = "bronze",
-	users = "amber", server = "muted", darkrp = "laurel", custom = "bronze", addons = "muted" }
+	users = "amber", server = "muted", darkrp = "laurel", ttt = "crimson", custom = "bronze", addons = "muted" }
 function P.CatTint(cat) return C[CAT_TINT[cat or ""] or "bronze"] or C.bronze end
 
 local function usage(c)

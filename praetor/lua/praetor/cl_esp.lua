@@ -24,7 +24,7 @@ end
 function P.EspActive()
 	local me = LocalPlayer()
 	return IsValid(me) and espVar:GetBool() and P.Setting("staff_esp") ~= false and me:GetNW2Bool("pr_duty", false)
-		and P.MyHas("esp") and not me:GetNW2Bool("pr_specon", false)
+		and P.MyHas("esp") and not me:GetNW2Bool("pr_specon", false) and not (P.TTTLocked and P.TTTLocked(me))
 end
 
 -- who wants the live chip list (the ESP and the Chips tab); the server sends it
@@ -69,7 +69,7 @@ end)
 
 -- ------------------------------------------------------------------ ghosts of invisible players
 local function seesGhosts()
-	return P.Setting("ghost_cloaked") ~= false and P.MyHas("see_cloaked")
+	return P.Setting("ghost_cloaked") ~= false and P.MyHas("see_cloaked") and not (P.TTTLocked and P.TTTLocked(LocalPlayer()))
 end
 
 hook.Add("PostDrawTranslucentRenderables", "Praetor.Ghosts", function(depth, sky)

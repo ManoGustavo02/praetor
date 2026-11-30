@@ -58,18 +58,71 @@ local TTT_GROUPS = {
 	[4] = { key = "sb_ttt_spec", col = Color(140, 130, 120), order = 1 },
 }
 
--- the role this client is allowed to know
+local TTT_ROLE_COL = { traitor = Color(200, 60, 60), detective = Color(70, 120, 220), innocent = Color(90, 170, 80) }
+
+-- the role this client is allowed to know: its name and colour (nil = unknown)
 local function tttRole(ply)
 	if not ply.GetRole then return nil end
-	if ply.IsDetective and ply:IsDetective() then return "detective", Color(70, 120, 220) end
-	if ply.IsTraitor and ply:IsTraitor() then return "traitor", Color(200, 60, 60) end
-	if ply.search_result or (ply.GetNWBool and ply:GetNWBool("body_found", false)) then
-		if ply.GetRole and ROLE_INNOCENT and ply:GetRole() == ROLE_INNOCENT then return "innocent", Color(90, 170, 80) end
+	local me = LocalPlayer()
+	local found = ply.search_result ~= nil or ply:GetNWBool("body_found", false)
+	-- TTT2: every role has its own name and colour; ROLE_NONE = not known here
+	if TTT2 and ply.GetSubRoleData then
+		local rd = ply:GetSubRoleData()
+		if not rd or (ROLE_NONE ~= nil and rd.index == ROLE_NONE) then return nil end
+		if rd.index == ROLE_INNOCENT and ply ~= me and not found then return nil end
+		local name = rd.name or "?"
+		if LANG and LANG.TryTranslation then name = LANG.TryTranslation(name) end
+		local col = (ply.GetRoleColor and ply:GetRoleColor()) or rd.color or C.muted
+		return name, Color(col.r, col.g, col.b)
+	end
+	if ply.IsDetective and ply:IsDetective() then return P.L("role_detective"), TTT_ROLE_COL.detective end
+	if ply.IsTraitor and ply:IsTraitor() then return P.L("role_traitor"), TTT_ROLE_COL.traitor end
+	-- "innocent" is also what an unknown role looks like on this client: only
+	-- your own (once the round started) or the one of a found body is real
+	local started = GetRoundState and (GetRoundState() == ROUND_ACTIVE or GetRoundState() == ROUND_POST)
+	if (ply == me and started and ply:IsTerror()) or found then
+		if ROLE_INNOCENT and ply:GetRole() == ROLE_INNOCENT then return P.L("role_innocent"), TTT_ROLE_COL.innocent end
 	end
 	return nil
 end
 
 local function tttKarma() return GetGlobalBool("ttt_karma", false) end
+
+-- TTT's own scoreboard tags, with the same fields, so TTT also shows them under
+-- the crosshair; they only exist on this client and are cleared every round
+local TTT_TAGS = {
+	{ txt = "sb_tag_friend", key = "ttt_tag_friend", color = Color(0, 200, 0) },
+	{ txt = "sb_tag_susp", key = "ttt_tag_susp", color = Color(230, 200, 0) },
+	{ txt = "sb_tag_avoid", key = "ttt_tag_avoid", color = Color(255, 150, 0) },
+	{ txt = "sb_tag_kill", key = "ttt_tag_kill", color = Color(230, 50, 50) },
+	{ txt = "sb_tag_miss", key = "ttt_tag_miss", color = Color(130, 190, 130) },
+}
+local function tttTag(ply)
+	local t = ply.sb_tag
+	if not istable(t) or not t.txt then return nil end
+	for _, d in ipairs(TTT_TAGS) do if d.txt == t.txt then return d end end
+	return nil
+end
+
+-- round state and time left, like TTT's HUD (in haste mode only traitors see
+-- the real end of the round)
+local function tttClock()
+	if not GetRoundState then return nil end
+	local st = GetRoundState()
+	if st ~= ROUND_PREP and st ~= ROUND_ACTIVE and st ~= ROUND_POST then return P.L("sb_ttt_wait") end
+	local left = GetGlobalFloat("ttt_round_end", 0) - CurTime()
+	local key = st == ROUND_PREP and "sb_ttt_prep" or st == ROUND_POST and "sb_ttt_post" or "sb_ttt_active"
+	if st == ROUND_ACTIVE and HasteMode and HasteMode() then
+		local me = LocalPlayer()
+		if not (IsValid(me) and me.IsActiveTraitor and me:IsActiveTraitor()) then
+			local haste = GetGlobalFloat("ttt_haste_end", 0) - CurTime()
+			if haste < 0 then return P.L("sb_ttt_overtime") end
+			left = haste
+		end
+	end
+	left = math.max(0, math.floor(left))
+	return P.L(key) .. "  " .. string.format("%d:%02d", math.floor(left / 60), left % 60)
+end
 
 -- health and money of others are only shown where it gives nothing away
 local function canSeeDetails(ply)
@@ -165,7 +218,11 @@ local function columns()
 		cols[#cols + 1] = { "sb_deaths", S(64), function(p) return p:Deaths() end }
 		cols[#cols + 1] = { "sb_score", S(64), function(p) return p:Frags() end }
 		if tttKarma() then
-			cols[#cols + 1] = { "sb_karma", S(70), function(p) return p.GetBaseKarma and math.Round(p:GetBaseKarma()) or "-" end }
+			cols[#cols + 1] = { "sb_karma", S(70), function(p)
+				if not p.GetBaseKarma then return "-" end
+				local k = math.Round(p:GetBaseKarma())
+				return k, k < 600 and C.crimsonL or k < 850 and C.amber or C.text
+			end }
 		end
 	else
 		cols[#cols + 1] = { "sb_kd", S(76), function(p) return p:Frags() .. " / " .. p:Deaths() end }
@@ -242,10 +299,22 @@ local function makeRow(parent, ply, onSelect)
 		local rankBelow = bw > L.badgeW
 		-- name and, below it, the title (and the rank when its column has no room)
 		local nameCol = lighten(roleCol or ply:GetRankColor(), 30)
+		-- TTT: players out of the round (dead, spectators) are a little dimmer
+		if mode == "ttt" and ScoreGroup(ply) ~= (GROUP_TERROR or 1) then nameCol = Color(nameCol.r, nameCol.g, nameCol.b, 150) end
 		local title = ply:GetPraetorTitle()
-		if title or rankBelow then
+		local myTag = mode == "ttt" and tttTag(ply) or nil
+		if title or rankBelow or myTag then
 			UI.Name(ply:Nick(), "Praetor.BodyB", L.nameX, h / 2 - S(9), nameCol, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER, L.nameW)
 			local x, sy = L.nameX, h / 2 + S(11)
+			-- your TTT tag of this player (friend, suspect...)
+			if myTag then
+				local tt = P.Upper(P.L(myTag.key))
+				surface.SetFont("Praetor.Tiny")
+				local tw = surface.GetTextSize(tt)
+				UI.Round(x, sy - S(4), S(8), S(8), S(4), myTag.color)
+				UI.Text(tt, "Praetor.Tiny", x + S(12), sy, myTag.color, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+				x = x + S(12) + tw + S(10)
+			end
 			if rankBelow and style then
 				local rw = UI.StyleWidth(style, "Praetor.Tiny")
 				if icon then
@@ -292,6 +361,7 @@ local function makeRow(parent, ply, onSelect)
 			if rp(ply, "HasGunlicense") then icon("permit") end
 			if isCP(ply) then icon("police") end
 		end
+		if mode == "ttt" and ply:GetNW2Int("pr_slaynr", 0) > 0 then icon("skull", C.crimsonL) end
 		if P.OnDuty(ply) then icon("shield") end
 		if ply:IsSpeaking() then icon("mic", C.laurel) end
 		if ply ~= LocalPlayer() and ply:IsMuted() then icon("mic", C.crimsonL) end
@@ -334,7 +404,7 @@ local function cardTiles(ply)
 	elseif mode == "ttt" then
 		local r, rc = tttRole(ply)
 		return {
-			{ P.L("sb_role"), r and P.L("role_" .. r) or P.L("sb_role_unknown"), rc or C.muted },
+			{ P.L("sb_role"), r or P.L("sb_role_unknown"), rc or C.muted },
 			{ P.L("sb_karma"), (tttKarma() and ply.GetBaseKarma) and math.Round(ply:GetBaseKarma()) or "-" },
 			{ P.L("sb_score"), ply:Frags() },
 			{ P.L("sb_ping"), ply:Ping() },
@@ -355,6 +425,11 @@ local function cardChips(ply)
 		if rp(ply, "wanted") then out[#out + 1] = { P.L("sb_wanted"), C.crimsonL } end
 		if rp(ply, "Arrested") then out[#out + 1] = { P.L("sb_arrested"), C.amber } end
 		if rp(ply, "HasGunlicense") then out[#out + 1] = { P.L("sb_license"), C.laurel } end
+	end
+	if SB.Mode() == "ttt" then
+		local n = ply:GetNW2Int("pr_slaynr", 0)
+		if n > 0 then out[#out + 1] = { P.L("sb_slaynr", { V = n }), C.crimsonL, "skull" } end
+		if ply:GetNW2Bool("pr_fspec", false) then out[#out + 1] = { P.L("sb_ttt_specmode"), C.muted, "eye" } end
 	end
 	if P.OnDuty(ply) then out[#out + 1] = { P.L("on_duty"), C.bronzeL, "shield" } end
 	if P.IsAFK(ply) then out[#out + 1] = { P.AFKLabel(ply), C.amber, "afk" } end
@@ -537,6 +612,41 @@ local function buildCard(card, ply)
 		y = y + S(28)
 	end
 
+	-- TTT: tag this player (friend, suspect, avoid, kill, missing), like TTT's own TAB
+	if SB.Mode() == "ttt" and P.Setting("ttt_tags") ~= false and ply ~= LocalPlayer() then
+		local tb = vgui.Create("DButton", card)
+		tb:SetText("")
+		tb:SetPos(pad, y)
+		tb:SetSize(iw, S(30))
+		tb.Paint = function(s, w, h)
+			if not IsValid(ply) then return end
+			local tg = tttTag(ply)
+			local hov = s:IsHovered()
+			UI.Round(0, 0, w, h, S(10), hov and C.hover or C.panel2, tg and tg.color or C.line)
+			UI.Icon("tag", S(10), (h - 16) / 2, 16, tg and tg.color or nil)
+			local label = tg and P.L(tg.key) or P.L("sb_tag_none")
+			UI.Text(UI.Fit(P.L("sb_tag_title") .. ": " .. label, "Praetor.SmallB", w - S(64)), "Praetor.SmallB", S(34), h / 2, tg and tg.color or C.muted, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+			UI.Icon("chevdown", w - S(26), (h - 16) / 2, 16, Color(255, 255, 255, 140))
+		end
+		tb.DoClick = function()
+			if not IsValid(ply) then return end
+			UI.Sound("click")
+			local items = {}
+			local cur = tttTag(ply)
+			for _, d in ipairs(TTT_TAGS) do
+				items[#items + 1] = { (cur == d and "> " or "") .. P.L(d.key), "tag", function()
+					if IsValid(ply) then ply.sb_tag = { txt = d.txt, color = d.color } end
+				end }
+			end
+			if cur then
+				items[#items + 1] = false
+				items[#items + 1] = { P.L("sb_tag_clear"), "tag_no", function() if IsValid(ply) then ply.sb_tag = nil end end }
+			end
+			UI.Popup(items)
+		end
+		y = y + S(36)
+	end
+
 	-- copy / profile / mute
 	local btns = vgui.Create("DPanel", card)
 	btns:SetPos(pad, y)
@@ -618,23 +728,6 @@ function SB.Open()
 		local bw = UI.BW()
 		draw.RoundedBoxEx(S(14), bw, bw, pw - bw * 2, HEAD - bw, Color(C.panel.r, C.panel.g, C.panel.b, 200), true, true, false, false)
 		UI.Rect(bw, HEAD, pw - bw * 2, bw, C.line)
-		-- left: server name in the display font with a purple drop
-		local name = UI.Fit(GetHostName(), "Praetor.H1", pw * 0.5)
-		draw.SimpleText(name, "Praetor.H1", S(22) + S(3), S(12) + S(3), C.bronzeD)
-		draw.SimpleText(name, "Praetor.H1", S(22), S(12), C.ivory)
-		-- under it: a "DarkRP" / "TTT" pill and the map or the custom line
-		local sub = P.Setting("scoreboard_title")
-		if not sub or sub == "" then sub = game.GetMap() end
-		local sx = S(22)
-		if mode ~= "standard" then
-			local tag = mode == "darkrp" and "DarkRP" or "TTT"
-			surface.SetFont("Praetor.Tiny")
-			local tw = surface.GetTextSize(tag) + S(16)
-			UI.Round(sx, S(47), tw, S(20), S(10), C.bronze, C.ink)
-			UI.Text(tag, "Praetor.Tiny", sx + tw / 2, S(57), color_white, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
-			sx = sx + tw + S(8)
-		end
-		UI.Text(UI.Fit(sub, "Praetor.Small", pw * 0.45), "Praetor.Small", sx, S(57), C.muted, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
 		-- right: chips
 		local staff, police, wanted = 0, 0, 0
 		for _, p in ipairs(player.GetAll()) do
@@ -651,6 +744,9 @@ function SB.Open()
 		if mode == "darkrp" then
 			chips[#chips + 1] = { "helm", police .. " " .. P.L("sb_police_on") }
 			if wanted > 0 then chips[#chips + 1] = { "flag", wanted .. " " .. P.L("sb_wanted_on"), C.crimson } end
+		elseif mode == "ttt" then
+			local tc = tttClock()
+			if tc then chips[#chips + 1] = { "clock", tc } end
 		else
 			chips[#chips + 1] = { "clock", fmtTime(CurTime()) }
 		end
@@ -658,6 +754,35 @@ function SB.Open()
 			local left = GetGlobalInt("ttt_rounds_left", -1)
 			if left >= 0 then chips[#chips + 1] = { "bolt", P.L("sb_rounds_left", { V = left }) } end
 		end
+		-- the chips that fit next to a name of at least S(200); the name gets the rest
+		surface.SetFont("Praetor.SmallB")
+		local chipsW = 0
+		for i, c in ipairs(chips) do
+			local cw = surface.GetTextSize(c[2]) + S(44) + S(10)
+			if pw - S(20) - chipsW - cw < S(22) + S(200) + S(16) then
+				for j = #chips, i, -1 do chips[j] = nil end
+				break
+			end
+			chipsW = chipsW + cw
+		end
+		local leftW = math.min(pw * 0.5, pw - S(20) - chipsW - S(22) - S(16))
+		-- left: server name in the display font with a purple drop
+		local name = UI.Fit(GetHostName(), "Praetor.H1", leftW)
+		draw.SimpleText(name, "Praetor.H1", S(22) + S(3), S(12) + S(3), C.bronzeD)
+		draw.SimpleText(name, "Praetor.H1", S(22), S(12), C.ivory)
+		-- under it: a "DarkRP" / "TTT" pill and the map or the custom line
+		local sub = P.Setting("scoreboard_title")
+		if not sub or sub == "" then sub = game.GetMap() end
+		local sx = S(22)
+		if mode ~= "standard" then
+			local tag = mode == "darkrp" and "DarkRP" or "TTT"
+			surface.SetFont("Praetor.Tiny")
+			local tw = surface.GetTextSize(tag) + S(16)
+			UI.Round(sx, S(47), tw, S(20), S(10), C.bronze, C.ink)
+			UI.Text(tag, "Praetor.Tiny", sx + tw / 2, S(57), color_white, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+			sx = sx + tw + S(8)
+		end
+		UI.Text(UI.Fit(sub, "Praetor.Small", math.max(S(40), leftW - (sx - S(22)))), "Praetor.Small", sx, S(57), C.muted, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
 		local x = pw - S(20)
 		surface.SetFont("Praetor.SmallB")
 		for i, c in ipairs(chips) do
@@ -759,7 +884,7 @@ function SB.Open()
 		local mode = SB.Mode()
 		local t = {}
 		for _, p in ipairs(player.GetAll()) do
-			local extra = mode == "ttt" and (ScoreGroup(p) or 0) or ""
+			local extra = mode == "ttt" and ((ScoreGroup(p) or 0) .. "/" .. p:GetNW2Int("pr_slaynr", 0)) or ""
 			t[#t + 1] = p:EntIndex() .. ":" .. p:GetUserGroup() .. ":" .. p:Team() .. ":" .. extra .. (p:GetNW2Bool("pr_banscreen") and ":b" or "")
 		end
 		return table.concat(t, ",")

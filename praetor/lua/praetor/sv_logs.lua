@@ -89,7 +89,10 @@ P.LogWatchers = P.LogWatchers or {}
 function P.LiveLog(cat, key, args)
 	local list = {}
 	for p in pairs(P.LogWatchers) do
-		if IsValid(p) and P.Has(p, "logs") then list[#list + 1] = p else P.LogWatchers[p] = nil end
+		if IsValid(p) and P.Has(p, "logs") then
+			-- TTT: staff alive in the round don't get its lines (setting ttt_fair)
+			if not (P.TTTLocked and P.TTTLocked(p)) then list[#list + 1] = p end
+		else P.LogWatchers[p] = nil end
 	end
 	if #list > 0 then P.Send(list, "log_live", { t = os.time(), cat = cat, k = key, a = args }) end
 end
@@ -125,12 +128,18 @@ P.Receive("logs_query", { perm = "logs", rate = 3 }, function(ply, data)
 		params[#params + 1] = tonumber(row.started) or 0
 		params[#params + 1] = (tonumber(row.last) or 0) + 6
 	end
+	-- TTT: staff alive in a running round only see what happened before it
+	local locked = P.TTTLocked and P.TTTLocked(ply) and P.TTTRoundT
+	if locked then
+		where[#where + 1] = "t < ?"
+		params[#params + 1] = P.TTTRoundT
+	end
 	local page = math.Clamp(math.floor(tonumber(data.page) or 0), 0, 5000)
 	local sqlq = "SELECT id, t, cat, k, a FROM praetor_logs"
 	if #where > 0 then sqlq = sqlq .. " WHERE " .. table.concat(where, " AND ") end
 	sqlq = sqlq .. " ORDER BY id DESC LIMIT 120 OFFSET " .. (page * 120)
 	local rows = P.DB.Query(sqlq, unpack(params)) or {}
-	P.Send(ply, "logs_query", { rows = rows, page = page, sess = sess })
+	P.Send(ply, "logs_query", { rows = rows, page = page, sess = sess, locked = locked and 1 or nil })
 end)
 
 -- ------------------------------------------------------------------ what gets logged

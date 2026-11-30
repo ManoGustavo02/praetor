@@ -32,7 +32,9 @@ local function packArgs(caller, args)
 end
 
 -- Broadcasts what a staff member did, e.g. "Admin kicked Bob (spam)".
-function P.Echo(caller, key, args)
+-- `only`: a list of players that get the line instead of the usual ones (TTT
+-- role changes go only to the staff who are not playing the round)
+function P.Echo(caller, key, args, only)
 	-- bans have their own chat line (sv_banscreen, setting ban_announce)
 	if P.BanEchoKeys and P.BanEchoKeys[key] and P.Setting("ban_announce") ~= "none" then
 		local plain = P.EchoPlain(packArgs(caller, args))
@@ -43,7 +45,9 @@ function P.Echo(caller, key, args)
 	local data = { k = key, a = packArgs(caller, args), s = silent and 1 or nil }
 	local mode = P.Setting("echo")
 	local to
-	if silent or mode == "staff" then
+	if istable(only) then
+		to = only
+	elseif silent or mode == "staff" then
 		to = P.WithPerm("see_silent")
 		if IsValid(caller) and not table.HasValue(to, caller) then to[#to + 1] = caller end
 	elseif mode == "none" then
@@ -104,14 +108,14 @@ function P.RunCommand(caller, def, argv, silent)
 	end
 
 	P.CurrentSilent = silent or nil
-	local ok, res = pcall(def.run, caller, unpack(vals, 1, #def.args))
+	local ok, res, resArgs = pcall(def.run, caller, unpack(vals, 1, #def.args))
 	P.CurrentSilent = nil
 	if not ok then
 		MsgC(Color(220, 80, 80), "[Praetor] command '", def.id, "' failed: ", tostring(res), "\n")
 		P.Notify(caller, "err_internal")
 		return false
 	end
-	if isstring(res) then P.Notify(caller, res) end
+	if isstring(res) then P.Notify(caller, res, istable(resArgs) and resArgs or nil) end
 
 	local targets = {}
 	for _, v in ipairs(vals) do
