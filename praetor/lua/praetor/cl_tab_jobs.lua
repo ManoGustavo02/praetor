@@ -1,9 +1,72 @@
--- Praetor menu: DarkRP jobs. Whitelist-only jobs, job bans (blacklist) and
--- whitelist entries, all by SteamID so they work offline too.
+-- Praetor menu: DarkRP jobs. Who can take each job (everyone, or only chosen
+-- ranks + the players on its whitelist), job bans (blacklist) and whitelist
+-- entries, all by SteamID so they work offline too.
 local P = Praetor
 local UI = P.UI
 local C = UI.C
 local S = P.S
+
+local function rankName(r) return (P.Ranks[r] and P.Ranks[r].display) or r end
+
+-- one line saying who can take the job
+local function accessText(j)
+	if j.wl ~= 1 then return P.L("job_acc_all"), C.dim end
+	local names = {}
+	for _, r in ipairs(j.ranks or {}) do names[#names + 1] = rankName(r) end
+	table.sort(names)
+	if #names == 0 then return P.L("job_acc_list"), C.amber end
+	return P.L("job_acc_ranks", { S = table.concat(names, ", ") }), C.amber
+end
+
+-- the window: everyone / only who is allowed, and which ranks
+local function accessWindow(j, done)
+	local ranks = P.SortedRanks()
+	local m = UI.Modal(P.L("job_access_t", { S = j.name or j.cmd }), S(480), math.min(S(640), S(330) + #ranks * S(38)))
+	local sc = UI.Scroll(m.body)
+	sc:Dock(FILL)
+	local l1 = UI.Label(sc, P.L("job_acc_who"), "Praetor.SmallB", C.muted)
+	l1:Dock(TOP)
+	l1:DockMargin(0, S(4), 0, S(3))
+	local mode = j.wl == 1 and "only" or "all"
+	local switches = {}
+	local combo = UI.Combo(sc, { { "all", P.L("job_acc_all") }, { "only", P.L("job_acc_only") } }, mode, function(v)
+		mode = v
+		for _, sw in pairs(switches) do sw:SetEnabled(mode == "only") end
+	end)
+	combo:Dock(TOP)
+	local note = UI.Label(sc, P.L("job_acc_note"), "Praetor.Small", C.muted)
+	note:SetWrap(true)
+	note:SetAutoStretchVertical(true)
+	note:Dock(TOP)
+	note:DockMargin(0, S(8), 0, S(8))
+	local l2 = UI.Label(sc, P.L("job_acc_ranks_t"), "Praetor.SmallB", C.muted)
+	l2:Dock(TOP)
+	l2:DockMargin(0, S(4), 0, S(3))
+	local has = {}
+	for _, r in ipairs(j.ranks or {}) do has[r] = true end
+	for _, r in ipairs(ranks) do
+		local sw = UI.Switch(sc, r.display or r.name, nil, has[r.name] == true)
+		sw:Dock(TOP)
+		sw:DockMargin(0, 0, 0, S(2))
+		sw:SetEnabled(mode == "only")
+		switches[r.name] = sw
+	end
+	local save = UI.Button(m.foot, P.L("ui_save"), "primary", nil, function()
+		local list = {}
+		if mode == "only" then
+			for name, sw in pairs(switches) do if sw:GetValue() then list[#list + 1] = name end end
+		end
+		P.Request("jobs_access", { cmd = j.cmd, on = mode == "only", ranks = list })
+		m:Close()
+		if done then timer.Simple(0.4, done) end
+	end)
+	save:Dock(RIGHT)
+	save:SetWide(S(130))
+	local cancel = UI.Button(m.foot, P.L("ui_cancel"), "ghost", nil, function() m:Close() end)
+	cancel:Dock(RIGHT)
+	cancel:SetWide(S(110))
+	cancel:DockMargin(0, 0, S(8), 0)
+end
 
 P.AddTab("jobs", {
 	cat = "management", icon = "key", order = 4,
@@ -48,19 +111,21 @@ P.AddTab("jobs", {
 			for _, j in ipairs(d.jobs) do
 				local row = vgui.Create("DPanel", jobs)
 				row:Dock(TOP)
-				row:SetTall(S(36))
-				row:DockMargin(0, 0, 0, S(2))
+				row:SetTall(S(50))
+				row:DockMargin(0, 0, S(4), S(4))
 				local col = P.ReadColor(j.col, C.text)
+				local btn = UI.Button(row, P.L("job_access"), "ghost", "key", function() accessWindow(j, ask) end)
+				btn:Dock(RIGHT)
+				btn:SetWide(S(96))
+				btn:DockMargin(0, S(10), S(8), S(10))
 				row.Paint = function(_, w, h)
-					UI.Rect(0, 0, w, h, C.panel2)
-					UI.Rect(0, 0, S(4), h, col)
-					UI.Text(UI.Fit(j.name, "Praetor.BodyB", w - S(150)), "Praetor.BodyB", S(12), S(4), C.ivory)
-					UI.Text(j.cmd .. "  -  " .. (j.n or 0) .. " " .. P.L("online"), "Praetor.Tiny", S(12), S(22), C.dim)
+					UI.Round(0, 0, w, h, S(8), C.panel2, C.line)
+					UI.Round(S(5), S(8), S(4), h - S(16), S(2), col)
+					local tw = w - S(18) - S(96) - S(16)
+					UI.Text(UI.Fit(j.name or "?", "Praetor.BodyB", tw), "Praetor.BodyB", S(18), S(7), C.ivory)
+					local txt, tc = accessText(j)
+					UI.Text(UI.Fit(txt .. "  ·  " .. (j.n or 0) .. " " .. P.L("online"), "Praetor.Tiny", tw), "Praetor.Tiny", S(18), S(29), tc)
 				end
-				local sw = vgui.Create("PraetorSwitch", row)
-				sw:Setup(P.L("job_wl_only"), nil, j.wl == 1, function(v) P.Request("jobs_wlflag", { cmd = j.cmd, on = v }) end)
-				sw:Dock(RIGHT)
-				sw:SetWide(S(140))
 			end
 			tbl:Clear()
 			if #d.rows == 0 then tbl:Empty(P.L("job_none"), "badge") return end

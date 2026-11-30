@@ -125,6 +125,7 @@ local SECTIONS = {
 	} },
 	{ "darkrp", {
 		{ "rp_blacklist_kick", "bool" },
+		{ "rp_wl_bypass", "bool" },
 	} },
 }
 

@@ -1,3 +1,24 @@
+[h2]1.7.1[/h2]
+[b]English[/b]
+Fixes for DarkRP and the menu, and a more complete job whitelist: jobs can now be limited to chosen ranks (VIP, VIP+...).
+[list]
+[*][b]Who can take each job[/b]: in the Jobs tab, the Access button of a job chooses between "Everyone" and "Only allowed ranks and players", and which ranks. Ranks that inherit a chosen rank get it too (choose VIP and VIP+ gets it if it inherits VIP). Players on the job's whitelist can always take it.
+[*][b]F4 shows the access[/b]: restricted jobs show the badge of the rank they need (or "Whitelist") in the list, and the job page has a "Who can take it" box with every rank and whether the job is open for you and why. Locked jobs say so on the button.
+[*][b]Whitelist fixed[/b]: owners and every admin with "manage jobs" could take whitelist jobs without being on the list, so it looked like it did nothing. Now only owners and ranks with the new permission "Take restricted jobs without being allowed" (superadmin by default) skip it, they get a notice when they do, and Settings > DarkRP > "Owners skip restricted jobs" turns it off to test.
+[*][b]Rank in the DarkRP TAB[/b]: with the extra DarkRP columns the rank badge had no room and didn't show. Names now get a little narrower to make room, and on narrow screens the rank shows under the name.
+[*][b]Lists in the menu[/b]: the coloured stripe at the start of each row (users, bans, logs, jobs...) was on top of the first letter of the name. The columns now start after it.
+[/list]
+
+[b]Português[/b]
+Correções no DarkRP e no menu, e uma whitelist de profissões mais completa: as profissões agora podem ser limitadas a cargos escolhidos (VIP, VIP+...).
+[list]
+[*][b]Quem pode pegar cada profissão[/b]: na aba Profissões, o botão Acesso de uma profissão escolhe entre "Todos" e "Só cargos e jogadores liberados", e quais cargos. Cargos que herdam um cargo escolhido também ganham (escolha VIP e o VIP+ ganha se herdar o VIP). Quem está na whitelist da profissão sempre pode pegar.
+[*][b]O F4 mostra o acesso[/b]: profissões restritas mostram na lista o selo do cargo que precisam (ou "Whitelist"), e a página da profissão tem um quadro "Quem pode pegar" com todos os cargos e se ela está liberada para você e por quê. As bloqueadas avisam no botão.
+[*][b]Whitelist corrigida[/b]: donos e todo admin com "gerenciar profissões" pegavam profissões de whitelist sem estar na lista, então parecia que ela não fazia nada. Agora só donos e cargos com a permissão nova "Pegar profissões restritas sem estar liberado" (superadmin por padrão) passam, recebem um aviso quando isso acontece, e Configurações > DarkRP > "Donos passam pelas profissões restritas" desliga isso para testar.
+[*][b]Cargo no TAB do DarkRP[/b]: com as colunas a mais do DarkRP o selo do cargo ficava sem espaço e não aparecia. Agora os nomes ficam um pouco mais estreitos para abrir espaço, e em telas estreitas o cargo aparece embaixo do nome.
+[*][b]Listas do menu[/b]: a faixa colorida no começo de cada linha (usuários, bans, logs, profissões...) ficava em cima da primeira letra do nome. Agora as colunas começam depois dela.
+[/list]
+
 [h2]1.7.0[/h2]
 [b]English[/b]
 A DarkRP update (new HUD, City tab with the mayor and the wanted list, RP commands drawer, commands in Portuguese, job over the head), a stronger anti-crash, real protection against E2 / Starfall lag, a dupe filter, a minimal ESP, redone announcements, a weekly report on Discord and a security log with far fewer false alarms.

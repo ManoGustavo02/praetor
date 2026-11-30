@@ -1,15 +1,26 @@
 -- Praetor: DarkRP job blacklist / whitelist.
 --  blacklist: the player can't take that job (temporary or permanent, "*" = every job but the default one)
---  whitelist: jobs marked as "whitelist only" can only be taken by players on their whitelist
+--  restricted jobs ("only who is allowed"): taken by the ranks chosen for the job
+--  (and the ranks that inherit them) and by the players on its whitelist.
+--  Owners and ranks with "job_wl_bypass" pass too, unless Settings > DarkRP says no.
 local P = Praetor
 
 P.WhitelistJobs = P.WhitelistJobs or {}
+P.JobRanks = P.JobRanks or {}
 P.JobCache = P.JobCache or {}
 
 function P.LoadJobConfig()
 	P.WhitelistJobs = {}
 	for cmd, v in pairs(P.DB.Get("wljobs", {})) do
 		if v == true and isstring(cmd) then P.WhitelistJobs[cmd] = true end
+	end
+	P.JobRanks = {}
+	for cmd, list in pairs(P.DB.Get("jobranks", {})) do
+		if isstring(cmd) and istable(list) then
+			local t = {}
+			for r, on in pairs(list) do if isstring(r) and on == true then t[r] = true end end
+			if next(t) then P.JobRanks[cmd] = t end
+		end
 	end
 end
 
@@ -22,8 +33,16 @@ local function loadEntries(sid)
 		elseif r.kind == "bl" and (exp == 0 or exp > now) then c.bl[r.job] = exp end
 	end
 	P.JobCache[sid] = c
+	-- the player's own whitelist, so the F4 knows which locked jobs are open for them
+	local ply = P.BySID(sid)
+	if IsValid(ply) then
+		local list = {}
+		for cmd in pairs(c.wl) do list[#list + 1] = cmd end
+		ply:SetNW2String("pr_jobwl", #list > 0 and ("," .. table.concat(list, ",") .. ",") or "")
+	end
 	return c
 end
+function P.JobEntries(sid) return P.JobCache[sid] or loadEntries(sid) end
 
 hook.Add("Praetor.UserLoaded", "Praetor.Jobs", function(ply) loadEntries(ply:SteamID64()) end)
 hook.Add("PlayerDisconnected", "Praetor.Jobs", function(ply) P.JobCache[ply:SteamID64() or ""] = nil end)
@@ -47,16 +66,27 @@ hook.Add("playerCanChangeTeam", "Praetor.Jobs", function(ply, t, force)
 	local job = RPExtraTeams and RPExtraTeams[t]
 	if not job or not job.command then return end
 	if t == (GAMEMODE.DefaultTeam or TEAM_CITIZEN) then return end
-	if P.IsOwner(ply) then return end
 	local c = P.JobCache[ply:SteamID64()] or loadEntries(ply:SteamID64())
-	local bl, exp = blocked(c, job.command)
-	if bl then
-		local left = exp == 0 and "" or (" (" .. P.FormatDuration(math.ceil((exp - os.time()) / 60)) .. ")")
-		return false, "Blacklisted from this job / Blacklist nesta profissão" .. left
+	if not P.IsOwner(ply) then
+		local bl, exp = blocked(c, job.command)
+		if bl then
+			local left = exp == 0 and "" or (" (" .. P.FormatDuration(math.ceil((exp - os.time()) / 60)) .. ")")
+			return false, "Blacklisted from this job / Blacklist nesta profissão" .. left
+		end
 	end
-	if P.WhitelistJobs[job.command] and not c.wl[job.command] and not P.Has(ply, "manage_jobs") then
-		return false, "Whitelist only / Só com whitelist"
+	if not P.CanTakeJob(ply, job.command) then
+		return false, "Only allowed ranks or players / Só cargos ou jogadores liberados"
 	end
+end)
+
+-- who entered a restricted job only because of the bypass is told so (it looked
+-- like the whitelist was not working when the owner tested it)
+hook.Add("OnPlayerChangedTeam", "Praetor.JobsBypass", function(ply, _, after)
+	if not IsValid(ply) or ply:IsBot() then return end
+	local job = RPExtraTeams and RPExtraTeams[after]
+	if not job or not job.command then return end
+	local ok, why = P.CanTakeJob(ply, job.command)
+	if ok and why == "bypass" then P.Notify(ply, "n_job_bypass", { S = job.name or job.command }, "warn") end
 end)
 
 local function kickOut(ply, cmd)
@@ -95,7 +125,10 @@ P.Receive("jobs_info", { perm = "manage_jobs", rate = 2 }, function(ply, data)
 	local jobs = {}
 	if P.IsDarkRP() then
 		for i, j in pairs(RPExtraTeams) do
-			jobs[#jobs + 1] = { i = i, name = j.name, cmd = j.command, col = j.color and { r = j.color.r, g = j.color.g, b = j.color.b }, cat = j.category, wl = P.WhitelistJobs[j.command] and 1 or nil, n = #team.GetPlayers(i) }
+			local ranks = {}
+			for r in pairs(P.JobRanks[j.command] or {}) do ranks[#ranks + 1] = r end
+			jobs[#jobs + 1] = { i = i, name = j.name, cmd = j.command, col = j.color and { r = j.color.r, g = j.color.g, b = j.color.b }, cat = j.category,
+				wl = P.WhitelistJobs[j.command] and 1 or nil, ranks = #ranks > 0 and ranks or nil, n = #team.GetPlayers(i) }
 		end
 	end
 	local where = "1=1"
@@ -114,6 +147,30 @@ P.Receive("jobs_wlflag", { perm = "manage_jobs", rate = 4 }, function(ply, data)
 	P.DB.Set("wljobs", P.WhitelistJobs)
 	P.Log("rp", "l_wlflag", { A = P.LogPly(ply), V = cmd, V2 = data.on and "on" or "off" }, { ply })
 	P.SyncAll()
+end)
+
+-- who can take a job: everyone, or only the chosen ranks + the whitelist
+P.Receive("jobs_access", { perm = "manage_jobs", rate = 4 }, function(ply, data)
+	local cmd = isstring(data.cmd) and data.cmd or ""
+	if not P.JobByCommand(cmd) then return end
+	local on = data.on == true
+	local ranks, names = {}, {}
+	if on and istable(data.ranks) then
+		for i = 1, math.min(#data.ranks, 64) do
+			local r = data.ranks[i]
+			if isstring(r) and P.Ranks[r] and not ranks[r] then
+				ranks[r] = true
+				names[#names + 1] = P.Ranks[r].display or r
+			end
+		end
+	end
+	P.WhitelistJobs[cmd] = on or nil
+	P.JobRanks[cmd] = next(ranks) and ranks or nil
+	P.DB.Set("wljobs", P.WhitelistJobs)
+	P.DB.Set("jobranks", P.JobRanks)
+	P.Log("rp", "l_jobaccess", { A = P.LogPly(ply), V = cmd, V2 = not on and "@job_acc_all" or (#names > 0 and table.concat(names, ", ") or "@job_acc_list") }, { ply })
+	P.SyncAll()
+	P.Notify(ply, "ok_saved", nil, "ok")
 end)
 
 P.Receive("jobs_add", { perm = "manage_jobs", rate = 2 }, function(ply, data)

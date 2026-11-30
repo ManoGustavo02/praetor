@@ -184,6 +184,7 @@ P.Defaults = {
 	ac_notify         = true,       -- tell online staff what the anti-crash did
 	-- darkrp
 	rp_blacklist_kick = true,       -- move players out of a job when they get blacklisted
+	rp_wl_bypass = true,            -- owners and ranks with job_wl_bypass ignore restricted jobs
 
 	-- automod (like Discord's): blocked words, exceptions and a filter for GIF / image links
 	automod             = true,

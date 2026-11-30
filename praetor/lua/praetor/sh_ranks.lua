@@ -79,6 +79,7 @@ local base = {
 	{ "manage_titles", "tags", "moderator" },
 	{ "self_tag", "tags", "superadmin" },
 	{ "manage_jobs", "darkrp", "admin" },
+	{ "job_wl_bypass", "darkrp", "superadmin" },
 	{ "manage_restrict", "spawn", "superadmin" },
 	{ "manage_announce", "chat", "admin" },
 	{ "staff_stats", "users", "superadmin" },

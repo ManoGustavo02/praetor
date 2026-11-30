@@ -51,6 +51,7 @@ P.On("sync", function(d)
 	if istable(d.owners) then P.Owners = d.owners end
 	if istable(d.titles) then P.TitlePresets = d.titles end
 	if istable(d.wljobs) then P.WhitelistJobs = d.wljobs end
+	if istable(d.jobranks) then P.JobRanks = d.jobranks end
 	if istable(d.bridge) then P.BridgeInfo = d.bridge end
 	P.Synced = true
 	hook.Run("Praetor.Synced")

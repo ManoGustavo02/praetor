@@ -574,7 +574,8 @@ pt = { title = "Tela de loading, placar e chat", sub = "O que todo jogador vê",
 en = { title = "DarkRP and custom commands", sub = "Going further", blocks = {
 	{ "h", "DarkRP" },
 	{ "b", {
-		"Jobs tab: whitelists per job and job bans.",
+		"Jobs tab: job bans, whitelists, and who can take each job. Press Access on a job, choose \"Only allowed ranks and players\" and pick the ranks (VIP, VIP+...). Ranks that inherit a chosen rank get it too; players on the job's whitelist always can. The F4 shows the rank badges on the job and whether it is open for you.",
+		"Owners skip restricted jobs while Settings > DarkRP > \"Owners skip restricted jobs\" is on (and get a notice when they do). Turn it off to test as an owner.",
 		"Commands: !setjob, !rpname, !setmoney, !arrest, !wanted, !license and others.",
 		"Settings > DarkRP: HUD and F4 menu: Praetor's HUD and F4 menu, each one can be turned off.",
 		"F4 > City: the mayor, the laws, the wanted list (model, picture, reason, who asked and the time left) and every RP command of your job. Police and mayor take someone off the wanted list with a right click on the card.",
@@ -585,7 +586,8 @@ en = { title = "DarkRP and custom commands", sub = "Going further", blocks = {
 pt = { title = "DarkRP e comandos personalizados", sub = "Indo além", blocks = {
 	{ "h", "DarkRP" },
 	{ "b", {
-		"Aba Profissões: whitelist por profissão e banimento de profissão.",
+		"Aba Profissões: banimento de profissão, whitelist e quem pode pegar cada profissão. Aperte Acesso numa profissão, escolha \"Só cargos e jogadores liberados\" e marque os cargos (VIP, VIP+...). Cargos que herdam um cargo marcado também ganham; quem está na whitelist da profissão sempre pode. O F4 mostra os selos dos cargos na profissão e se ela está liberada para você.",
+		"Donos passam pelas profissões restritas enquanto Configurações > DarkRP > \"Donos passam pelas profissões restritas\" estiver ligado (e recebem um aviso quando isso acontece). Desligue para testar sendo dono.",
 		"Comandos: !setjob, !rpname, !setmoney, !arrest, !wanted, !license e outros.",
 		"Configurações > DarkRP: HUD e menu F4: o HUD e o menu F4 do Praetor, cada um pode ser desligado.",
 		"F4 > Cidade: o prefeito, as leis, a lista de procurados (modelo, foto, motivo, quem pediu e o tempo que falta) e todos os comandos de RP da sua profissão. Polícia e prefeito tiram alguém da lista com o botão direito no cartão.",

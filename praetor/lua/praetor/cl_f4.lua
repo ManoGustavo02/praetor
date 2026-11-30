@@ -106,7 +106,23 @@ local function jobAvailable(job)
 			return false, P.L("f4_need_from", { S = table.concat(names, ", ") })
 		end
 	end
+	if job.command and P.CanTakeJob and not P.CanTakeJob(ply, job.command) then return false, P.L("f4_wl_locked") end
 	return canUse(job)
+end
+
+-- restricted job (Praetor > Jobs > Access): the ranks that can take it (lowest
+-- first), and whether I can and why. nil when the job is open to everyone.
+local function jobAccess(job)
+	local cmd = job.command
+	if not cmd or not P.JobRestricted or not P.JobRestricted(cmd) then return nil end
+	local ranks = {}
+	for r in pairs(P.JobRanks and P.JobRanks[cmd] or {}) do
+		local rk = P.Ranks[r]
+		ranks[#ranks + 1] = { r, rk and rk.display or r, rk and rk.immunity or 0 }
+	end
+	table.sort(ranks, function(a, b) if a[3] ~= b[3] then return a[3] < b[3] end return a[1] < b[1] end)
+	local ok, why = P.CanTakeJob(me(), cmd)
+	return { ranks = ranks, ok = ok, why = why }
 end
 
 -- categories of a kind ("jobs", "entities", "shipments", "weapons", "ammo", "vehicles")
@@ -559,6 +575,60 @@ local function buildJobs(panel, f)
 		local sc = UI.Scroll(inner)
 		sc:Dock(FILL)
 		sc:DockMargin(0, S(6), 0, 0)
+		local acc = jobAccess(job)
+		if acc then
+			local box = vgui.Create("DPanel", sc)
+			box:Dock(TOP)
+			box:DockMargin(0, 0, 0, S(8))
+			local BH = S(24)
+			local note = P.L(#acc.ranks > 0 and "f4_acc_ranks" or "f4_acc_list")
+			local status, scol
+			if acc.ok and acc.why == "rank" then
+				local mine = P.Ranks[me():GetUserGroup()]
+				status, scol = P.L("f4_acc_ok_rank", { S = mine and mine.display or me():GetUserGroup() }), C.laurel
+			elseif acc.ok and acc.why == "list" then
+				status, scol = P.L("f4_acc_ok_list"), C.laurel
+			elseif acc.ok then
+				status, scol = P.L("f4_acc_ok_bypass"), C.amber
+			else
+				status, scol = P.L(#acc.ranks > 0 and "f4_acc_no_ranks" or "f4_acc_no_list"), C.crimsonL
+			end
+			-- badges wrap to new lines; then the note and my status
+			local function lay(w)
+				local x, y = S(14), S(38)
+				local pos = {}
+				for i, r in ipairs(acc.ranks) do
+					local style, icon = UI.RankStyle(r[1])
+					local bw = UI.BadgeWidth(style, icon, "Praetor.Tag", BH)
+					if x > S(14) and x + bw > w - S(20) then x = S(14) y = y + BH + S(6) end
+					pos[i] = { x, y, style, icon }
+					x = x + bw + S(6)
+				end
+				if #acc.ranks > 0 then y = y + BH + S(10) end
+				local nl = UI.Wrap(note, "Praetor.Small", w - S(34))
+				local sl = UI.Wrap(status, "Praetor.SmallB", w - S(56))
+				return pos, y, nl, sl
+			end
+			box.PerformLayout = function(s, w)
+				local _, y, nl, sl = lay(w)
+				local lh, bh = UI.FontH("Praetor.Small"), UI.FontH("Praetor.SmallB")
+				local h = y + #nl * lh + S(8) + math.max(S(22), #sl * bh) + S(12)
+				if s:GetTall() ~= h then s:SetTall(h) end
+			end
+			box.Paint = function(_, w, h)
+				UI.Round(0, 0, w - S(6), h, S(12), C.panel2, Color(C.amber.r, C.amber.g, C.amber.b, 170))
+				UI.Icon("key", S(12), S(9), 20)
+				UI.Text(P.L("f4_acc_title"), "Praetor.SmallB", S(38), S(19), C.ivory, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+				local pos, y, nl, sl = lay(w)
+				for _, b in ipairs(pos) do UI.Badge(b[3], b[4], "Praetor.Tag", b[1], b[2], BH) end
+				local lh, bh = UI.FontH("Praetor.Small"), UI.FontH("Praetor.SmallB")
+				for i, l in ipairs(nl) do UI.Text(l, "Praetor.Small", S(14), y + (i - 1) * lh, C.muted) end
+				y = y + #nl * lh + S(8)
+				UI.Icon(acc.ok and "lock_ok" or "lock", S(14), y + (math.max(S(22), #sl * bh) - 16) / 2, 16)
+				for i, l in ipairs(sl) do UI.Text(l, "Praetor.SmallB", S(38), y + (i - 1) * bh, scol) end
+			end
+		end
+
 		local desc = vgui.Create("DPanel", sc)
 		desc:Dock(TOP)
 		local text = P.Trim((tostring(job.description or ""):gsub("\t", "")))
@@ -666,7 +736,31 @@ local function buildJobs(panel, f)
 						local x = S(76)
 						local name = UI.Fit(job.name or "?", "Praetor.BodyB", w - x - S(190))
 						UI.Text(name, "Praetor.BodyB", x, S(20), (okJob or mine) and C.ivory or C.muted, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
-						UI.Text(money(job.salary or 0) .. P.L("f4_per_pay"), "Praetor.Small", x, S(42), C.laurel, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+						local pay = money(job.salary or 0) .. P.L("f4_per_pay")
+						UI.Text(pay, "Praetor.Small", x, S(42), C.laurel, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+						-- who can take it: the first rank's badge (+N), or "Whitelist"
+						local acc = jobAccess(job)
+						if acc then
+							surface.SetFont("Praetor.Small")
+							local ax = x + surface.GetTextSize(pay) + S(10)
+							local maxX = w - S(190)
+							local bh = S(20)
+							if #acc.ranks > 0 then
+								local style, icon = UI.RankStyle(acc.ranks[1][1])
+								local bw = UI.BadgeWidth(style, icon, "Praetor.Tiny", bh)
+								local more = #acc.ranks > 1 and ("+" .. (#acc.ranks - 1)) or nil
+								surface.SetFont("Praetor.Tiny")
+								local mw = more and (surface.GetTextSize(more) + S(6)) or 0
+								if ax + bw + mw <= maxX then
+									UI.Badge(style, icon, "Praetor.Tiny", ax, S(42) - bh / 2, bh)
+									if more then UI.Text(more, "Praetor.Tiny", ax + bw + S(5), S(42), C.muted, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER) end
+								end
+							else
+								surface.SetFont("Praetor.Tiny")
+								local cw = surface.GetTextSize(P.L("job_wl")) + S(18) + S(22)
+								if ax + cw <= maxX then chip(ax, S(42) - bh / 2, P.L("job_wl"), "Praetor.Tiny", C.amber, "key", bh) end
+							end
+						end
 						-- right side: slots, and "you" / a lock
 						local max = jobMax(job)
 						local t = team.NumPlayers(job.team) .. (max > 0 and (" / " .. max) or "")

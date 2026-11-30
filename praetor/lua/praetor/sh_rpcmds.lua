@@ -101,3 +101,33 @@ function P.RPAlias(ply, name, rest)
 	ply:ConCommand("darkrp " .. cmd .. (rest ~= "" and (" " .. rest) or ""))
 	return true
 end
+
+-- ------------------------------------------------------------------ who can take a job
+-- A restricted job ("only who is allowed" in the Jobs tab) is taken by:
+--  * the ranks chosen for it, and every rank that inherits one of them
+--    (choose "VIP" and VIP+ / staff that inherit VIP get it too);
+--  * the players on its whitelist;
+--  * owners and ranks with "job_wl_bypass" (setting rp_wl_bypass).
+-- Returns ok and why: "rank", "list", "bypass" (nil when the job is open).
+P.JobRanks = P.JobRanks or {}
+
+function P.JobRestricted(cmd) return P.WhitelistJobs ~= nil and P.WhitelistJobs[cmd] == true end
+
+function P.CanTakeJob(ply, cmd)
+	if not IsValid(ply) or not isstring(cmd) or not P.JobRestricted(cmd) then return true end
+	local ranks = P.JobRanks[cmd]
+	if istable(ranks) then
+		local g = ply:GetUserGroup()
+		for r in pairs(ranks) do
+			if P.Inherits(g, r) then return true, "rank" end
+		end
+	end
+	if SERVER then
+		local c = P.JobEntries and P.JobEntries(ply:SteamID64())
+		if c and c.wl[cmd] then return true, "list" end
+	elseif ply:GetNW2String("pr_jobwl", ""):find("," .. cmd .. ",", 1, true) then
+		return true, "list"
+	end
+	if P.Setting("rp_wl_bypass") ~= false and P.Has(ply, "job_wl_bypass") then return true, "bypass" end
+	return false
+end

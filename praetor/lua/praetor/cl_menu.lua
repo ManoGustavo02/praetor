@@ -67,8 +67,10 @@ function UI.Table(parent, cols)
 		for _, c in ipairs(self.cols) do
 			if c[2] > 1 then fixed = fixed + S(c[2]) else frac = frac + c[2] end
 		end
-		local free = math.max(0, w - fixed - S(16))
-		local xs, x = {}, S(8)
+		-- the first column starts after the coloured stripe of the rows (x 5..9),
+		-- with a gap, so the stripe never touches the name
+		local free = math.max(0, w - fixed - S(28))
+		local xs, x = {}, S(20)
 		for i, c in ipairs(self.cols) do
 			local cw = c[2] > 1 and S(c[2]) or math.floor(free * c[2] / math.max(frac, 0.0001))
 			xs[i] = { x = x, w = cw }

@@ -193,6 +193,10 @@ local function layout(w)
 	L.stateL = L.stateR - S(STATE_W)
 	L.nameX = S(50)
 	L.nameW = math.Clamp(math.floor(w * 0.30), S(130), S(250))
+	-- the rank column needs room for one badge (DarkRP has more columns): the
+	-- names get narrower first; on very narrow windows the rank goes under the name
+	local room = L.stateL - S(6) - L.nameX - S(10)
+	if room - L.nameW < S(130) then L.nameW = math.max(S(110), room - S(130)) end
 	L.badgeX = L.nameX + L.nameW + S(10)
 	L.badgeW = math.max(0, L.stateL - L.badgeX - S(6))
 	return L
@@ -232,24 +236,37 @@ local function makeRow(parent, ply, onSelect)
 		if stripe then UI.Round(S(5), S(8), S(4), h - S(16), S(2), stripe) end
 
 		local L = layout(w)
-		-- name and, below it, the title
+		local bh = S(22)
+		local style, icon = UI.PlayerRankStyle(ply)
+		local bw = UI.BadgeWidth(style, icon, "Praetor.Tag", bh)
+		local rankBelow = bw > L.badgeW
+		-- name and, below it, the title (and the rank when its column has no room)
 		local nameCol = lighten(roleCol or ply:GetRankColor(), 30)
 		local title = ply:GetPraetorTitle()
-		if title then
+		if title or rankBelow then
 			UI.Name(ply:Nick(), "Praetor.BodyB", L.nameX, h / 2 - S(9), nameCol, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER, L.nameW)
-			if UI.StyleWidth(title, "Praetor.Tiny") <= L.nameW then
-				UI.DrawStyle(title, "Praetor.Tiny", L.nameX, h / 2 + S(11), TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+			local x, sy = L.nameX, h / 2 + S(11)
+			if rankBelow and style then
+				local rw = UI.StyleWidth(style, "Praetor.Tiny")
+				if icon then
+					UI.Icon(icon, x, sy - 7, 14)
+					x = x + S(18)
+				end
+				if x + rw <= L.nameX + L.nameW then
+					UI.DrawStyle(style, "Praetor.Tiny", x, sy, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+					x = x + rw + S(10)
+				end
+			end
+			if title and x + UI.StyleWidth(title, "Praetor.Tiny") <= L.nameX + L.nameW then
+				UI.DrawStyle(title, "Praetor.Tiny", x, sy, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
 			end
 		else
 			UI.Name(ply:Nick(), "Praetor.BodyB", L.nameX, h / 2, nameCol, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER, L.nameW)
 		end
 
 		-- badges: rank (owner badge for owners) then the custom tag, only what fits
-		local bh = S(22)
 		local bx = L.badgeX
-		local style, icon = UI.PlayerRankStyle(ply)
-		local bw = UI.BadgeWidth(style, icon, "Praetor.Tag", bh)
-		if bw <= L.badgeW then
+		if not rankBelow then
 			UI.Badge(style, icon, "Praetor.Tag", bx, (h - bh) / 2, bh)
 			bx = bx + bw + S(6)
 		end

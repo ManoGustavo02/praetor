@@ -146,6 +146,7 @@ function P.BuildSync()
 		owners = P.Owners,
 		titles = P.TitlePresets or {},
 		wljobs = P.WhitelistJobs or {},
+		jobranks = P.JobRanks or {},
 		bridge = { ulx = P.Bridge.hasULX, sam = P.Bridge.hasSAM, bbx = BBX ~= nil },
 		ver = P.Version,
 	}
