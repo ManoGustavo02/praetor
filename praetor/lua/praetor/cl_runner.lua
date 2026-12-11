@@ -486,6 +486,98 @@ function P.FillQuickActions(sc, ply, opts)
 	end
 end
 
+-- The quick actions in pages: a row of sections (icon; the open one also shows its
+-- name) and only that section's buttons under it. Every button is always whole: there
+-- is nothing to scroll and nothing cut at the edge. Used by the TAB.
+function P.ActionPages(parent, ply)
+	local box = vgui.Create("DPanel", parent)
+	box.Paint = nil
+	local gap = S(6)
+	local pills, tiles, groups, order = {}, {}, {}, {}
+	local current
+
+	local function tint(g) return C[(P.QuickGroupStyle[g] or {}).col or "bronze"] or C.bronze end
+
+	local function show(g)
+		current = g
+		P.ActionPage = g
+		for _, t in ipairs(tiles) do t:Remove() end
+		tiles = {}
+		for i, a in ipairs(groups[g] or {}) do
+			local t = vgui.Create("PraetorActionTile", box)
+			t:Setup(a, tint(g))
+			tiles[i] = t
+		end
+		box:InvalidateLayout()
+	end
+
+	function box:Fill()
+		for _, b in ipairs(pills) do b:Remove() end
+		pills, groups, order = {}, {}, {}
+		for _, a in ipairs(P.QuickActions(ply)) do
+			local g = a.grp or "manage"
+			if not groups[g] then groups[g] = {} end
+			table.insert(groups[g], a)
+		end
+		for _, g in ipairs(P.QuickGroups) do if groups[g] then order[#order + 1] = g end end
+		for i, g in ipairs(order) do
+			local b = vgui.Create("DButton", box)
+			b:SetText("")
+			b:SetTooltip(P.L("qa_g_" .. g))
+			b.hov = 0
+			b.OnCursorEntered = function() UI.Sound("hover") end
+			b.DoClick = function() if current ~= g then UI.Sound("tab") show(g) end end
+			b.Paint = function(s, w, h)
+				s.hov = UI.Lerp(s.hov, s:IsHovered() and 1 or 0, 14)
+				local on = current == g
+				local t = tint(g)
+				local ph = h - S(3)
+				if on then UI.Round(S(2), S(3), w - S(2), ph, ph / 2, C.ink) end
+				UI.Round(0, 0, w - S(2), ph, ph / 2, on and Color(t.r * 0.62, t.g * 0.62, t.b * 0.62) or P.LerpColor(s.hov, C.panel2, C.hover), on and C.ink or P.LerpColor(s.hov, C.line, t))
+				local icon = (P.QuickGroupStyle[g] or {}).icon or "bolt"
+				if on and w > S(70) then
+					UI.Icon(icon, S(10), (ph - 18) / 2, 18)
+					UI.Text(UI.Fit(P.L("qa_g_" .. g), "Praetor.SmallB", w - S(44)), "Praetor.SmallB", S(34), ph / 2, color_white, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+				else
+					UI.Icon(icon, (w - S(2) - 18) / 2, (ph - 18) / 2, 18, Color(255, 255, 255, 190 + 65 * s.hov))
+				end
+			end
+			pills[i] = b
+			b.group = g
+		end
+		local keep = groups[P.ActionPage or ""] and P.ActionPage or (groups[current or ""] and current) or order[1]
+		if keep then show(keep) end
+	end
+
+	box.PerformLayout = function(_, w, h)
+		local n = #pills
+		if n == 0 then return end
+		local ph = S(34)
+		-- the open section takes the room its name needs
+		local small = math.min(S(44), math.floor((w - gap * (n - 1)) / n))
+		local big = w - (small + gap) * (n - 1)
+		local x = 0
+		for _, b in ipairs(pills) do
+			local bw = b.group == current and big or small
+			b:SetPos(x, 0)
+			b:SetSize(bw, ph)
+			x = x + bw + gap
+		end
+		local cols = 2
+		local rows = math.max(1, math.ceil(#tiles / cols))
+		local room = h - ph - S(8)
+		if rows * S(30) + (rows - 1) * gap > room and w >= S(330) then cols = 3 rows = math.ceil(#tiles / cols) end
+		local th = math.Clamp(math.floor((room - gap * (rows - 1)) / rows), S(26), S(40))
+		local tw = math.floor((w - gap * (cols - 1)) / cols)
+		for i, t in ipairs(tiles) do
+			t:SetPos(((i - 1) % cols) * (tw + gap), ph + S(8) + math.floor((i - 1) / cols) * (th + gap))
+			t:SetSize(tw, th)
+		end
+	end
+	box:Fill()
+	return box
+end
+
 -- Right-click menu with every quick action.
 function P.PlayerMenu(ply)
 	local items = {}

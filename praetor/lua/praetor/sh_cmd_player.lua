@@ -67,7 +67,13 @@ C({ id = "respawn", cat = "player", def = "moderator", aliases = { "spawn" }, pr
 	run = function(caller, t)
 		for _, p in ipairs(t) do
 			if P.IsJailed and P.IsJailed(p) then P.Unjail(p, caller) end
-			p:Spawn()
+			-- TTT: a plain respawn would leave a dead player as a spectator
+			if P.IsTTT and P.IsTTT() and p.SpawnForRound and not (p:IsTerror() and p:Alive()) then
+				if p.SetForceSpec then p:SetForceSpec(false) end
+				p:SpawnForRound(true)
+			else
+				p:Spawn()
+			end
 		end
 		P.Echo(caller, "e_respawn", { T = t })
 	end })

@@ -43,6 +43,10 @@ function P.LoadingURL()
 		q[#q + 1] = "vol=" .. math.Clamp(math.floor(tonumber(P.Setting("loading_vol")) or 40), 0, 100)
 	end
 
+	-- the page follows the calendar by itself: only "off" or a chosen event is sent
+	if not P.Setting("loading_events") then q[#q + 1] = "ev=off"
+	elseif (P.Setting("event_force") or "auto") ~= "auto" then q[#q + 1] = "ev=" .. enc(P.Setting("event_force")) end
+
 	local url = base .. (base:find("?", 1, true) and "&" or "?") .. table.concat(q, "&")
 	-- tips last: they are cut so the link never gets too long
 	local tips = {}
@@ -79,6 +83,6 @@ hook.Add("InitPostEntity", "Praetor.Loading", function() timer.Simple(1, P.Apply
 timer.Simple(2, P.ApplyLoading)
 hook.Add("Praetor.SettingsChanged", "Praetor.Loading", function(changed)
 	for _, k in ipairs(changed or {}) do
-		if k:find("^loading_") or k == "ban_discord" then P.ApplyLoading() return end
+		if k:find("^loading_") or k == "ban_discord" or k == "event_force" then P.ApplyLoading() return end
 	end
 end)

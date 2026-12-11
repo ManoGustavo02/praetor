@@ -64,10 +64,11 @@ C({ id = "rcon", cat = "server", def = "superadmin", owner_only = true,
 	args = { { type = "text", hint = "command" } },
 	run = function(caller, line)
 		if IsValid(caller) and not P.IsOwner(caller) then return "err_owner_only" end
-		local blocked = { "praetor_owner", "rcon_password", "sv_password", "lua_run", "lua_openscript" }
-		local first = (P.SplitArgs(line)[1] or ""):lower()
-		for _, b in ipairs(blocked) do
-			if first == b then return "err_rcon_blocked" end
+		local blocked = { praetor_owner = true, rcon_password = true, sv_password = true, lua_run = true, lua_openscript = true }
+		-- "say hi; lua_run ..." is two commands: every one of them is checked
+		for part in (line .. ";"):gmatch("([^;\n\r]*)[;\n\r]") do
+			local first = (P.SplitArgs(part)[1] or ""):lower()
+			if blocked[first] then return "err_rcon_blocked" end
 		end
 		game.ConsoleCommand(line .. "\n")
 		P.Log("security", "l_rcon", { A = P.LogPly(caller), V = line }, { caller })

@@ -8,9 +8,11 @@
 --   TTT       alive / missing / confirmed dead / spectators, karma, score;
 --             roles are only shown when this client already knows them
 --
--- Layout of a row (left to right, every part has its own fixed space so a very
--- long name never pushes the rest): avatar | name (+ title below) | badges |
--- state icons | columns.
+-- From top to bottom: header (map, server, counters, "keep open"), the notice of the
+-- server, numbers of the server, search + filters + the three views (list, compact,
+-- cards), the players, and the bottom line (activity and links). On the right, the card
+-- of the selected player with two pages: Profile and Actions. Everything is placed by
+-- one layout function from the same measures, so columns, rows and cards line up.
 local P = Praetor
 local UI = P.UI
 local C = UI.C
@@ -134,121 +136,110 @@ local function canSeeDetails(ply)
 	return true
 end
 
--- ------------------------------------------------------------------ groups
+-- ------------------------------------------------------------------ state
 
-local function groupKey(ply, mode, grouping)
-	if mode == "ttt" then return "t" .. (ScoreGroup(ply) or 4) end
-	if grouping == "job" and mode == "darkrp" then return "j" .. ply:Team() end
-	if grouping == "group" then
-		local g = P.RankGroupOf(ply:GetUserGroup())
-		return "g" .. (g and g.id or "")
-	end
-	if grouping == "rank" then return "r" .. ply:GetUserGroup() end
-	return "all"
+local viewVar = CreateClientConVar("praetor_tab_view", "list", true, false, "View of the Praetor TAB: list, compact or cards")
+local VIEWS = { { "list", "rows" }, { "compact", "compact" }, { "cards", "grid" } }
+SB.filter = SB.filter or "all"
+SB.query = ""
+SB.page = SB.page or "profile"
+
+local function view()
+	local v = viewVar:GetString()
+	return (v == "compact" or v == "cards") and v or "list"
 end
 
-local function buildGroups()
-	local mode = SB.Mode()
-	local grouping = P.Setting("scoreboard_group") or "group"
-	if mode == "darkrp" then grouping = "job" end
-	local gOrder = {}
-	for i, g in ipairs(P.SortedRankGroups()) do gOrder[g.id] = 1000 - i end
-	local groups, byKey = {}, {}
-	-- a banned player looking at the ban screen is not on the board
-	local everyone = {}
-	for _, p in ipairs(player.GetAll()) do if not p:GetNW2Bool("pr_banscreen") then everyone[#everyone + 1] = p end end
-	for _, ply in ipairs(everyone) do
-		local key = groupKey(ply, mode, grouping)
-		local g = byKey[key]
-		if not g then
-			g = { key = key, players = {} }
-			local kind, rest = key:sub(1, 1), key:sub(2)
-			if kind == "t" then
-				local info = TTT_GROUPS[tonumber(rest)] or TTT_GROUPS[4]
-				g.title, g.col, g.order = P.L(info.key), info.col, info.order
-			elseif kind == "j" then
-				g.title = team.GetName(ply:Team())
-				g.col = team.GetColor(ply:Team())
-				g.order = -ply:Team()
-				g.team = ply:Team()
-			elseif kind == "g" then
-				local rg = P.RankGroups[rest]
-				if rg then
-					g.title, g.col, g.icon, g.order, g.staff = rg.name, P.ReadColor(rg.col, C.bronzeL), rg.icon, gOrder[rest] or 0, rg.staff
-				else
-					g.title, g.col, g.order = P.L("sb_players"), C.muted, -1
-				end
-			elseif kind == "r" then
-				local r = P.RankOf(ply)
-				g.style, g.icon = UI.RankStyle(ply:GetUserGroup())
-				g.order = (r and r.immunity or 0) + (P.IsOwner(ply) and 1000 or 0)
-			else
-				g.title = P.L("sb_players")
-				g.col = C.bronzeL
-				g.order = 0
-			end
-			byKey[key] = g
-			groups[#groups + 1] = g
-		end
-		g.players[#g.players + 1] = ply
-	end
-	table.sort(groups, function(a, b) return a.order > b.order end)
-	for _, g in ipairs(groups) do
-		table.sort(g.players, function(a, b)
-			if mode == "ttt" then
-				if a:Frags() ~= b:Frags() then return a:Frags() > b:Frags() end
-			else
-				local aa, bb = P.Authority(a), P.Authority(b)
-				if aa ~= bb then return aa > bb end
-			end
-			return a:Nick():lower() < b:Nick():lower()
-		end)
-	end
-	return groups
+-- players the board knows about (one looking at the ban screen is not on it)
+local function everyone()
+	local out = {}
+	for _, p in ipairs(player.GetAll()) do if not p:GetNW2Bool("pr_banscreen") then out[#out + 1] = p end end
+	return out
+end
+
+-- TTT: alive as far as this client may know
+local function aliveHere(p)
+	if SB.Mode() == "ttt" then return ScoreGroup(p) == (GROUP_TERROR or 1) end
+	return p:Alive()
+end
+
+local FILTERS = {
+	{ "all", function() return true end },
+	{ "staff", function(p) return P.IsStaff(p) end },
+	{ "alive", aliveHere },
+	{ "friends", function(p) return p ~= LocalPlayer() and p:GetFriendStatus() == "friend" end, hide = true },
+	{ "police", function(p) return isCP(p) end, mode = "darkrp" },
+	{ "wanted", function(p) return rp(p, "wanted") and true or false end, mode = "darkrp", hide = true },
+}
+local function filterOf(id)
+	for _, f in ipairs(FILTERS) do if f[1] == id then return f end end
+	return FILTERS[1]
+end
+
+local function matches(p, q)
+	if q == "" then return true end
+	local r = P.RankOf(p)
+	local hay = table.concat({ p:Nick(), UI.PlainName(p:Nick()), p:SteamID() or "", p:SteamID64() or "", team.GetName(p:Team()) or "", rp(p, "job") or "", r and (r.display or r.name) or p:GetUserGroup() }, "\n"):lower()
+	return hay:find(q, 1, true) ~= nil or (P.FoldName(q) ~= "" and P.FoldName(p:Nick()):find(P.FoldName(q), 1, true) ~= nil)
 end
 
 -- ------------------------------------------------------------------ columns (right to left)
+-- id, title, width, what it shows (text, colour, font), what it sorts by; paint = its own drawing
+
+local function pingCol(v) return v > 150 and C.crimsonL or v > 80 and C.amber or C.laurel end
+
+-- four little signal bars; fewer and redder with a worse ping
+local function signal(x, y, v, bot)
+	local lit = bot and 0 or v > 220 and 1 or v > 150 and 2 or v > 80 and 3 or 4
+	local c = pingCol(v)
+	for i = 1, 4 do
+		local bh = S(3) + i * S(2.5)
+		UI.Round(x + (i - 1) * S(5), y - bh, S(4), bh, 1, i <= lit and c or C.line)
+	end
+end
 
 local function columns()
 	local mode = SB.Mode()
+	local function kd(p) return p:Deaths() > 0 and p:Frags() / p:Deaths() or p:Frags() end
 	local cols = {
-		{ "sb_ping", S(56), function(p) return p:Ping(), p:Ping() > 150 and C.crimsonL or C.text end },
+		{ "ping", "sb_ping", S(78), nil, function(p) return -p:Ping() end, paint = function(p, x, w, h)
+			local v = p:Ping()
+			signal(x + w / 2 - S(28), h / 2 + S(7), v, p:IsBot())
+			UI.Text(p:IsBot() and "BOT" or v, "Praetor.SmallB", x + w / 2 + S(28), h / 2, p:IsBot() and C.dim or C.text, TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
+		end },
 	}
 	if mode == "ttt" then
-		cols[#cols + 1] = { "sb_deaths", S(64), function(p) return p:Deaths() end }
-		cols[#cols + 1] = { "sb_score", S(64), function(p) return p:Frags() end }
+		cols[2] = { "deaths", "sb_deaths", S(64), function(p) return p:Deaths() end, function(p) return p:Deaths() end }
+		cols[3] = { "score", "sb_score", S(64), function(p) return p:Frags() end, function(p) return p:Frags() end }
 		if tttKarma() then
-			cols[#cols + 1] = { "sb_karma", S(70), function(p)
-				if not p.GetBaseKarma then return "-" end
-				local k = math.Round(p:GetBaseKarma())
+			local function karma(p) return p.GetBaseKarma and math.Round(p:GetBaseKarma()) or 0 end
+			cols[4] = { "karma", "sb_karma", S(70), function(p)
+				local k = karma(p)
 				return k, k < 600 and C.crimsonL or k < 850 and C.amber or C.text
-			end }
+			end, karma }
 		end
-	else
-		cols[#cols + 1] = { "sb_kd", S(76), function(p) return p:Frags() .. " / " .. p:Deaths() end }
-		cols[#cols + 1] = { "sb_hours", S(76), function(p) return P.FormatHours(P.PlayTime(p)), C.muted, "Praetor.Small" end }
-		if mode == "darkrp" then
-			-- the job is the group title, so the column shows the salary
-			cols[#cols + 1] = { "sb_salary_col", S(96), function(p)
-				return money(rp(p, "salary") or 0), C.laurel, "Praetor.SmallB"
-			end }
-		end
+		return cols
+	end
+	cols[2] = { "hours", "sb_hours", S(76), function(p) return P.FormatHours(P.PlayTime(p)), C.muted, "Praetor.Small" end, function(p) return P.PlayTime(p) end }
+	cols[3] = { "kd", "sb_kd", S(84), function(p) return p:Frags() .. " / " .. p:Deaths() end, kd }
+	if mode == "darkrp" then
+		-- the job is the group title, so the column shows the salary
+		cols[4] = { "salary", "sb_salary_col", S(96), function(p) return money(rp(p, "salary") or 0), C.laurel, "Praetor.SmallB" end, function(p) return tonumber(rp(p, "salary")) or 0 end }
 	end
 	return cols
 end
 
--- the same measures for the column titles and the rows, so they line up
+-- the measures of a row, the same for the titles of the columns, so they line up
 local STATE_W = 92
 local function layout(w)
 	local L = { cols = {} }
-	local cx = w - S(14)
+	local cx = w - S(10)
 	for i, c in ipairs(SB.cols or {}) do
-		L.cols[i] = cx
-		cx = cx - c[2]
+		cx = cx - c[3]
+		L.cols[i] = cx -- left edge
 	end
 	L.stateR = cx - S(4)
 	L.stateL = L.stateR - S(STATE_W)
-	L.nameX = S(50)
+	L.nameX = S(60)
 	L.nameW = math.Clamp(math.floor(w * 0.30), S(130), S(250))
 	-- the rank column needs room for one badge (DarkRP has more columns): the
 	-- names get narrower first; on very narrow windows the rank goes under the name
@@ -259,54 +250,201 @@ local function layout(w)
 	return L
 end
 
--- ------------------------------------------------------------------ row
+-- ------------------------------------------------------------------ groups
 
-local ROW_H = 46
+local function groupKey(ply, mode, grouping)
+	if SB.Pinned(ply) then return "p" end
+	if mode == "ttt" then return "t" .. (ScoreGroup(ply) or 4) end
+	if grouping == "job" and mode == "darkrp" then return "j" .. ply:Team() end
+	if grouping == "group" then
+		local g = P.RankGroupOf(ply:GetUserGroup())
+		return "g" .. (g and g.id or "")
+	end
+	if grouping == "rank" then return "r" .. ply:GetUserGroup() end
+	return "all"
+end
 
-local function makeRow(parent, ply, onSelect)
+local function sortCol()
+	if not SB.sort then return nil end
+	if SB.sort.id == "name" then return { "name", "col_name", 0, nil, function(p) return p:Nick():lower() end } end
+	for _, c in ipairs(SB.cols or {}) do if c[1] == SB.sort.id then return c end end
+	return nil
+end
+
+local function buildGroups()
+	local mode = SB.Mode()
+	local sc = sortCol()
+	local grouping = P.Setting("scoreboard_group") or "group"
+	if mode == "darkrp" then grouping = "job" elseif sc and mode == "standard" then grouping = "none" end
+	local gOrder = {}
+	for i, g in ipairs(P.SortedRankGroups()) do gOrder[g.id] = 1000 - i end
+	local groups, byKey = {}, {}
+	local test, q = filterOf(SB.filter)[2], P.Trim(SB.query):lower()
+	for _, ply in ipairs(everyone()) do
+		if test(ply) and matches(ply, q) then
+			local key = groupKey(ply, mode, grouping)
+			local g = byKey[key]
+			if not g then
+				g = { key = key, players = {} }
+				local kind, rest = key:sub(1, 1), key:sub(2)
+				if kind == "p" then
+					g.title, g.col, g.icon, g.order = P.L("sb_pinned"), C.amber, "pin", 1e6
+				elseif kind == "t" then
+					local info = TTT_GROUPS[tonumber(rest)] or TTT_GROUPS[4]
+					g.title, g.col, g.order = P.L(info.key), info.col, info.order
+				elseif kind == "j" then
+					g.title = team.GetName(ply:Team())
+					g.col = team.GetColor(ply:Team())
+					g.order = -ply:Team()
+					g.team = ply:Team()
+				elseif kind == "g" then
+					local rg = P.RankGroups[rest]
+					if rg then
+						g.title, g.col, g.icon, g.order, g.staff = rg.name, P.ReadColor(rg.col, C.bronzeL), rg.icon, gOrder[rest] or 0, rg.staff
+					else
+						g.title, g.col, g.order = P.L("sb_players"), C.lineL, -1
+					end
+				elseif kind == "r" then
+					local r = P.RankOf(ply)
+					g.style, g.icon = UI.RankStyle(ply:GetUserGroup())
+					g.order = (r and r.immunity or 0) + (P.IsOwner(ply) and 1000 or 0)
+				else
+					g.title, g.col, g.order = P.L("sb_players"), C.bronzeL, 0
+				end
+				byKey[key] = g
+				groups[#groups + 1] = g
+			end
+			g.players[#g.players + 1] = ply
+		end
+	end
+	table.sort(groups, function(a, b)
+		if a.order ~= b.order then return a.order > b.order end
+		return a.key < b.key
+	end)
+	for _, g in ipairs(groups) do
+		local val = {}
+		for _, p in ipairs(g.players) do
+			if sc then val[p] = sc[5](p) elseif mode == "ttt" then val[p] = p:Frags() else val[p] = P.Authority(p) end
+		end
+		local up = sc and SB.sort.up
+		if sc and sc[1] == "name" then up = not up end
+		table.sort(g.players, function(a, b)
+			if val[a] ~= val[b] then
+				if up then return val[a] < val[b] end
+				return val[a] > val[b]
+			end
+			local x, y = a:Nick():lower(), b:Nick():lower()
+			if x ~= y then return x < y end
+			return a:EntIndex() < b:EntIndex()
+		end)
+	end
+	return groups
+end
+
+-- ------------------------------------------------------------------ pieces shared by the views
+
+local MEDAL = { Color(255, 206, 84), Color(206, 212, 228), Color(224, 150, 92) }
+local function medal(ply, x, y, r)
+	local n = SB.Podium[ply]
+	if not n then return end
+	local c = MEDAL[n]
+	UI.Round(x - r - S(1), y - r - S(1), r * 2 + S(2), r * 2 + S(2), r + S(1), C.ink)
+	UI.Round(x - r, y - r, r * 2, r * 2, r, c)
+	UI.Text(n, "Praetor.Tiny", x, y, C.ink, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+end
+
+local function drawFlag(ply, x, cy)
+	local m = SB.Flag(ply)
+	if not m then return 0 end
+	surface.SetMaterial(m)
+	surface.SetDrawColor(255, 255, 255)
+	surface.DrawTexturedRect(math.floor(x), math.floor(cy - 5), 16, 11)
+	return 16 + S(6)
+end
+
+-- the colours and the state shared by rows and tiles
+local function look(ply, mode)
+	local roleName, roleCol
+	if mode == "ttt" then roleName, roleCol = tttRole(ply) end
+	local stripe = roleCol or (mode == "darkrp" and team.GetColor(ply:Team())) or (ply == LocalPlayer() and C.bronzeL) or nil
+	local nameCol = lighten(roleCol or ply:GetRankColor(), 30)
+	-- TTT: players out of the round (dead, spectators) are a little dimmer
+	if mode == "ttt" and not aliveHere(ply) then nameCol = Color(nameCol.r, nameCol.g, nameCol.b, 150) end
+	return stripe, nameCol, roleName
+end
+
+local function stateIcons(ply, mode)
+	local out = {}
+	local function add(n, c) out[#out + 1] = { n, c } end
+	if mode == "darkrp" then
+		if rp(ply, "Arrested") then add("jail") end
+		if rp(ply, "wanted") then add("wanted", math.floor(RealTime() * 3) % 2 == 0 and color_white or Color(255, 255, 255, 60)) end
+		if rp(ply, "HasGunlicense") then add("permit") end
+		if isCP(ply) then add("police") end
+	end
+	if mode == "ttt" and ply:GetNW2Int("pr_slaynr", 0) > 0 then add("skull", C.crimsonL) end
+	if P.OnDuty(ply) then add("shield") end
+	if ply:IsSpeaking() then add("mic", C.laurel) end
+	if ply ~= LocalPlayer() and ply:IsMuted() then add("mic_no") end
+	if SB.ChatHidden(ply) then add("bubble_no") end
+	if P.IsAFK(ply) then add("afk") end
+	if ply ~= LocalPlayer() and ply:GetFriendStatus() == "friend" then add("heart") end
+	return out
+end
+
+local function hoverAnim(s, ply) s.anim = UI.Lerp(s.anim or 0, (s:IsHovered() or SB.selected == ply) and 1 or 0, 14) return SB.selected == ply end
+local function plate(s, w, h, sel)
+	-- comic piece: a hard shadow shows on hover / selection
+	local off = S(3)
+	if s.anim > 0.02 then UI.Round(off, off, w - off, h - off, S(12), Color(C.ink.r, C.ink.g, C.ink.b, 210 * s.anim)) end
+	local fill = sel and Color(48, 36, 88, 235) or P.LerpColor(s.anim, Color(C.panel2.r, C.panel2.g, C.panel2.b, 205), Color(C.hover.r, C.hover.g, C.hover.b, 230))
+	UI.Round(0, 0, w - off, h - off, S(12), fill, sel and C.bronze or P.LerpColor(s.anim, C.line, C.lineL))
+	return w - off, h - off
+end
+
+-- ------------------------------------------------------------------ row (list and compact views)
+
+local ROW_H, COMPACT_H = 46, 34
+
+local function makeRow(parent, ply, onSelect, compact)
+	local rowH = S(compact and COMPACT_H or ROW_H)
+	local avS = S(compact and 24 or 34)
 	local row = vgui.Create("DButton", parent)
 	row:SetText("")
-	row:SetTall(S(ROW_H))
+	row:SetTall(rowH)
 	row:Dock(TOP)
-	row:DockMargin(0, 0, 0, S(4))
+	row:DockMargin(0, 0, 0, S(compact and 2 or 4))
 	row.ply = ply
-	row.anim = 0
-	local av = UI.FramedAvatar(row, S(34), ply)
-	av:SetPos(S(14), (S(ROW_H) - S(3) - S(34)) / 2)
+	local av = UI.FramedAvatar(row, avS, ply)
+	av:SetPos(S(16) + (S(34) - avS) / 2, math.floor((rowH - S(3) - avS) / 2))
 	av:SetMouseInputEnabled(false)
-	row:SetTooltip(ply:Nick())
 	row.OnCursorEntered = function() UI.Sound("hover") end
+	row.PaintOver = function(_, _, h)
+		if IsValid(ply) then medal(ply, S(16) + (S(34) - avS) / 2 + avS - S(2), (h - S(3)) / 2 + avS / 2 - S(2), S(compact and 6 or 7)) end
+	end
 	row.Paint = function(s, w, h)
 		if not IsValid(ply) then return end
 		local mode = SB.Mode()
-		local sel = SB.selected == ply
-		s.anim = UI.Lerp(s.anim, (s:IsHovered() or sel) and 1 or 0, 14)
-		-- comic row: hard shadow shows on hover / selection, the row lifts a little
-		local off = S(3)
-		w, h = w - off, h - off
-		if s.anim > 0.02 then UI.Round(off, off, w, h, S(12), Color(C.ink.r, C.ink.g, C.ink.b, 210 * s.anim)) end
-		local fill = sel and Color(48, 36, 88, 235) or P.LerpColor(s.anim, Color(C.panel2.r, C.panel2.g, C.panel2.b, 205), Color(C.hover.r, C.hover.g, C.hover.b, 230))
-		UI.Round(0, 0, w, h, S(12), fill, sel and C.bronze or P.LerpColor(s.anim, C.line, C.lineL))
-		local roleName, roleCol
-		if mode == "ttt" then roleName, roleCol = tttRole(ply) end
-		local stripe = roleCol or (mode == "darkrp" and team.GetColor(ply:Team())) or (ply == LocalPlayer() and C.bronzeL) or nil
-		if stripe then UI.Round(S(5), S(8), S(4), h - S(16), S(2), stripe) end
+		w, h = plate(s, w, h, hoverAnim(s, ply))
+		local stripe, nameCol = look(ply, mode)
+		if stripe then UI.Round(S(6), S(8), S(4), h - S(16), S(2), stripe) end
 
 		local L = layout(w)
-		local bh = S(22)
+		local bh = S(compact and 20 or 22)
 		local style, icon = UI.PlayerRankStyle(ply)
 		local bw = UI.BadgeWidth(style, icon, "Praetor.Tag", bh)
 		local rankBelow = bw > L.badgeW
-		-- name and, below it, the title (and the rank when its column has no room)
-		local nameCol = lighten(roleCol or ply:GetRankColor(), 30)
-		-- TTT: players out of the round (dead, spectators) are a little dimmer
-		if mode == "ttt" and ScoreGroup(ply) ~= (GROUP_TERROR or 1) then nameCol = Color(nameCol.r, nameCol.g, nameCol.b, 150) end
+		-- name (after the flag) and, below it, the title, the TTT tag, and the rank when
+		-- its column has no room
 		local title = ply:GetPraetorTitle()
 		local myTag = mode == "ttt" and tttTag(ply) or nil
-		if title or rankBelow or myTag then
-			UI.Name(ply:Nick(), "Praetor.BodyB", L.nameX, h / 2 - S(9), nameCol, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER, L.nameW)
+		local two = not compact and (title or rankBelow or myTag)
+		local ny = two and h / 2 - S(9) or h / 2
+		local fx = drawFlag(ply, L.nameX, ny)
+		UI.Name(ply:Nick(), compact and "Praetor.SmallB" or "Praetor.BodyB", L.nameX + fx, ny, nameCol, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER, L.nameW - fx)
+		if two then
 			local x, sy = L.nameX, h / 2 + S(11)
-			-- your TTT tag of this player (friend, suspect...)
+			local right = L.nameX + L.nameW
 			if myTag then
 				local tt = P.Upper(P.L(myTag.key))
 				surface.SetFont("Praetor.Tiny")
@@ -316,68 +454,105 @@ local function makeRow(parent, ply, onSelect)
 				x = x + S(12) + tw + S(10)
 			end
 			if rankBelow and style then
+				local iw = icon and S(18) or 0
 				local rw = UI.StyleWidth(style, "Praetor.Tiny")
-				if icon then
-					UI.Icon(icon, x, sy - 7, 14)
-					x = x + S(18)
-				end
-				if x + rw <= L.nameX + L.nameW then
-					UI.DrawStyle(style, "Praetor.Tiny", x, sy, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
-					x = x + rw + S(10)
+				if x + iw + rw <= right then
+					if icon then UI.Icon(icon, x, sy - 7, 14) end
+					UI.DrawStyle(style, "Praetor.Tiny", x + iw, sy, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+					x = x + iw + rw + S(10)
 				end
 			end
-			if title and x + UI.StyleWidth(title, "Praetor.Tiny") <= L.nameX + L.nameW then
+			if title and x + UI.StyleWidth(title, "Praetor.Tiny") <= right then
 				UI.DrawStyle(title, "Praetor.Tiny", x, sy, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
 			end
-		else
-			UI.Name(ply:Nick(), "Praetor.BodyB", L.nameX, h / 2, nameCol, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER, L.nameW)
 		end
 
 		-- badges: rank (owner badge for owners) then the custom tag, only what fits
-		local bx = L.badgeX
+		local bx, by = L.badgeX, math.floor((h - bh) / 2)
 		if not rankBelow then
-			UI.Badge(style, icon, "Praetor.Tag", bx, (h - bh) / 2, bh)
+			UI.Badge(style, icon, "Praetor.Tag", bx, by, bh)
 			bx = bx + bw + S(6)
 		end
 		local tag = ply:GetPraetorTag()
-		if tag then
-			local tw = UI.BadgeWidth(tag, tag.icon, "Praetor.Tag", bh)
-			if bx + tw <= L.badgeX + L.badgeW then UI.Badge(tag, tag.icon, "Praetor.Tag", bx, (h - bh) / 2, bh) end
+		if tag and bx + UI.BadgeWidth(tag, tag.icon, "Praetor.Tag", bh) <= L.badgeX + L.badgeW then
+			UI.Badge(tag, tag.icon, "Praetor.Tag", bx, by, bh)
 		end
 
 		-- state icons, right aligned in their own slot
 		local ix = L.stateR
-		local isz = 16
-		local iy = (h - isz) / 2
-		local function icon(name, colr)
-			if ix - isz < L.stateL then return end
-			UI.Icon(name, ix - isz, iy, isz, colr)
-			ix = ix - isz - S(6)
+		for _, e in ipairs(stateIcons(ply, mode)) do
+			if ix - 16 < L.stateL then break end
+			UI.Icon(e[1], ix - 16, (h - 16) / 2, 16, e[2])
+			ix = ix - 16 - S(6)
 		end
-		if mode == "darkrp" then
-			if rp(ply, "Arrested") then icon("jail") end
-			-- wanted: the flag blinks
-			if rp(ply, "wanted") and math.floor(RealTime() * 3) % 2 == 0 then icon("wanted") elseif rp(ply, "wanted") then ix = ix - isz - S(6) end
-			if rp(ply, "HasGunlicense") then icon("permit") end
-			if isCP(ply) then icon("police") end
-		end
-		if mode == "ttt" and ply:GetNW2Int("pr_slaynr", 0) > 0 then icon("skull", C.crimsonL) end
-		if P.OnDuty(ply) then icon("shield") end
-		if ply:IsSpeaking() then icon("mic", C.laurel) end
-		if ply ~= LocalPlayer() and ply:IsMuted() then icon("mic", C.crimsonL) end
-		if P.IsAFK(ply) then icon("afk") end
 
-		-- columns
+		-- columns, centred like their titles
 		for i, c in ipairs(SB.cols or {}) do
-			local val, vcol, font = c[3](ply)
-			font = font or "Praetor.BodyB"
-			-- centred in the column, like its title
-			UI.Text(UI.Fit(tostring(val), font, c[2] - S(8)), font, L.cols[i] - c[2] / 2, h / 2, vcol or C.text, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+			if c.paint then
+				c.paint(ply, L.cols[i], c[3], h)
+			else
+				local val, vcol, font = c[4](ply)
+				font = font or (compact and "Praetor.SmallB" or "Praetor.BodyB")
+				UI.Text(UI.Fit(tostring(val), font, c[3] - S(8)), font, L.cols[i] + c[3] / 2, h / 2, vcol or C.text, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+			end
 		end
 	end
 	row.DoClick = function() onSelect(ply) UI.Sound("click") end
 	row.DoRightClick = function() if P.PlayerMenu then P.PlayerMenu(ply) end end
 	return row
+end
+
+-- ------------------------------------------------------------------ tile (cards view)
+
+local TILE_W, TILE_H = 170, 158
+
+local function makeTile(parent, ply, onSelect)
+	local t = vgui.Create("DButton", parent)
+	t:SetText("")
+	t:SetSize(S(TILE_W), S(TILE_H))
+	t.ply = ply
+	local avS = S(54)
+	local av = UI.FramedAvatar(t, avS, ply)
+	av:SetMouseInputEnabled(false)
+	t.PerformLayout = function(_, w) av:SetPos(math.floor((w - S(3) - avS) / 2), S(14)) end
+	t.OnCursorEntered = function() UI.Sound("hover") end
+	t.PaintOver = function(_, w) if IsValid(ply) then medal(ply, (w - S(3)) / 2 + avS / 2 - S(2), S(14) + avS - S(4), S(9)) end end
+	t.Paint = function(s, w, h)
+		if not IsValid(ply) then return end
+		local mode = SB.Mode()
+		w, h = plate(s, w, h, hoverAnim(s, ply))
+		local stripe, nameCol = look(ply, mode)
+		local band = stripe or C.lineL
+		draw.RoundedBoxEx(S(10), UI.BW(), UI.BW(), w - UI.BW() * 2, S(34), Color(band.r, band.g, band.b, 46), true, true, false, false)
+		drawFlag(ply, S(10), S(18))
+		local ix = w - S(10)
+		for i, e in ipairs(stateIcons(ply, mode)) do
+			if i > 2 then break end
+			UI.Icon(e[1], ix - 16, S(18) - 8, 16, e[2])
+			ix = ix - 16 - S(4)
+		end
+		local y = S(14) + avS + S(6)
+		local nh = UI.FontH("Praetor.BodyB")
+		UI.Name(ply:Nick(), "Praetor.BodyB", w / 2, y, nameCol, TEXT_ALIGN_CENTER, TEXT_ALIGN_TOP, w - S(20))
+		y = y + nh + S(3)
+		local style, icon = UI.PlayerRankStyle(ply)
+		local bw = UI.BadgeWidth(style, icon, "Praetor.Tiny", S(18))
+		if mode == "darkrp" then
+			UI.Text(UI.Fit(rp(ply, "job") or team.GetName(ply:Team()), "Praetor.Small", w - S(20)), "Praetor.Small", w / 2, y + S(9), team.GetColor(ply:Team()), TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+		elseif bw <= w - S(16) then
+			UI.Badge(style, icon, "Praetor.Tiny", math.floor((w - bw) / 2), y, S(18))
+		end
+		-- foot: score on the left, ping on the right
+		local fy = h - S(16)
+		UI.Rect(S(10), h - S(30), w - S(20), 1, C.line)
+		local left = mode == "ttt" and (ply:Frags() .. " " .. P.L("sb_pts")) or (ply:Frags() .. " / " .. ply:Deaths())
+		UI.Text(UI.Fit(left, "Praetor.SmallB", w / 2 - S(12)), "Praetor.SmallB", S(12), fy, C.text, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+		UI.Text(ply:IsBot() and "BOT" or ply:Ping(), "Praetor.SmallB", w - S(12), fy, ply:IsBot() and C.dim or C.text, TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
+		signal(w - S(62), fy + S(6), ply:Ping(), ply:IsBot())
+	end
+	t.DoClick = function() onSelect(ply) UI.Sound("click") end
+	t.DoRightClick = function() if P.PlayerMenu then P.PlayerMenu(ply) end end
+	return t
 end
 
 -- ------------------------------------------------------------------ player card
@@ -389,17 +564,33 @@ local function bar(x, y, w, h, frac, col)
 	if frac > 0 then UI.Round(x + bw, y + bw, math.max(h - bw * 2, (w - bw * 2) * frac), h - bw * 2, (h - bw * 2) / 2, col) end
 end
 
+-- "3h 20m" / "12m"
+local function fmtTime(secs)
+	secs = math.max(0, math.floor(secs))
+	local d, h, m = math.floor(secs / 86400), math.floor(secs % 86400 / 3600), math.floor(secs % 3600 / 60)
+	if d > 0 then return d .. "d " .. h .. "h" end
+	if h > 0 then return h .. "h " .. m .. "m" end
+	return m .. "m"
+end
+
+local function sessionOf(ply)
+	local j = ply:GetNW2Float("pr_join", -1)
+	return j >= 0 and CurTime() - j or nil
+end
+
 -- 4 small tiles under the name: { label, value, colour }
 local function cardTiles(ply)
 	local mode = SB.Mode()
+	local ses = sessionOf(ply)
+	local here = { P.L("sb_session"), ses and fmtTime(ses) or "-" }
 	if mode == "darkrp" then
 		local mine = ply == LocalPlayer() or P.MyHas("view_sheet")
 		local m = rp(ply, "money")
 		return {
 			{ P.L("sb_job"), rp(ply, "job") or team.GetName(ply:Team()), team.GetColor(ply:Team()) },
 			{ P.L("sb_salary"), money(rp(ply, "salary") or 0), C.laurel },
-			mine and m and { P.L("sb_money"), money(m), C.bronzeL } or { P.L("sb_kd"), ply:Frags() .. " / " .. ply:Deaths() },
-			{ P.L("sb_hours"), P.FormatHours(P.PlayTime(ply)) },
+			mine and m and { P.L("sb_money"), money(m), C.bronzeL } or { P.L("sb_hours"), P.FormatHours(P.PlayTime(ply)) },
+			here,
 		}
 	elseif mode == "ttt" then
 		local r, rc = tttRole(ply)
@@ -407,18 +598,18 @@ local function cardTiles(ply)
 			{ P.L("sb_role"), r or P.L("sb_role_unknown"), rc or C.muted },
 			{ P.L("sb_karma"), (tttKarma() and ply.GetBaseKarma) and math.Round(ply:GetBaseKarma()) or "-" },
 			{ P.L("sb_score"), ply:Frags() },
-			{ P.L("sb_ping"), ply:Ping() },
+			here,
 		}
 	end
 	return {
 		{ P.L("sb_hours"), P.FormatHours(P.PlayTime(ply)) },
+		here,
 		{ P.L("sb_kd"), ply:Frags() .. " / " .. ply:Deaths() },
-		{ P.L("sb_ping"), ply:Ping(), ply:Ping() > 150 and C.crimsonL or nil },
 		{ P.L("pl_authority"), P.IsOwner(ply) and P.L("owner") or P.Authority(ply), P.IsOwner(ply) and C.amber or nil },
 	}
 end
 
--- small chips for DarkRP states
+-- small chips for the state of the player
 local function cardChips(ply)
 	local out = {}
 	if SB.Mode() == "darkrp" then
@@ -433,6 +624,7 @@ local function cardChips(ply)
 	end
 	if P.OnDuty(ply) then out[#out + 1] = { P.L("on_duty"), C.bronzeL, "shield" } end
 	if P.IsAFK(ply) then out[#out + 1] = { P.AFKLabel(ply), C.amber, "afk" } end
+	if ply ~= LocalPlayer() and ply:GetFriendStatus() == "friend" then out[#out + 1] = { P.L("sb_friend"), C.laurel, "heart" } end
 	return out
 end
 
@@ -453,6 +645,94 @@ local function frameModel(mdl)
 	mdl:SetCamPos(Vector(dist, 0, midZ + height * 0.06))
 end
 
+-- typing needs the keyboard, and the TAB key is being held: the board stays open
+-- (like with the padlock) while a text box is used
+local function typing(e)
+	local old = e.OnMousePressed
+	e.OnMousePressed = function(s, code)
+		SB.Keep(true)
+		if IsValid(SB.frame) then SB.frame:SetKeyboardInputEnabled(true) end
+		s:RequestFocus()
+		if old then old(s, code) end
+	end
+	local oldKey = e.OnKeyCodeTyped
+	e.OnKeyCodeTyped = function(s, code)
+		if code == KEY_TAB then SB.Close() return true end
+		if oldKey then return oldKey(s, code) end
+	end
+	local oldLose = e.OnLoseFocus
+	e.OnLoseFocus = function(s)
+		if oldLose then oldLose(s) end
+		-- give the movement keys back once nothing is being typed
+		timer.Simple(0.05, function()
+			if not IsValid(SB.frame) then return end
+			local f = vgui.GetKeyboardFocus()
+			if not IsValid(f) or f == SB.frame then SB.frame:SetKeyboardInputEnabled(false) end
+		end)
+	end
+end
+
+-- a drag bar from 0 to 1
+local function slider(parent, icon, get, set)
+	local b = vgui.Create("DPanel", parent)
+	b:SetCursor("hand")
+	local function at(s)
+		local x = s:CursorPos()
+		set(math.Clamp((x - S(26)) / math.max(1, s:GetWide() - S(26) - S(44)), 0, 1))
+	end
+	b.OnMousePressed = function(s, code) if code == MOUSE_LEFT then s.drag = true s:MouseCapture(true) at(s) end end
+	b.OnMouseReleased = function(s) s.drag = false s:MouseCapture(false) end
+	b.Think = function(s) if s.drag then at(s) end end
+	b.Paint = function(s, w, h)
+		local v = get()
+		UI.Icon(v > 0 and icon or icon .. "_no", 0, (h - 18) / 2, 18)
+		local bx, bw = S(26), w - S(26) - S(44)
+		bar(bx, h / 2 - S(4), bw, S(8), v, C.bronze)
+		local kx = bx + S(6) + (bw - S(12)) * v
+		UI.Round(kx - S(7), h / 2 - S(7), S(14), S(14), S(7), s:IsHovered() and C.ivory or C.bronzeL, C.ink)
+		UI.Text(math.Round(v * 100) .. "%", "Praetor.Tiny", w, h / 2, C.text, TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
+	end
+	return b
+end
+
+-- kills against deaths as a ring, and the ping of the last minute as a line
+local function drawRing(cx, cy, r, t, frac, col)
+	local n = 40
+	draw.NoTexture()
+	for i = 0, n - 1 do
+		local a1, a2 = math.rad(i / n * 360 - 90), math.rad((i + 1) / n * 360 - 89)
+		local c = (i + 0.5) / n <= frac and col or C.crimson
+		surface.SetDrawColor(c.r, c.g, c.b, (i + 0.5) / n <= frac and 255 or 120)
+		local c1, s1, c2, s2 = math.cos(a1), math.sin(a1), math.cos(a2), math.sin(a2)
+		surface.DrawPoly({ { x = cx + c1 * r, y = cy + s1 * r }, { x = cx + c2 * r, y = cy + s2 * r }, { x = cx + c2 * (r - t), y = cy + s2 * (r - t) }, { x = cx + c1 * (r - t), y = cy + s1 * (r - t) } })
+	end
+end
+
+local function drawPing(ply, x, y, w, h)
+	UI.Round(x, y, w, h, S(10), C.panel2, C.line)
+	local v, loss = ply:Ping(), ply:GetNW2Int("pr_loss", 0)
+	UI.Text(P.Upper(P.L("sb_latency")), "Praetor.Tiny", x + S(10), y + S(6), C.muted)
+	if ply:IsBot() then UI.Text("BOT", "Praetor.Tiny", x + w - S(10), y + S(6), C.dim, TEXT_ALIGN_RIGHT) return end
+	local txt = v .. " ms" .. (loss > 0 and ("  ·  " .. P.L("sb_loss", { V = loss })) or "")
+	UI.Text(txt, "Praetor.Tiny", x + w - S(10), y + S(6), loss > 3 and C.crimsonL or pingCol(v), TEXT_ALIGN_RIGHT)
+	local hist = SB.Pings[ply:UserID()] or {}
+	if #hist < 2 then return end
+	local top = 60
+	for _, p in ipairs(hist) do top = math.max(top, p) end
+	local gx, gy, gw, gh = x + S(10), y + S(22), w - S(20), h - S(30)
+	local c = pingCol(v)
+	local function pt(i) return gx + gw * (i - 1) / (#hist - 1), gy + gh - gh * hist[i] / top end
+	draw.NoTexture()
+	for i = 1, #hist - 1 do
+		local x1, y1 = pt(i)
+		local x2, y2 = pt(i + 1)
+		surface.SetDrawColor(c.r, c.g, c.b, 40)
+		surface.DrawPoly({ { x = x1, y = y1 }, { x = x2, y = y2 }, { x = x2, y = gy + gh }, { x = x1, y = gy + gh } })
+		surface.SetDrawColor(c)
+		surface.DrawPoly({ { x = x1, y = y1 - 1 }, { x = x2, y = y2 - 1 }, { x = x2, y = y2 + 1 }, { x = x1, y = y1 + 1 } })
+	end
+end
+
 local function buildCard(card, ply)
 	card:Clear()
 	card.Think = nil
@@ -468,12 +748,13 @@ local function buildCard(card, ply)
 	card:SetAlpha(0)
 	card:AlphaTo(255, 0.16)
 
+	local self = ply == LocalPlayer()
 	local cw, ch = card:GetWide() - S(4), card:GetTall() - S(4)
 	local pad = S(12)
 	local iw = cw - pad * 2
 
-	-- model with a soft floor
-	local mdlH = math.Clamp(math.floor(ch * 0.38), S(190), S(290))
+	-- model with a soft floor; flag and time of the visit on it, and the pin
+	local mdlH = math.Clamp(math.floor(ch * 0.28), S(130), S(220))
 	local stage = vgui.Create("DPanel", card)
 	stage:SetPos(pad, pad)
 	stage:SetSize(iw, mdlH)
@@ -519,14 +800,40 @@ local function buildCard(card, ply)
 		e:SetAngles(Angle(0, yaw, 0))
 		s:RunAnimation()
 	end
+	local over = vgui.Create("DPanel", stage)
+	over:SetPos(0, 0)
+	over:SetSize(iw, mdlH)
+	over:SetMouseInputEnabled(false)
+	over.Paint = function(_, w, h)
+		if not IsValid(ply) then return end
+		local _, code = SB.Flag(ply)
+		if code then
+			UI.Round(S(8), S(8), 16 + S(40), S(22), S(11), Color(C.ink.r, C.ink.g, C.ink.b, 170))
+			drawFlag(ply, S(17), S(19))
+			UI.Text(code, "Praetor.Tiny", S(17) + 16 + S(6), S(19), C.text, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+		end
+	end
+	if not self and not ply:IsBot() then
+		local pin = vgui.Create("DButton", stage)
+		pin:SetText("")
+		pin:SetSize(S(30), S(30))
+		pin:SetPos(iw - S(38), S(8))
+		pin:SetTooltip(P.L("sb_pin_d"))
+		pin.Paint = function(s, w, h)
+			local on = SB.Pinned(ply)
+			UI.Round(0, 0, w, h, w / 2, on and C.amber or (s:IsHovered() and C.hover or C.panel2), on and C.ink or C.line)
+			UI.Icon("pin", (w - 18) / 2, (h - 18) / 2, 18, on and color_white or Color(255, 255, 255, 170))
+		end
+		pin.DoClick = function() SB.TogglePin(ply) UI.Sound("click") SB.dirty = true end
+	end
 
 	-- name, badges, title, SteamID
 	-- each line is placed from the real height of the line above, so a long or
 	-- non-Latin name never touches the rank and the SteamID has its own line
 	local y = pad + mdlH + S(8)
 	local nameH = math.max(UI.FontH("Praetor.H2"), UI.NameH(ply:Nick(), "Praetor.H2"))
-	local badgeY = nameH + S(6)
-	local lineY = badgeY + S(22) + S(8)
+	local badgeY = nameH + S(5)
+	local lineY = badgeY + S(22) + S(6)
 	local lineH = math.max(UI.FontH("Praetor.Small"), UI.FontH("Praetor.Mono"))
 	local headH = lineY + lineH + S(4)
 	local head = vgui.Create("DPanel", card)
@@ -553,184 +860,321 @@ local function buildCard(card, ply)
 			UI.Text(sid, "Praetor.Mono", 0, cy, C.dim, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
 		end
 	end
-	y = y + headH
+	y = y + headH + S(2)
 
-	-- 2 x 2 tiles
-	local tiles = vgui.Create("DPanel", card)
-	tiles:SetPos(pad, y)
-	tiles:SetSize(iw, S(98))
-	tiles.Paint = function(_, w, h)
-		if not IsValid(ply) then return end
-		local tw = (w - S(6)) / 2
-		local th = S(46)
-		for i, t in ipairs(cardTiles(ply)) do
-			local tx = ((i - 1) % 2) * (tw + S(6))
-			local ty = math.floor((i - 1) / 2) * (th + S(6))
-			UI.Round(tx, ty, tw, th, S(10), C.panel2, C.line)
-			UI.Text(P.Upper(t[1]), "Praetor.Tiny", tx + S(10), ty + S(8), C.dim)
-			UI.Text(UI.Fit(tostring(t[2]), "Praetor.BodyB", tw - S(20)), "Praetor.BodyB", tx + S(10), ty + S(22), t[3] or C.ivory)
-		end
-	end
-	y = y + S(104)
-
-	-- health / armour and state chips
-	local life = vgui.Create("DPanel", card)
-	life:SetPos(pad, y)
-	life:SetSize(iw, S(40))
-	life.Paint = function(_, w, h)
-		if not IsValid(ply) then return end
-		if canSeeDetails(ply) then
-			local hp, mhp = ply:Health(), math.max(1, ply:GetMaxHealth())
-			local ar = ply:Armor()
-			UI.Icon("heart", 0, 0, 16, C.crimsonL)
-			bar(S(22), S(3), w - S(84), S(11), hp / mhp, C.crimsonL)
-			UI.Text(hp .. " HP", "Praetor.Tiny", w, S(8), C.text, TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
-			UI.Icon("shield", 0, S(20), 16, C.sky)
-			bar(S(22), S(23), w - S(84), S(11), ar / math.max(1, ply.GetMaxArmor and ply:GetMaxArmor() or 100), C.sky)
-			UI.Text(ar .. " AR", "Praetor.Tiny", w, S(28), C.text, TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
-		end
-	end
-	y = y + S(44)
-	local chips = cardChips(ply)
-	if #chips > 0 then
-		local cp = vgui.Create("DPanel", card)
-		cp:SetPos(pad, y)
-		cp:SetSize(iw, S(22))
-		cp.Paint = function(_, w, h)
-			local x = 0
-			for _, c in ipairs(cardChips(ply)) do
-				surface.SetFont("Praetor.Tiny")
-				local iw = c[3] and S(18) or 0
-				local tw = surface.GetTextSize(c[1]) + S(14) + iw
-				if x + tw > w then break end
-				UI.Round(x, 0, tw, h, h / 2, c[2], C.ink)
-				if c[3] then UI.Icon(c[3], x + S(6), (h - 16) / 2, 16) end
-				UI.Text(c[1], "Praetor.Tiny", x + iw + (tw - iw) / 2, h / 2, inkOn(c[2]), TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
-				x = x + tw + S(4)
-			end
-		end
-		y = y + S(28)
-	end
-
-	-- TTT: tag this player (friend, suspect, avoid, kill, missing), like TTT's own TAB
-	if SB.Mode() == "ttt" and P.Setting("ttt_tags") ~= false and ply ~= LocalPlayer() then
-		local tb = vgui.Create("DButton", card)
-		tb:SetText("")
-		tb:SetPos(pad, y)
-		tb:SetSize(iw, S(30))
-		tb.Paint = function(s, w, h)
-			if not IsValid(ply) then return end
-			local tg = tttTag(ply)
-			local hov = s:IsHovered()
-			UI.Round(0, 0, w, h, S(10), hov and C.hover or C.panel2, tg and tg.color or C.line)
-			UI.Icon("tag", S(10), (h - 16) / 2, 16, tg and tg.color or nil)
-			local label = tg and P.L(tg.key) or P.L("sb_tag_none")
-			UI.Text(UI.Fit(P.L("sb_tag_title") .. ": " .. label, "Praetor.SmallB", w - S(64)), "Praetor.SmallB", S(34), h / 2, tg and tg.color or C.muted, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
-			UI.Icon("chevdown", w - S(26), (h - 16) / 2, 16, Color(255, 255, 255, 140))
-		end
-		tb.DoClick = function()
-			if not IsValid(ply) then return end
-			UI.Sound("click")
-			local items = {}
-			local cur = tttTag(ply)
-			for _, d in ipairs(TTT_TAGS) do
-				items[#items + 1] = { (cur == d and "> " or "") .. P.L(d.key), "tag", function()
-					if IsValid(ply) then ply.sb_tag = { txt = d.txt, color = d.color } end
-				end }
-			end
-			if cur then
-				items[#items + 1] = false
-				items[#items + 1] = { P.L("sb_tag_clear"), "tag_no", function() if IsValid(ply) then ply.sb_tag = nil end end }
-			end
-			UI.Popup(items)
-		end
-		y = y + S(36)
-	end
-
-	-- copy / profile / mute
-	local btns = vgui.Create("DPanel", card)
-	btns:SetPos(pad, y)
-	btns:SetSize(iw, S(30))
-	btns.Paint = nil
-	if ply ~= LocalPlayer() then
-		local mute = UI.Button(btns, "", ply:IsMuted() and "action_on" or "ghost", "mic", function(b)
-			ply:SetMuted(not ply:IsMuted())
-			b:Setup("", ply:IsMuted() and "action_on" or "ghost", "mic")
-		end)
-		mute:Dock(RIGHT)
-		mute:SetWide(S(36))
-		mute:DockMargin(S(6), 0, 0, 0)
-		mute:SetTooltip(P.L("sb_mute_voice"))
-	end
-	if not ply:IsBot() then
-		local copy = UI.Button(btns, P.L("copy_steamid"), "ghost", nil, function()
-			SetClipboardText(ply:SteamID())
-			P.Toast(P.L("copied"), ply:SteamID(), "ok", 3)
-		end)
-		copy:SetFont("Praetor.Small")
-		copy:Dock(LEFT)
-		copy:SetWide(math.floor((iw - (ply ~= LocalPlayer() and S(42) or 0) - S(6)) / 2))
-		local prof = UI.Button(btns, P.L("open_profile"), "ghost", nil, function() ply:ShowProfile() end)
-		prof:SetFont("Praetor.Small")
-		prof:Dock(FILL)
-		prof:DockMargin(S(6), 0, 0, 0)
-	end
-	y = y + S(38)
-
-	-- quick actions, in sections, 2 per line
+	-- Profile | Actions (only who has actions sees the second page)
 	local acts = P.QuickActions and P.QuickActions(ply) or {}
-	if #acts > 0 and ch - y > S(60) then
-		local sc = UI.Scroll(card)
-		sc:SetPos(pad, y)
-		sc:SetSize(iw, ch - y - pad)
-		local function fillActions()
-			P.FillQuickActions(sc, ply, { cols = 2, tall = 38, gap = 4, right = 10 })
+	local pages = #acts > 0 and { "profile", "actions" } or { "profile" }
+	local body = vgui.Create("DPanel", card)
+	body.Paint = nil
+	if #pages > 1 then
+		local seg = vgui.Create("DPanel", card)
+		seg:SetPos(pad, y)
+		seg:SetSize(iw, S(32))
+		seg.Paint = function(_, w, h) UI.Round(0, 0, w, h, h / 2, C.bg, C.line) end
+		for i, id in ipairs(pages) do
+			local b = vgui.Create("DButton", seg)
+			b:SetText("")
+			b:SetPos((i - 1) * math.floor(iw / 2) + S(3), S(3))
+			b:SetSize(math.floor(iw / 2) - S(6), S(26))
+			b.Paint = function(s, w, h)
+				local on = SB.page == id
+				if on or s:IsHovered() then UI.Round(0, 0, w, h, h / 2, on and C.bronze or C.panel3, on and C.ink or nil) end
+				local label = P.L("sb_page_" .. id)
+				surface.SetFont("Praetor.SmallB")
+				local tw = surface.GetTextSize(label)
+				local x = math.floor((w - tw - 22) / 2)
+				UI.Icon(id == "profile" and "user" or "bolt", x, (h - 16) / 2, 16)
+				UI.Text(label, "Praetor.SmallB", x + 22, h / 2, on and color_white or C.muted, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+			end
+			b.DoClick = function() if SB.page ~= id then SB.page = id UI.Sound("tab") body:Build() end end
 		end
-		fillActions()
-		-- god, freeze, mute... change the buttons as soon as the state changes
-		local state = P.QuickState(ply)
-		card.Think = function()
-			if not IsValid(ply) then return end
-			local now = P.QuickState(ply)
-			if now ~= state then state = now fillActions() end
+		y = y + S(32) + S(10)
+	end
+	body:SetPos(pad, y)
+	body:SetSize(iw, ch - y - pad)
+
+	function body:Build()
+		self:Clear()
+		card.Think = nil
+		self:SetAlpha(0)
+		self:AlphaTo(255, 0.14)
+		local bh = self:GetTall()
+		if SB.page == "actions" and #pages > 1 then
+			local ap = P.ActionPages(self, ply)
+			ap:SetPos(0, 0)
+			ap:SetSize(iw, bh)
+			-- god, freeze, mute... change the buttons as soon as the state changes
+			local state = P.QuickState(ply)
+			card.Think = function()
+				if not IsValid(ply) then return end
+				local now = P.QuickState(ply)
+				if now ~= state then state = now ap:Fill() end
+			end
+			return
+		end
+
+		-- the blocks of the profile, most important first: each one only enters while
+		-- it fits whole, so nothing is ever cut at the bottom
+		local by, gap = 0, S(8)
+		local function block(h, build)
+			if by + h > bh then return end
+			local pnl = vgui.Create("DPanel", self)
+			pnl:SetPos(0, by)
+			pnl:SetSize(iw, h)
+			pnl.Paint = nil
+			build(pnl)
+			by = by + h + gap
+		end
+
+		local TH = S(42)
+		block(TH * 2 + S(6), function(p)
+			p.Paint = function(_, w)
+				if not IsValid(ply) then return end
+				local tw = math.floor((w - S(6)) / 2)
+				for i, t in ipairs(cardTiles(ply)) do
+					local tx, ty = ((i - 1) % 2) * (tw + S(6)), math.floor((i - 1) / 2) * (TH + S(6))
+					UI.Round(tx, ty, tw, TH, S(10), C.panel2, C.line)
+					UI.Text(UI.Fit(P.Upper(t[1]), "Praetor.Tiny", tw - S(20)), "Praetor.Tiny", tx + S(10), ty + S(6), C.dim)
+					UI.Text(UI.Fit(tostring(t[2]), "Praetor.BodyB", tw - S(20)), "Praetor.BodyB", tx + S(10), ty + S(19), t[3] or C.ivory)
+				end
+			end
+		end)
+		block(S(62), function(p)
+			p.Paint = function(_, w, h)
+				if not IsValid(ply) then return end
+				local x = 0
+				if SB.Mode() ~= "darkrp" then
+					UI.Round(0, 0, h, h, S(10), C.panel2, C.line)
+					local k, d = math.max(0, ply:Frags()), ply:Deaths()
+					drawRing(h / 2, h / 2, h / 2 - S(7), S(5), (k + d) > 0 and k / (k + d) or 0.5, C.laurel)
+					UI.Text(string.format(k >= d * 100 and "%d" or "%.1f", d > 0 and k / d or k), "Praetor.SmallB", h / 2, h / 2 - S(5), C.ivory, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+					UI.Text("K/D", "Praetor.Tiny", h / 2, h / 2 + S(8), C.dim, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+					x = h + S(6)
+				end
+				drawPing(ply, x, 0, w - x, h)
+			end
+		end)
+		if canSeeDetails(ply) then
+			block(S(36), function(p)
+				p.Paint = function(_, w)
+					if not IsValid(ply) then return end
+					local hp, ar = ply:Health(), ply:Armor()
+					for i, v in ipairs({ { "heart", hp / math.max(1, ply:GetMaxHealth()), hp .. " HP", C.crimsonL }, { "vest", ar / math.max(1, ply.GetMaxArmor and ply:GetMaxArmor() or 100), ar .. " AR", C.sky } }) do
+						local cy = (i - 1) * S(19) + S(8)
+						UI.Icon(v[1], 0, cy - 8, 16)
+						bar(S(22), cy - S(5), w - S(22) - S(58), S(10), v[2], v[4])
+						UI.Text(v[3], "Praetor.Tiny", w, cy, C.text, TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
+					end
+				end
+			end)
+		end
+		if #cardChips(ply) > 0 then
+			block(S(22), function(p)
+				p.Paint = function(_, w, h)
+					if not IsValid(ply) then return end
+					local x = 0
+					for _, c in ipairs(cardChips(ply)) do
+						surface.SetFont("Praetor.Tiny")
+						local ic = c[3] and S(18) or 0
+						local tw = surface.GetTextSize(c[1]) + S(14) + ic
+						if x + tw > w then break end
+						UI.Round(x, 0, tw, h, h / 2, c[2], C.ink)
+						if c[3] then UI.Icon(c[3], x + S(6), (h - 16) / 2, 16) end
+						UI.Text(c[1], "Praetor.Tiny", x + ic + (tw - ic) / 2, h / 2, inkOn(c[2]), TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+						x = x + tw + S(4)
+					end
+				end
+			end)
+		end
+		-- TTT: tag this player (friend, suspect, avoid, kill, missing), like TTT's own TAB
+		if SB.Mode() == "ttt" and P.Setting("ttt_tags") ~= false and not self then
+			block(S(30), function(p)
+				local tb = vgui.Create("DButton", p)
+				tb:SetText("")
+				tb:Dock(FILL)
+				tb.Paint = function(s, w, h)
+					if not IsValid(ply) then return end
+					local tg = tttTag(ply)
+					UI.Round(0, 0, w, h, S(10), s:IsHovered() and C.hover or C.panel2, tg and tg.color or C.line)
+					UI.Icon("tag", S(10), (h - 16) / 2, 16, tg and tg.color or nil)
+					UI.Text(UI.Fit(P.L("sb_tag_title") .. ": " .. (tg and P.L(tg.key) or P.L("sb_tag_none")), "Praetor.SmallB", w - S(64)), "Praetor.SmallB", S(34), h / 2, tg and tg.color or C.muted, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+					UI.Icon("chevdown", w - S(26), (h - 16) / 2, 16, Color(255, 255, 255, 140))
+				end
+				tb.DoClick = function()
+					if not IsValid(ply) then return end
+					UI.Sound("click")
+					local items, cur = {}, tttTag(ply)
+					for _, d in ipairs(TTT_TAGS) do
+						items[#items + 1] = { (cur == d and "> " or "") .. P.L(d.key), "tag", function()
+							if IsValid(ply) then ply.sb_tag = { txt = d.txt, color = d.color } end
+						end }
+					end
+					if cur then
+						items[#items + 1] = false
+						items[#items + 1] = { P.L("sb_tag_clear"), "tag_no", function() if IsValid(ply) then ply.sb_tag = nil end end }
+					end
+					UI.Popup(items)
+				end
+			end)
+		end
+		if not ply:IsBot() then
+			block(S(32), function(p)
+				-- equal buttons, whatever their number
+				local list = {}
+				list[1] = UI.Button(p, P.L("copy_steamid"), "ghost", nil, function()
+					SetClipboardText(ply:SteamID())
+					P.Toast(P.L("copied"), ply:SteamID(), "ok", 3)
+				end)
+				list[2] = UI.Button(p, P.L("open_profile"), "ghost", nil, function() ply:ShowProfile() end)
+				local bw = math.floor((iw - S(6)) / 2)
+				for i, b in ipairs(list) do
+					b:SetFont("Praetor.SmallB")
+					b:SetPos((i - 1) * (bw + S(6)), 0)
+					b:SetSize(bw, S(32))
+				end
+			end)
+		end
+		if not self and not ply:IsBot() then
+			block(S(30), function(p)
+				-- voice volume, and buttons to silence the voice and to hide the chat
+				local sl = slider(p, "mic", function() return IsValid(ply) and not ply:IsMuted() and SB.Volume(ply) or 0 end, function(v)
+					if not IsValid(ply) then return end
+					if ply:IsMuted() and v > 0 then ply:SetMuted(false) end
+					SB.SetVolume(ply, v)
+				end)
+				sl:SetTooltip(P.L("sb_volume"))
+				sl:SetPos(0, 0)
+				sl:SetSize(iw - S(76), S(30))
+				for i, d in ipairs({ { "mic", "sb_mute_voice", function() return ply:IsMuted() end, function() ply:SetMuted(not ply:IsMuted()) end },
+					{ "bubble", "sb_hide_chat", function() return SB.ChatHidden(ply) end, function() SB.ToggleChat(ply) end } }) do
+					local b = vgui.Create("DButton", p)
+					b:SetText("")
+					b:SetTooltip(P.L(d[2]))
+					b:SetPos(iw - S(70) + (i - 1) * S(36), 0)
+					b:SetSize(S(34), S(30))
+					b.Paint = function(s, w, h)
+						if not IsValid(ply) then return end
+						local off = d[3]()
+						UI.Round(0, 0, w, h, S(10), off and Color(96, 30, 44) or (s:IsHovered() and C.hover or C.panel2), off and C.crimson or C.line)
+						UI.Icon(d[1] .. (off and "_no" or ""), (w - 18) / 2, (h - 18) / 2, 18)
+					end
+					b.DoClick = function() if IsValid(ply) then d[4]() UI.Sound("toggle") end end
+				end
+			end)
+			block(S(54), function(p)
+				local e = UI.Entry(p, P.L("sb_note_hint"), SB.Note(ply), function(v) SB.SetNote(ply, v) end)
+				e:SetMultiline(true)
+				e:SetFont("Praetor.Small")
+				e:Dock(FILL)
+				e:SetTooltip(P.L("sb_note_d"))
+				typing(e)
+			end)
 		end
 	end
+	body:Build()
 end
 
 -- ------------------------------------------------------------------ frame
 
-local function fmtTime(secs)
-	secs = math.max(0, math.floor(secs))
-	local h, m = math.floor(secs / 3600), math.floor(secs % 3600 / 60)
-	if h > 0 then return h .. "h " .. m .. "m" end
-	return m .. "m"
+-- the padlock: the board stays open after TAB is released
+function SB.Keep(on) SB.kept = on and true or false end
+
+local FEED = { join = { "door", "sb_feed_join" }, leave = { "undo", "sb_feed_leave" }, lead = { "crown", "sb_feed_lead" } }
+
+-- numbers of the server, from the most to the least important
+local function serverTiles(list)
+	local ping, n = 0, 0
+	for _, p in ipairs(list) do if not p:IsBot() then ping, n = ping + p:Ping(), n + 1 end end
+	ping = n > 0 and math.Round(ping / n) or 0
+	local want = 1 / engine.TickInterval()
+	local rate = GetGlobal2Float("pr_rate", want)
+	local up = GetGlobal2Float("pr_up", -1)
+	local out = {
+		{ "bars", "sb_st_ping", n > 0 and (ping .. " ms") or "-", pingCol(ping) },
+		{ "speed", "sb_st_fps", math.Round(rate) .. " / " .. math.Round(want), rate >= want * 0.95 and C.laurel or rate >= want * 0.75 and C.amber or C.crimsonL },
+		{ "map", "sb_st_map", fmtTime(CurTime()) },
+	}
+	if up >= 0 then out[#out + 1] = { "clock", "sb_st_up", fmtTime(CurTime() + up) } end
+	local peak, uniq = GetGlobal2Int("pr_peak", 0), GetGlobal2Int("pr_unique", 0)
+	if peak > 0 then out[#out + 1] = { "star", "sb_st_peak", peak } end
+	if uniq > 0 then out[#out + 1] = { "players", "sb_st_unique", uniq } end
+	return out
 end
 
 function SB.Open()
-	if IsValid(SB.frame) then SB.frame:Remove() end
-	local w = math.min(ScrW() - S(40), S(1120))
-	local h = math.min(ScrH() - S(60), S(720))
-	local cardW = math.Clamp(math.floor(w * 0.30), S(290), S(340))
-	local f = vgui.Create("DPanel")
+	if IsValid(SB.frame) then
+		-- TAB again while it is kept open: close it
+		if SB.kept then SB.Close() return end
+		SB.frame:Remove()
+	end
+	SB.Keep(false)
+	SB.query = ""
+	SB.UpdatePodium()
+	local OFF = S(6)
+	local w = math.min(ScrW() - S(40), S(1260))
+	local h = math.min(ScrH() - S(90), S(850))
+	local cardW = math.Clamp(math.floor(w * 0.28), S(290), S(344))
+	local ev = UI.Event("scoreboard")
+	-- an EditablePanel: text boxes only get the keyboard inside one
+	local f = vgui.Create("EditablePanel")
 	SB.frame = f
 	f:SetSize(w, h)
-	f:Center()
+	f:SetPos(math.floor((ScrW() - w) / 2), math.floor((ScrH() - h) / 2) + (ev and S(8) or 0))
 	f:MakePopup()
 	f:SetKeyboardInputEnabled(false)
 	UI.PopIn(f, 0.3)
 	SB.cols = columns()
+
+	-- ---------------------------------------------------------------- measures
+	local pw, ph = w - OFF, h - OFF
+	local pad = S(16)
 	local HEAD = S(76)
-	local OFF = S(6)
-	f.Paint = function(_, pw, ph)
-		pw, ph = pw - OFF, ph - OFF
+	local FOOT = S(34)
+	local notice = P.Trim(tostring(P.Setting("scoreboard_notice") or ""))
+	local top = HEAD + S(12)
+	local noticeY = top
+	if notice ~= "" then top = top + S(30) + S(8) end
+	local listX, listW = pad, pw - cardW - pad * 2 - S(12)
+	local stats = P.Setting("scoreboard_stats") ~= false
+	local statsY = top
+	local y = top
+	if stats then y = y + S(46) + S(10) end
+	local toolsY = y
+	y = y + S(32) + S(8)
+	local colsY = y
+	y = y + S(22) + S(2)
+	local listH = ph - FOOT - y
+
+	local thumb = P.MapThumb and P.MapThumb(game.GetMap())
+	local sky = {}
+	f.Paint = function()
 		local mode = SB.Mode()
-		UI.Window(0, 0, pw, ph, Color(C.bg.r, C.bg.g, C.bg.b, 205))
+		UI.Window(0, 0, pw, ph, Color(C.bg.r, C.bg.g, C.bg.b, 214))
 		local bw = UI.BW()
+		if ev then UI.EventSky(sky, ev, bw * 2, bw * 2, pw - bw * 4, ph - bw * 4, ev == "halloween" and 7 or ev == "easter" and 14 or 44, 0.75) end
 		draw.RoundedBoxEx(S(14), bw, bw, pw - bw * 2, HEAD - bw, Color(C.panel.r, C.panel.g, C.panel.b, 200), true, true, false, false)
 		UI.Rect(bw, HEAD, pw - bw * 2, bw, C.line)
-		-- right: chips
+
+		-- left: picture of the map, server name, gamemode and map
+		local tx, ts = S(20), S(50)
+		local ty = math.floor((HEAD - ts) / 2)
+		if not thumb and P.MapThumb then thumb = P.MapThumb(game.GetMap()) end
+		UI.Round(tx - S(2), ty - S(2), ts + S(4), ts + S(4), S(8), C.ink)
+		if thumb then
+			surface.SetMaterial(thumb)
+			surface.SetDrawColor(255, 255, 255)
+			surface.DrawTexturedRect(tx, ty, ts, ts)
+		else
+			UI.Round(tx, ty, ts, ts, S(8), C.panel3)
+			UI.Icon("map", tx + (ts - 32) / 2, ty + (ts - 32) / 2, 32)
+		end
+		if ev then UI.EventHat(ev, tx, ty, ts) end
+
+		-- right: counters (the padlock has its own place at the end)
+		local all = everyone()
 		local staff, police, wanted = 0, 0, 0
-		for _, p in ipairs(player.GetAll()) do
+		for _, p in ipairs(all) do
 			if P.IsStaff(p) then staff = staff + 1 end
 			if mode == "darkrp" then
 				if isCP(p) then police = police + 1 end
@@ -738,169 +1182,429 @@ function SB.Open()
 			end
 		end
 		local chips = {
-			{ "players", #player.GetAll() .. " / " .. game.MaxPlayers() },
+			{ "players", #all .. " / " .. game.MaxPlayers() },
 			{ "shield", staff .. " " .. P.L("sb_staff_on") },
 		}
 		if mode == "darkrp" then
-			chips[#chips + 1] = { "helm", police .. " " .. P.L("sb_police_on") }
-			if wanted > 0 then chips[#chips + 1] = { "flag", wanted .. " " .. P.L("sb_wanted_on"), C.crimson } end
+			chips[#chips + 1] = { "police", police .. " " .. P.L("sb_police_on") }
+			if wanted > 0 then chips[#chips + 1] = { "wanted", wanted .. " " .. P.L("sb_wanted_on"), C.crimson } end
 		elseif mode == "ttt" then
 			local tc = tttClock()
 			if tc then chips[#chips + 1] = { "clock", tc } end
-		else
-			chips[#chips + 1] = { "clock", fmtTime(CurTime()) }
-		end
-		if SB.Mode() == "ttt" and GetGlobalInt then
 			local left = GetGlobalInt("ttt_rounds_left", -1)
 			if left >= 0 then chips[#chips + 1] = { "bolt", P.L("sb_rounds_left", { V = left }) } end
 		end
+		if ev then chips[#chips + 1] = { UI.EventInfo[ev].icon, P.L("ev_" .. ev), UI.EventInfo[ev].col } end
 		-- the chips that fit next to a name of at least S(200); the name gets the rest
+		local right = pw - pad - S(38) - S(10)
+		local nameX = tx + ts + S(14)
 		surface.SetFont("Praetor.SmallB")
-		local chipsW = 0
+		local x = right
+		local cy = math.floor((HEAD - S(32)) / 2)
 		for i, c in ipairs(chips) do
-			local cw = surface.GetTextSize(c[2]) + S(44) + S(10)
-			if pw - S(20) - chipsW - cw < S(22) + S(200) + S(16) then
-				for j = #chips, i, -1 do chips[j] = nil end
-				break
-			end
-			chipsW = chipsW + cw
+			surface.SetFont("Praetor.SmallB")
+			local tw = surface.GetTextSize(c[2]) + S(46)
+			if x - tw < nameX + S(200) then break end
+			x = x - tw
+			UI.Comic(x, cy, tw, S(32), S(16), c[3] or C.panel2, c[3] and C.ink or C.line, S(3))
+			UI.Icon(c[1], x + S(10), cy + (S(32) - 20) / 2, 20)
+			UI.Text(c[2], "Praetor.SmallB", x + S(36), cy + S(16), c[3] and color_white or C.text, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+			x = x - S(8)
 		end
-		local leftW = math.min(pw * 0.5, pw - S(20) - chipsW - S(22) - S(16))
-		-- left: server name in the display font with a purple drop
+		local leftW = x - nameX - S(12)
 		local name = UI.Fit(GetHostName(), "Praetor.H1", leftW)
-		draw.SimpleText(name, "Praetor.H1", S(22) + S(3), S(12) + S(3), C.bronzeD)
-		draw.SimpleText(name, "Praetor.H1", S(22), S(12), C.ivory)
-		-- under it: a "DarkRP" / "TTT" pill and the map or the custom line
+		local nh = UI.FontH("Praetor.H1")
+		local ny = math.floor((HEAD - nh - S(22)) / 2)
+		draw.SimpleText(name, "Praetor.H1", nameX + S(2), ny + S(3), C.bronzeD)
+		draw.SimpleText(name, "Praetor.H1", nameX, ny, C.ivory)
 		local sub = P.Setting("scoreboard_title")
 		if not sub or sub == "" then sub = game.GetMap() end
-		local sx = S(22)
+		local sx, sy = nameX, ny + nh + S(12)
 		if mode ~= "standard" then
 			local tag = mode == "darkrp" and "DarkRP" or "TTT"
 			surface.SetFont("Praetor.Tiny")
 			local tw = surface.GetTextSize(tag) + S(16)
-			UI.Round(sx, S(47), tw, S(20), S(10), C.bronze, C.ink)
-			UI.Text(tag, "Praetor.Tiny", sx + tw / 2, S(57), color_white, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+			UI.Round(sx, sy - S(9), tw, S(18), S(9), C.bronze, C.ink)
+			UI.Text(tag, "Praetor.Tiny", sx + tw / 2, sy, color_white, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
 			sx = sx + tw + S(8)
 		end
-		UI.Text(UI.Fit(sub, "Praetor.Small", math.max(S(40), leftW - (sx - S(22)))), "Praetor.Small", sx, S(57), C.muted, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
-		local x = pw - S(20)
-		surface.SetFont("Praetor.SmallB")
-		for i, c in ipairs(chips) do
-			local tw = surface.GetTextSize(c[2]) + S(44)
-			x = x - tw
-			-- each chip bobs a little, one after the other
-			local bob = math.floor(math.max(0, math.sin(RealTime() * 2.2 - i * 0.7)) * S(2))
-			local cy = S(22) - bob
-			UI.Comic(x, cy, tw, S(32), S(16), c[3] or C.panel2, c[3] and C.ink or C.line, S(3))
-			UI.Icon(c[1], x + S(10), cy + (S(32) - 20) / 2, 20)
-			UI.Text(c[2], "Praetor.SmallB", x + S(34), cy + S(16), c[3] and color_white or C.text, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
-			x = x - S(10)
+		UI.Text(UI.Fit(sub, "Praetor.Small", math.max(S(40), leftW - (sx - nameX))), "Praetor.Small", sx, sy, C.muted, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+
+		if notice ~= "" then
+			local nw = pw - pad * 2
+			UI.Round(pad, noticeY, nw, S(30), S(10), Color(70, 52, 16, 235), C.amber)
+			UI.Icon("megaphone", pad + S(10), noticeY + (S(30) - 18) / 2, 18)
+			UI.Text(UI.Fit(notice, "Praetor.SmallB", nw - S(50)), "Praetor.SmallB", pad + S(38), noticeY + S(15), C.ivory, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+		end
+
+		if stats then
+			local tiles = serverTiles(all)
+			local gap = S(8)
+			local n = math.max(1, math.min(#tiles, math.floor((listW + gap) / (S(112) + gap))))
+			local tw = (listW - gap * (n - 1)) / n
+			for i = 1, n do
+				local t = tiles[i]
+				local x0 = math.floor(listX + (i - 1) * (tw + gap))
+				local w0 = math.floor(listX + (i - 1) * (tw + gap) + tw) - x0
+				UI.Round(x0, statsY, w0, S(46), S(10), Color(C.panel2.r, C.panel2.g, C.panel2.b, 225), C.line)
+				UI.Icon(t[1], x0 + S(10), statsY + (S(46) - 22) / 2, 22)
+				local lx = x0 + S(10) + 22 + S(8)
+				UI.Text(UI.Fit(P.Upper(P.L(t[2])), "Praetor.Tiny", x0 + w0 - lx - S(6)), "Praetor.Tiny", lx, statsY + S(8), C.muted)
+				UI.Text(UI.Fit(tostring(t[3]), "Praetor.BodyB", x0 + w0 - lx - S(6)), "Praetor.BodyB", lx, statsY + S(21), t[4] or C.ivory)
+			end
+		end
+
+		-- bottom: the last things that happened
+		local fy = ph - FOOT / 2
+		local fx, shown = pad, 0
+		for _, e in ipairs(SB.Feed) do
+			local info = FEED[e.kind]
+			local ago = math.floor(RealTime() - e.t)
+			if info and ago < 600 then
+				local txt = P.L(info[2], { S = UI.Fit(UI.PlainName(e.name), "Praetor.Small", S(150)) })
+				local when = ago < 60 and ago .. "s" or math.floor(ago / 60) .. "m"
+				surface.SetFont("Praetor.Small")
+				local tw = surface.GetTextSize(txt)
+				surface.SetFont("Praetor.Tiny")
+				local aw = surface.GetTextSize(when)
+				local total = 16 + S(6) + tw + S(6) + aw
+				if fx + total > (f.linksX or pw) - S(20) then break end
+				local a = shown == 0 and 255 or 150
+				UI.Icon(info[1], fx, fy - 8, 16, Color(255, 255, 255, a))
+				UI.Text(txt, "Praetor.Small", fx + 16 + S(6), fy, Color(C.text.r, C.text.g, C.text.b, a), TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+				UI.Text(when, "Praetor.Tiny", fx + 16 + S(6) + tw + S(6), fy, C.dim, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+				fx = fx + total + S(18)
+				shown = shown + 1
+			end
+		end
+		if shown == 0 then
+			UI.Text(UI.Fit(P.L("sb_hint"), "Praetor.Small", (f.linksX or pw) - pad - S(20)), "Praetor.Small", pad, fy, C.dim, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+		end
+
+		-- lights, flags... on the top edge, half outside of the window
+		if ev then
+			local old = DisableClipping(true)
+			UI.EventString(ev, S(14), -S(15), pw - S(28), 1)
+			DisableClipping(old)
 		end
 	end
 
-	local listX = S(16)
-	local listW = w - OFF - cardW - S(16) * 2 - S(12)
+	-- ---------------------------------------------------------------- padlock
+	local lock = vgui.Create("DButton", f)
+	lock:SetText("")
+	lock:SetSize(S(38), S(38))
+	lock:SetPos(pw - pad - S(38), math.floor((HEAD - S(38)) / 2))
+	lock:SetTooltip(P.L("sb_keep_d"))
+	lock.Paint = function(s, lw, lh)
+		s.hov = UI.Lerp(s.hov or 0, s:IsHovered() and 1 or 0, 14)
+		local on = SB.kept
+		UI.Round(S(2), S(3), lw - S(2), lh - S(3), S(12), C.ink)
+		UI.Round(0, 0, lw - S(2), lh - S(3), S(12), on and C.bronze or P.LerpColor(s.hov, C.panel2, C.hover), on and C.ink or P.LerpColor(s.hov, C.line, C.lineL))
+		UI.Icon(on and "lock" or "lock_ok", (lw - S(2) - 20) / 2, (lh - S(3) - 20) / 2, 20)
+	end
+	lock.DoClick = function()
+		UI.Sound("toggle")
+		if SB.kept and not input.IsKeyDown(KEY_TAB) then SB.Close() return end
+		SB.Keep(not SB.kept)
+	end
 
-	-- column titles, measured like the rows
+	-- ---------------------------------------------------------------- search, filters, views
+	local tools = vgui.Create("DPanel", f)
+	tools:SetPos(listX, toolsY)
+	tools:SetSize(listW, S(32))
+	tools.Paint = nil
+	local search = UI.Entry(tools, P.L("sb_search"), "", function(v) SB.query = v SB.dirty = true end)
+	search:SetFont("Praetor.Small")
+	search.phX = S(34)
+	search:SetPos(0, 0)
+	search:SetSize(math.Clamp(math.floor(listW * 0.28), S(160), S(240)), S(32))
+	search.PerformLayout = function(s) s:SetTextInset(S(34), 0) end
+	search.PaintOver = function(_, _, eh) UI.Icon("search", S(10), (eh - 16) / 2, 16) end
+	typing(search)
+
+	local segW = S(34) * #VIEWS + S(6)
+	local seg = vgui.Create("DPanel", tools)
+	seg:SetPos(listW - segW, 0)
+	seg:SetSize(segW, S(32))
+	seg.Paint = function(_, sw, sh) UI.Round(0, 0, sw, sh, S(12), C.bg, C.line) end
+	for i, v in ipairs(VIEWS) do
+		local b = vgui.Create("DButton", seg)
+		b:SetText("")
+		b:SetTooltip(P.L("sb_view_" .. v[1]))
+		b:SetPos(S(3) + (i - 1) * S(34), S(3))
+		b:SetSize(S(34), S(26))
+		b.Paint = function(s, bw, bh)
+			local on = view() == v[1]
+			if on or s:IsHovered() then UI.Round(S(1), 0, bw - S(2), bh, S(9), on and C.bronze or C.panel3, on and C.ink or nil) end
+			UI.Icon(v[2], (bw - 16) / 2, (bh - 16) / 2, 16, on and color_white or Color(255, 255, 255, 150))
+		end
+		b.DoClick = function() if view() ~= v[1] then UI.Sound("tab") RunConsoleCommand("praetor_tab_view", v[1]) viewVar:SetString(v[1]) SB.dirty = true end end
+	end
+
+	-- one button for all the filters: it draws the chips that fit and knows which was clicked
+	local chipsX = search:GetWide() + S(10)
+	local chipBar = vgui.Create("DButton", tools)
+	chipBar:SetText("")
+	chipBar:SetPos(chipsX, 0)
+	chipBar:SetSize(listW - segW - S(10) - chipsX, S(32))
+	local hits = {}
+	chipBar.Paint = function(s, bw, bh)
+		hits = {}
+		local x = 0
+		local mode, all = SB.Mode(), everyone()
+		local mx, my = s:CursorPos()
+		for _, flt in ipairs(FILTERS) do
+			if not flt.mode or flt.mode == mode then
+				local n = 0
+				for _, p in ipairs(all) do if flt[2](p) then n = n + 1 end end
+				if n > 0 or not flt.hide or SB.filter == flt[1] then
+					local on = SB.filter == flt[1]
+					local label, num = P.L("sb_f_" .. flt[1]), tostring(n)
+					surface.SetFont("Praetor.SmallB")
+					local tw = surface.GetTextSize(label)
+					surface.SetFont("Praetor.Tiny")
+					local nw = math.max(S(18), surface.GetTextSize(num) + S(10))
+					local total = S(12) + tw + S(7) + nw + S(7)
+					if x + total > bw then break end
+					local hov = s:IsHovered() and mx >= x and mx < x + total
+					local ch = bh - S(2)
+					UI.Round(x, S(1), total, ch, ch / 2, on and C.bronze or (hov and C.hover or C.panel2), on and C.ink or C.line)
+					UI.Text(label, "Praetor.SmallB", x + S(12), bh / 2, on and color_white or C.text, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+					UI.Round(x + total - S(7) - nw, bh / 2 - S(9), nw, S(18), S(9), on and C.ink or C.bg)
+					UI.Text(num, "Praetor.Tiny", x + total - S(7) - nw / 2, bh / 2, on and color_white or C.muted, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+					hits[#hits + 1] = { x, x + total, flt[1] }
+					x = x + total + S(6)
+				end
+			end
+		end
+	end
+	chipBar.DoClick = function(s)
+		local mx = s:CursorPos()
+		for _, r in ipairs(hits) do
+			if mx >= r[1] and mx < r[2] then
+				UI.Sound("click")
+				SB.filter = (SB.filter == r[3] and r[3] ~= "all") and "all" or r[3]
+				SB.dirty = true
+				return
+			end
+		end
+	end
+
+	-- ---------------------------------------------------------------- titles of the columns (click = sort)
 	local list
-	local colHead = vgui.Create("DPanel", f)
-	colHead:SetPos(listX, HEAD + S(10))
-	colHead:SetSize(listW, S(20))
-	colHead.Paint = function(_, cw2, chh)
-		local rw = (IsValid(list) and list:GetCanvas():GetWide() or cw2) - S(3)
-		local L = layout(rw)
-		UI.Text(P.Upper(P.L("col_name")), "Praetor.Tiny", L.nameX, chh / 2, C.muted, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
-		UI.Text(P.Upper(P.L("col_rank")), "Praetor.Tiny", L.badgeX, chh / 2, C.muted, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
-		for i, c in ipairs(SB.cols or {}) do
-			UI.Text(UI.Fit(P.Upper(P.L(c[1])), "Praetor.Tiny", c[2] - S(4)), "Praetor.Tiny", L.cols[i] - c[2] / 2, chh / 2, C.muted, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+	local function rowW() return (IsValid(list) and list:GetCanvas():GetWide() or listW) - S(3) end
+	local colHead = vgui.Create("DButton", f)
+	colHead:SetText("")
+	colHead:SetPos(listX, colsY)
+	colHead:SetSize(listW, S(22))
+	local zones = {}
+	colHead.Paint = function(s, _, chh)
+		zones = {}
+		local L = layout(rowW())
+		local mx = s:IsHovered() and s:CursorPos() or -1
+		local function title(id, label, x0, x1, center)
+			local on = SB.sort and SB.sort.id == id
+			local hov = id and mx >= x0 and mx < x1
+			local col = on and C.bronzeL or hov and C.text or C.muted
+			local txt = UI.Fit(P.Upper(label), "Praetor.Tiny", x1 - x0 - (on and S(14) or S(2)))
+			surface.SetFont("Praetor.Tiny")
+			local tw = surface.GetTextSize(txt)
+			local tx = center and math.floor((x0 + x1) / 2 - tw / 2 - (on and S(5) or 0)) or x0
+			UI.Text(txt, "Praetor.Tiny", tx, chh / 2, col, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+			if on then
+				-- arrow: down = biggest first
+				local ax, ay, r = tx + tw + S(7), chh / 2, S(4)
+				draw.NoTexture()
+				surface.SetDrawColor(col)
+				if SB.sort.up then surface.DrawPoly({ { x = ax - r, y = ay + r * 0.6 }, { x = ax, y = ay - r * 0.7 }, { x = ax + r, y = ay + r * 0.6 } })
+				else surface.DrawPoly({ { x = ax - r, y = ay - r * 0.6 }, { x = ax + r, y = ay - r * 0.6 }, { x = ax, y = ay + r * 0.7 } }) end
+			end
+			if id then zones[#zones + 1] = { x0, x1, id } end
+		end
+		title("name", P.L("col_name"), L.nameX, L.nameX + L.nameW)
+		if L.badgeW > S(40) then title(nil, P.L("col_rank"), L.badgeX, L.badgeX + L.badgeW) end
+		for i, c in ipairs(SB.cols or {}) do title(c[1], P.L(c[2]), L.cols[i], L.cols[i] + c[3], true) end
+	end
+	colHead.DoClick = function(s)
+		local mx = s:CursorPos()
+		for _, z in ipairs(zones) do
+			if mx >= z[1] and mx < z[2] then
+				UI.Sound("click")
+				-- first click: biggest first; second: smallest first; third: back to the groups
+				if not SB.sort or SB.sort.id ~= z[3] then SB.sort = { id = z[3] }
+				elseif not SB.sort.up then SB.sort.up = true
+				else SB.sort = nil end
+				SB.dirty = true
+				return
+			end
 		end
 	end
 
 	list = UI.Scroll(f)
-	list:SetPos(listX, HEAD + S(34))
-	list:SetSize(listW, h - OFF - HEAD - S(34) - S(16))
+
+	local function placeList()
+		local cards = view() == "cards"
+		colHead:SetVisible(not cards)
+		local ly = cards and colsY or (colsY + S(24))
+		list:SetPos(listX, ly)
+		list:SetSize(listW, ph - FOOT - ly)
+	end
 
 	local card = vgui.Create("DPanel", f)
-	card:SetPos(w - OFF - cardW - S(16), HEAD + S(12))
-	card:SetSize(cardW, h - OFF - HEAD - S(28))
+	card:SetPos(pw - cardW - pad, top)
+	card:SetSize(cardW, ph - FOOT - top)
 
 	local function pick(ply)
 		SB.selected = ply
 		buildCard(card, ply)
 	end
 
+	-- ---------------------------------------------------------------- links of the server
+	local lx = pw - pad
+	for _, l in ipairs(SB.Links()) do
+		local b = vgui.Create("DButton", f)
+		b:SetText("")
+		surface.SetFont("Praetor.SmallB")
+		local bw = surface.GetTextSize(l[1]) + S(40)
+		lx = lx - bw
+		b:SetPos(lx, ph - FOOT + math.floor((FOOT - S(24)) / 2))
+		b:SetSize(bw, S(24))
+		b:SetTooltip(l[2])
+		local icon = l[2]:find("discord", 1, true) and "discord" or "link"
+		b.Paint = function(s, w2, h2)
+			UI.Round(0, 0, w2, h2, h2 / 2, s:IsHovered() and C.bronze or C.panel2, s:IsHovered() and C.ink or C.line)
+			UI.Icon(icon, S(9), (h2 - 16) / 2, 16)
+			UI.Text(l[1], "Praetor.SmallB", S(30), h2 / 2, s:IsHovered() and color_white or C.text, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+		end
+		b.DoClick = function() UI.Sound("click") gui.OpenURL(l[2]) end
+		lx = lx - S(6)
+	end
+	f.linksX = lx
+
+	-- ---------------------------------------------------------------- filling the list
 	local signature
 	local first = true
-	local function rebuild()
+	local function groupHead(g, gi)
+		local head = vgui.Create("DPanel", list)
+		head:Dock(TOP)
+		head:SetTall(S(30))
+		head:DockMargin(0, gi == 1 and 0 or S(8), 0, S(4))
+		head.Paint = function(_, hw, hh)
+			local x = 0
+			local ph2 = hh - S(4)
+			if g.style then
+				x = UI.Badge(g.style, g.icon, "Praetor.Tag", 0, (ph2 - S(22)) / 2, S(22)) + S(8)
+			else
+				local col = g.col or C.bronzeL
+				local t = UI.Fit(P.Upper(g.title or ""), "Praetor.SmallB", hw * 0.6)
+				surface.SetFont("Praetor.SmallB")
+				local pw2 = surface.GetTextSize(t) + S(24) + (g.icon and S(22) or 0)
+				UI.Comic(0, 0, pw2, ph2, ph2 / 2, col, C.ink, S(2))
+				x = S(12)
+				if g.icon then UI.Icon(g.icon, x - S(2), (ph2 - 16) / 2, 16) x = x + S(20) end
+				UI.Text(t, "Praetor.SmallB", x, ph2 / 2, inkOn(col), TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+				x = pw2 + S(10)
+			end
+			-- count; DarkRP jobs with a limit show "2 / 4"
+			local n = tostring(#g.players)
+			local job = g.team and jobOf(g.team)
+			if job and (tonumber(job.max) or 0) > 0 then n = n .. " / " .. job.max end
+			surface.SetFont("Praetor.Tiny")
+			local nw = surface.GetTextSize(n) + S(14)
+			UI.Round(x, (ph2 - S(18)) / 2, nw, S(18), S(9), C.panel3, C.line)
+			UI.Text(n, "Praetor.Tiny", x + nw / 2, ph2 / 2, C.text, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+			UI.Rect(x + nw + S(8), math.floor(ph2 / 2), hw - x - nw - S(12), 2, Color(C.line.r, C.line.g, C.line.b, 150))
+		end
+	end
+
+	local function rebuild(groups)
 		SB.cols = columns()
+		placeList()
+		local keep = list:GetVBar():GetScroll()
 		list:Clear()
 		local n = 0
-		for gi, g in ipairs(buildGroups()) do
-			local head = vgui.Create("DPanel", list)
-			head:Dock(TOP)
-			head:SetTall(S(30))
-			head:DockMargin(0, gi == 1 and 0 or S(10), 0, S(4))
-			head.Paint = function(_, hw, hh)
-				local x = 0
-				if g.style then
-					x = UI.Badge(g.style, g.icon, "Praetor.Tag", 0, (hh - S(22)) / 2, S(22)) + S(8)
-				else
-					local col = g.col or C.bronzeL
-					local t = P.Upper(g.title or "")
-					surface.SetFont("Praetor.SmallB")
-					local pw2 = surface.GetTextSize(t) + S(20) + (g.icon and S(22) or 0)
-					local ph2 = hh - S(4)
-					UI.Comic(0, 0, pw2, ph2, ph2 / 2, col, C.ink, S(2))
-					x = S(10)
-					if g.icon then UI.Icon(g.icon, x, (ph2 - 16) / 2, 16) x = x + S(22) end
-					UI.Text(t, "Praetor.SmallB", x, ph2 / 2, inkOn(col), TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
-					x = pw2 + S(8)
+		local v = view()
+		-- a full server: the list gets compact by itself
+		local compact = v == "compact" or (v == "list" and #everyone() > 48)
+		for gi, g in ipairs(groups) do
+			groupHead(g, gi)
+			local grid
+			if v == "cards" then
+				grid = vgui.Create("DPanel", list)
+				grid:Dock(TOP)
+				grid:DockMargin(0, 0, 0, S(4))
+				grid.Paint = nil
+				-- as many tiles as fit, all the same width, filling the whole line
+				local tiles = {}
+				grid.tiles = tiles
+				grid.PerformLayout = function(s, gw)
+					local gap = S(8)
+					local cols = math.max(1, math.floor((gw + gap) / (S(TILE_W) + gap)))
+					local tw = math.floor((gw - gap * (cols - 1)) / cols)
+					for i, t in ipairs(tiles) do
+						t:SetPos(((i - 1) % cols) * (tw + gap), math.floor((i - 1) / cols) * (S(TILE_H) + gap))
+						t:SetSize(tw, S(TILE_H))
+					end
+					local rows = math.ceil(#tiles / cols)
+					local th = rows * S(TILE_H) + (rows - 1) * gap
+					if s:GetTall() ~= th then s:SetTall(th) end
 				end
-				-- count; DarkRP jobs with a limit show "2 / 4"
-				local n = tostring(#g.players)
-				local job = g.team and jobOf(g.team)
-				if job and (tonumber(job.max) or 0) > 0 then n = n .. " / " .. job.max end
-				surface.SetFont("Praetor.Tiny")
-				local nw = surface.GetTextSize(n) + S(14)
-				UI.Round(x, (hh - S(4) - S(18)) / 2, nw, S(18), S(9), C.panel3, C.line)
-				UI.Text(n, "Praetor.Tiny", x + nw / 2, (hh - S(4)) / 2, C.text, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
-				UI.Rect(x + nw + S(8), (hh - S(4)) / 2, hw - x - nw - S(8), 2, Color(C.line.r, C.line.g, C.line.b, 150))
 			end
 			for _, ply in ipairs(g.players) do
-				local r = makeRow(list, ply, pick)
+				local r
+				if grid then r = makeTile(grid, ply, pick) grid.tiles[#grid.tiles + 1] = r
+				else r = makeRow(list, ply, pick, compact) end
 				-- the first time the TAB opens, the rows drop in one after another
 				n = n + 1
 				if first and n <= 18 then
 					r:SetAlpha(0)
-					r:AlphaTo(255, 0.16, n * 0.025)
+					r:AlphaTo(255, 0.16, n * 0.02)
 				end
 			end
 		end
+		if n == 0 then
+			local e = vgui.Create("DPanel", list)
+			e:Dock(TOP)
+			e:SetTall(S(160))
+			e.Paint = function(_, ew, eh)
+				UI.Icon("search", ew / 2 - 24, eh / 2 - S(44), 48, Color(255, 255, 255, 120))
+				UI.Text(UI.Fit(P.L("sb_nobody"), "Praetor.BodyB", ew - S(40)), "Praetor.BodyB", ew / 2, eh / 2 + S(24), C.muted, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+			end
+		end
+		if not first then list:GetVBar():SetScroll(keep) end
 		first = false
 	end
 
-	-- the list is rebuilt when someone joins, leaves, changes rank / job or (TTT) group
-	local function sig()
-		local mode = SB.Mode()
-		local t = {}
-		for _, p in ipairs(player.GetAll()) do
-			local extra = mode == "ttt" and ((ScoreGroup(p) or 0) .. "/" .. p:GetNW2Int("pr_slaynr", 0)) or ""
-			t[#t + 1] = p:EntIndex() .. ":" .. p:GetUserGroup() .. ":" .. p:Team() .. ":" .. extra .. (p:GetNW2Bool("pr_banscreen") and ":b" or "")
+	-- the list is rebuilt when someone joins, leaves, or the order or the groups change
+	local function sig(groups)
+		local t = { view(), SB.Mode() }
+		for _, g in ipairs(groups) do
+			t[#t + 1] = g.key
+			for _, p in ipairs(g.players) do t[#t + 1] = p:EntIndex() .. p:GetUserGroup() end
 		end
 		return table.concat(t, ",")
 	end
 
 	local nextCheck = 0
 	f.Think = function()
-		if RealTime() < nextCheck then return end
-		nextCheck = RealTime() + 0.25
-		local s = sig()
+		-- ESC closes it when it is kept open (and not the game's menu behind)
+		if SB.kept and gui.IsGameUIVisible() then
+			gui.HideGameUI()
+			SB.Close()
+			return
+		end
+		if not SB.dirty and RealTime() < nextCheck then return end
+		nextCheck = RealTime() + (SB.sort and 1 or 0.3)
+		SB.dirty = nil
+		local groups = buildGroups()
+		local s = sig(groups)
 		if s ~= signature then
 			signature = s
-			rebuild()
+			rebuild(groups)
 			if SB.selected and not IsValid(SB.selected) then pick(LocalPlayer()) end
 		end
 	end
+	f.OnKeyCodePressed = function(_, key) if key == KEY_TAB then SB.Close() end end
 	-- never an empty card: the last player picked, or yourself
 	pick(IsValid(SB.selected) and SB.selected or LocalPlayer())
 	UI.Sound("open")
@@ -911,6 +1615,7 @@ function SB.Close()
 	-- quick fade out (the cursor goes away at once)
 	local f = SB.frame
 	SB.frame = nil
+	SB.Keep(false)
 	if IsValid(f) then
 		f:SetMouseInputEnabled(false)
 		f:SetKeyboardInputEnabled(false)
@@ -919,6 +1624,12 @@ function SB.Close()
 	end
 	CloseDermaMenus()
 	SB.MusicPause()
+end
+
+-- TAB was released: closes, unless the padlock (or a text box) keeps it open
+function SB.Release()
+	if SB.kept and IsValid(SB.frame) then return end
+	SB.Close()
 end
 
 -- ------------------------------------------------------------------ music (TAB, menu, F4)
@@ -1010,7 +1721,7 @@ local function installTabGuard()
 	local orig = hook.Call
 	guarded = function(name, gm, ...)
 		if (name == "ScoreboardShow" or name == "ScoreboardHide") and P.Setting and P.Setting("scoreboard") then
-			local ok, err = pcall(name == "ScoreboardShow" and SB.Open or SB.Close)
+			local ok, err = pcall(name == "ScoreboardShow" and SB.Open or SB.Release)
 			if ok then return true end
 			ErrorNoHalt("[Praetor] scoreboard: " .. tostring(err) .. "\n")
 		end
@@ -1030,6 +1741,6 @@ end)
 
 hook.Add("ScoreboardHide", "Praetor.Scoreboard", function()
 	if not P.Setting("scoreboard") then return end
-	SB.Close()
+	SB.Release()
 	return true
 end)

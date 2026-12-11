@@ -53,9 +53,10 @@ end)
 
 local INFO_FILE = "praetor/jail_info.txt"
 local jailInfo
+-- (the last argument keeps the SteamIDs as text: as numbers they would lose digits)
 local function infoTable()
 	if not jailInfo then
-		jailInfo = util.JSONToTable(file.Read(INFO_FILE, "DATA") or "") or {}
+		jailInfo = util.JSONToTable(file.Read(INFO_FILE, "DATA") or "", false, true) or {}
 	end
 	return jailInfo
 end
@@ -66,9 +67,11 @@ end
 
 function P.IsJailed(ply) return ply.PraetorJail ~= nil end
 
-local function removeCell(ply)
+-- gentle: the door opens and the cell goes away a moment later
+local function removeCell(ply, gentle)
 	local j = ply.PraetorJail
-	if j and IsValid(j.cell) then j.cell:Remove() end
+	if not j or not IsValid(j.cell) then return end
+	if gentle and j.cell.Release then j.cell:Release() else j.cell:Remove() end
 end
 
 local function buildCell(ply)
@@ -77,20 +80,29 @@ local function buildCell(ply)
 	if IsValid(j.cell) then j.cell:Remove() end
 	local cell = ents.Create("praetor_jail")
 	if not IsValid(cell) then return end
-	cell:SetPos(j.pos)
-	cell:SetAngles(Angle(0, 0, 0))
+	cell:SetPos(j.ground)
+	cell:SetAngles(Angle(0, j.yaw or 0, 0))
+	cell:SetSize(j.size or 1)
 	cell:Spawn()
 	cell:SetPrisoner(ply)
 	j.cell = cell
-	-- anyone else standing where the bars go is pushed out, so nobody ends up inside a wall
+	-- anyone else standing where the cell goes is moved outside, in front of the
+	-- door if there is room, so nobody ends up inside a wall
+	local half = 66 * (j.size or 1) + 18
 	for _, o in ipairs(player.GetAll()) do
-		if o ~= ply and o:Alive() and not o.PraetorJail then
-			local d = o:GetPos() - j.pos
-			if math.abs(d.x) < 74 and math.abs(d.y) < 74 and d.z > -40 and d.z < 120 then
-				local out = Vector(d.x, d.y, 0)
-				if out:LengthSqr() < 1 then out = Vector(1, 0, 0) end
-				out:Normalize()
-				o:SetPos(j.pos + out * 110 + Vector(0, 0, 4))
+		if o ~= ply and o:Alive() and not o.PraetorJail and o:GetMoveType() ~= MOVETYPE_NOCLIP then
+			local d = o:GetPos() - j.ground
+			if math.abs(d.x) < half and math.abs(d.y) < half and d.z > -60 and d.z < 130 then
+				local mins, maxs = o:GetHull()
+				for i = 0, 7 do
+					local p = j.ground + Angle(0, (j.yaw or 0) + i * 45, 0):Forward() * (half * 1.45) + Vector(0, 0, 10)
+					local tr = util.TraceHull({ start = p, endpos = p, mins = mins, maxs = maxs, mask = MASK_PLAYERSOLID, filter = o })
+					if i == 7 or (not tr.Hit and util.IsInWorld(p)) then
+						if o:InVehicle() then o:ExitVehicle() end
+						o:SetPos(p)
+						break
+					end
+				end
 			end
 		end
 	end
@@ -113,16 +125,22 @@ function P.Jail(ply, minutes, actor, pos, reason)
 	if ply:InVehicle() then ply:ExitVehicle() end
 	if ply:GetMoveType() == MOVETYPE_NOCLIP then ply:SetMoveType(MOVETYPE_WALK) end
 	local restoring = actor == false
-	pos = P.JailGround(pos or ply:GetPos(), ply)
 	local u = untilFrom(minutes or 0)
+	-- jailed again while in the cell: it stays where it is
+	local old = ply.PraetorJail
 	removeCell(ply)
+	if IsValid(old and old.cell) then old.cell:SetNotSolid(true) end
+	local spot, yaw, size
+	if old and not pos then spot, yaw, size = old.ground, old.yaw, old.size
+	else spot, yaw, size = P.FindJailSpot(pos or ply:GetPos()) end
+	pos = spot + Vector(0, 0, 3)
 	local sid = ply:SteamID64()
 	local info = infoTable()[sid or ""] or {}
 	if not restoring then
-		info = { by = actorName(actor), r = P.Str(tostring(reason or ""), 120), len = (minutes or 0) * 60 }
+		info = { by = actorName(actor), bs = IsValid(actor) and actor:IsPlayer() and not actor:IsBot() and actor:SteamID64() or "", r = P.Str(tostring(reason or ""), 120), len = (minutes or 0) * 60 }
 		if sid and not ply:IsBot() then infoTable()[sid] = info saveInfo() end
 	end
-	ply.PraetorJail = { pos = pos, u = u }
+	ply.PraetorJail = { pos = pos, ground = spot, yaw = yaw, size = size, u = u }
 	ply:SetNW2Vector("pr_jailpos", pos)
 	ply:SetNW2Bool("pr_jailed", true)
 	ply:SetNW2Int("pr_jailu", u)
@@ -131,9 +149,11 @@ function P.Jail(ply, minutes, actor, pos, reason)
 	ply:SetNW2Float("pr_jailend", u > 0 and (CurTime() + left) or 0)
 	ply:SetNW2Float("pr_jaillen", u > 0 and math.max(left, tonumber(info.len) or 0) or 0)
 	ply:SetNW2String("pr_jailby", tostring(info.by or ""))
+	ply:SetNW2String("pr_jailbysid", tostring(info.bs or ""))
 	ply:SetNW2String("pr_jailr", tostring(info.r or ""))
 	ply:SetVelocity(-ply:GetVelocity())
 	ply:SetPos(pos)
+	ply:SetEyeAngles(Angle(0, yaw, 0)) -- looking at the bars
 	ply:StripWeapons()
 	buildCell(ply)
 	if not ply:IsBot() then P.DB.Query("UPDATE praetor_users SET jail_until = ? WHERE sid = ?", u, ply:SteamID64()) end
@@ -145,7 +165,7 @@ end
 
 function P.Unjail(ply, actor)
 	if not ply.PraetorJail then return end
-	removeCell(ply)
+	removeCell(ply, true)
 	ply.PraetorJail = nil
 	ply:SetNW2Bool("pr_jailed", false)
 	local sid = ply:SteamID64()
@@ -215,7 +235,7 @@ timer.Create("Praetor.States", 0.5, 0, function()
 			if j.u > 0 and j.u <= now then
 				P.Unjail(ply)
 				P.Notify(ply, "n_unjailed", nil, "ok")
-			elseif ply:Alive() and ply:GetPos():DistToSqr(j.pos) > 60 * 60 then
+			elseif ply:Alive() and ply:GetPos():DistToSqr(j.pos) > 100 * 100 then
 				ply:SetPos(j.pos)
 				ply:SetVelocity(-ply:GetVelocity())
 			end

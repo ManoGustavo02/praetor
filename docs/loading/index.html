@@ -10,6 +10,8 @@
 	Parameters: name, fixed, sub, accent (hex), tips (split by |), music (1 = default, 0 = off, or a link
 	to an .mp3/.ogg), vol (0-100), bg (link to a picture or GIF; empty = the starry sky in bg.gif, none = plain colours), logo (link to a picture), discord (text),
 	map (%m), which Garry's Mod fills in.
+	ev: auto (default) = Christmas, New Year, Carnival, Easter, Halloween and June festival by date; off; or
+	one of christmas, newyear, carnival, easter, halloween, junina to preview it.
 	Layout: the server at the top left, tips and music on the right, and at the bottom the
 	download panel: the step you are in, the file being downloaded now, how many are left,
 	the time it is taking, an estimate of the time left and the last files that arrived.
@@ -173,6 +175,29 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0914; c
 @keyframes recIn { 0% { opacity: 0; transform: translateX(-1.5vh); } 100% { opacity: 1; transform: translateX(0); } }
 @-webkit-keyframes swap { 0% { opacity: 0; -webkit-transform: translateY(.8vh); } 100% { opacity: 1; -webkit-transform: translateY(0); } }
 @keyframes swap { 0% { opacity: 0; transform: translateY(.8vh); } 100% { opacity: 1; transform: translateY(0); } }
+
+/* ------------------------------------------------------------ events (Christmas, Easter...) */
+#evCanvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
+#evTop { position: absolute; left: 0; top: 0; width: 100%; height: 9vh; pointer-events: none; overflow: visible; }
+#evTop svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; }
+.evDeco { position: absolute; pointer-events: none; }
+.evDeco svg { width: 100%; height: 100%; overflow: visible; display: block; }
+.evCap { position: absolute; left: 1.6vh; right: 1.6vh; top: -2vh; height: 4.4vh; pointer-events: none; }
+.evCap svg { width: 100%; height: 100%; display: block; }
+.bulb { -webkit-animation: blink 1.6s steps(1) infinite; animation: blink 1.6s steps(1) infinite; }
+.bulb.b2 { -webkit-animation-delay: -.8s; animation-delay: -.8s; }
+.sway { -webkit-transform-origin: 50% 0; transform-origin: 50% 0; -webkit-animation: sway 4s ease-in-out infinite alternate; animation: sway 4s ease-in-out infinite alternate; }
+.bob { -webkit-animation: bob 3.2s ease-in-out infinite alternate; animation: bob 3.2s ease-in-out infinite alternate; }
+.wig { -webkit-transform-origin: 50% 100%; transform-origin: 50% 100%; -webkit-animation: wig 2.4s ease-in-out infinite; animation: wig 2.4s ease-in-out infinite; }
+#evTint { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
+@-webkit-keyframes blink { 0% { opacity: 1; } 50% { opacity: .3; } }
+@keyframes blink { 0% { opacity: 1; } 50% { opacity: .3; } }
+@-webkit-keyframes sway { 0% { -webkit-transform: rotate(-1.2deg); } 100% { -webkit-transform: rotate(1.2deg); } }
+@keyframes sway { 0% { transform: rotate(-1.2deg); } 100% { transform: rotate(1.2deg); } }
+@-webkit-keyframes bob { 0% { -webkit-transform: translateY(0); } 100% { -webkit-transform: translateY(2.2vh); } }
+@keyframes bob { 0% { transform: translateY(0); } 100% { transform: translateY(2.2vh); } }
+@-webkit-keyframes wig { 0%, 70%, 100% { -webkit-transform: rotate(0); } 78% { -webkit-transform: rotate(-9deg); } 86% { -webkit-transform: rotate(7deg); } }
+@keyframes wig { 0%, 70%, 100% { transform: rotate(0); } 78% { transform: rotate(-9deg); } 86% { transform: rotate(7deg); } }
 </style>
 </head>
 <body>
@@ -581,6 +606,456 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0914; c
 		var ids = ["vFiles", "vLeft", "vTime", "vEta"];
 		for (var i = 0; i < ids.length; i++) { var e = $(ids[i]); if (e && e._t !== undefined) { var t = e._t; e._t = null; stat(ids[i], t); } }
 	};
+})();
+</script>
+<script>
+// ---------------------------------------------------------------- seasonal events
+// Christmas, New Year, Carnival, Easter, Halloween and the June festival change the
+// page by the date of the player's computer: falling snow, fireworks, eggs, bats...
+// Outside these dates nothing changes. ev=off turns it off, ev=<event> forces one
+// (to preview it). Everything here is extra: an error never stops the loading.
+(function () {
+	try {
+		var INK = "#05040a";
+		function param(k) {
+			var m = new RegExp("[?&]" + k + "=([^&#]*)").exec(location.search);
+			if (!m) return null;
+			try { return decodeURIComponent(m[1].replace(/\+/g, " ")); } catch (e) { return m[1]; }
+		}
+		function $(id) { return document.getElementById(id); }
+		function vh(n) { return (window.innerHeight || document.documentElement.clientHeight) * n / 100; }
+		function rnd(a, b) { return a + Math.random() * (b - a); }
+		function dayNum(d) { return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000); }
+		// Easter Sunday (Gregorian calendar)
+		function easter(y) {
+			var a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25);
+			var g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4;
+			var l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+			var mo = Math.floor((h + l - 7 * m + 114) / 31), da = ((h + l - 7 * m + 114) % 31) + 1;
+			return new Date(y, mo - 1, da);
+		}
+		function pick(d) {
+			var mo = d.getMonth() + 1, da = d.getDate(), t = dayNum(d), e = dayNum(easter(d.getFullYear()));
+			if (mo === 12 && da <= 26) return "christmas";
+			if ((mo === 12 && da >= 27) || (mo === 1 && da <= 6)) return "newyear";
+			if (t >= e - 50 && t <= e - 46) return "carnival";
+			if (t >= e - 7 && t <= e + 1) return "easter";
+			if ((mo === 10 && da >= 24) || (mo === 11 && da <= 2)) return "halloween";
+			if (mo === 6) return "junina";
+			return null;
+		}
+
+		var EVENTS = { christmas: 1, newyear: 1, carnival: 1, easter: 1, halloween: 1, junina: 1 };
+		var want = String(param("ev") || "auto").toLowerCase();
+		if (want === "off" || want === "0") return;
+		var today = new Date();
+		var ev = EVENTS[want] ? want : pick(today);
+		if (!ev) return;
+
+		var lang = String(navigator.language || navigator.userLanguage || "pt").toLowerCase().indexOf("pt") === 0 ? "pt" : "en";
+		var Y = today.getFullYear() + (today.getMonth() === 11 ? 1 : 0);
+		var INFO = {
+			christmas: { pt: "Feliz Natal!", en: "Merry Christmas!", c: "#e8343f" },
+			newyear: { pt: "Feliz " + Y + "!", en: "Happy " + Y + "!", c: "#e9a91c" },
+			carnival: { pt: "Bom Carnaval!", en: "Happy Carnival!", c: "#ff4fb4" },
+			easter: { pt: "Feliz Páscoa!", en: "Happy Easter!", c: "#ff7cc0" },
+			halloween: { pt: "Feliz Halloween!", en: "Happy Halloween!", c: "#ff8a2a" },
+			junina: { pt: "Arraiá!", en: "June Festival!", c: "#f0a21a" }
+		};
+		var ICON = {
+			christmas: '<path d="M12 3 6 11h3l-4 6h14l-4-6h3z"/><path d="M12 17v4"/>',
+			newyear: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M5.6 18.4l2.8-2.8M15.6 8.4l2.8-2.8"/>',
+			carnival: '<path d="M3 9c3-2 6-2 9 0 3-2 6-2 9 0-.5 5-3.5 8-6 8-1.3 0-2.3-1-3-2-.7 1-1.7 2-3 2-2.5 0-5.5-3-6-8z"/><circle cx="8" cy="11.5" r="1.2"/><circle cx="16" cy="11.5" r="1.2"/>',
+			easter: '<path d="M12 3c-3.8 0-6.5 6-6.5 10a6.5 6.5 0 0 0 13 0C18.5 9 15.8 3 12 3z"/><path d="M6 13l3-2 3 2 3-2 3 2"/>',
+			halloween: '<path d="M12 7c-5 0-8 3-8 7s3 6 8 6 8-2 8-6-3-7-8-7z"/><path d="M12 7c0-2 1-3 2.5-3.5"/><path d="M8.5 12.5l1.5 1.5M15.5 12.5 14 14M9 17h6"/>',
+			junina: '<path d="M3 5h18"/><path d="M4.5 5 7 11l2.5-6M10.5 5 13 11l2.5-6M16.5 5 19 11l1.5-4"/>'
+		};
+		var col = INFO[ev].c;
+
+		// ------------------------------------------------ the badge next to map / slots / mode
+		var chips = $("chips"), badgeV = null;
+		if (chips) {
+			var chip = document.createElement("div");
+			chip.className = "chip";
+			chip.innerHTML = '<span class="ic" style="background:' + col + '"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">'
+				+ ICON[ev] + '</svg></span><span class="tx"><span class="k" id="evK"></span><span class="v" id="evV"></span></span>';
+			chips.appendChild(chip);
+			badgeV = true;
+		}
+		function setLang(l) {
+			lang = String(l || lang).toLowerCase().indexOf("pt") === 0 ? "pt" : "en";
+			if (!badgeV) return;
+			var k = $("evK"), v = $("evV");
+			if (k) k.innerHTML = lang === "pt" ? "Evento" : "Event";
+			if (v) v.innerHTML = INFO[ev][lang];
+		}
+		setLang(lang);
+		var gd = window.GameDetails;
+		window.GameDetails = function () {
+			var r = gd ? gd.apply(this, arguments) : undefined;
+			try { if (arguments[7]) setLang(arguments[7]); } catch (e) {}
+			return r;
+		};
+
+		// ------------------------------------------------ pieces drawn over the page
+		function deco(parent, cls, css, svg) {
+			if (!parent) return null;
+			var d = document.createElement("div");
+			d.className = "evDeco " + (cls || "");
+			d.style.cssText = css;
+			d.innerHTML = svg;
+			parent.appendChild(d);
+			return d;
+		}
+		var head = $("head");
+		var S = 'xmlns="http://www.w3.org/2000/svg" stroke="' + INK + '" stroke-linejoin="round" stroke-linecap="round"';
+
+		// snow resting on top of the cards: soft bumps on top and a few drips, drawn
+		// for the real width of the card (so it never looks stretched)
+		function snowCaps() {
+			var cards = ["tips", "dl"];
+			for (var i = 0; i < cards.length; i++) {
+				var c = $(cards[i]);
+				if (!c) continue;
+				var old = c.getElementsByClassName ? c.getElementsByClassName("evCap")[0] : null;
+				var d = old || document.createElement("div");
+				d.className = "evCap";
+				if (!old) c.appendChild(d);
+				var w = Math.max(60, c.offsetWidth - vh(3.2)), h = vh(4.4), base = h * 0.52, x = 0, n = 0;
+				var path = "M0 " + base + " ";
+				while (x < w - 2) {
+					var bw = Math.min(w - x, vh(3) + ((n * 7) % 5) * vh(0.7)), up = h * (0.34 + ((n * 3) % 4) * 0.05);
+					path += "Q" + (x + bw / 2).toFixed(1) + " " + (base - up).toFixed(1) + " " + (x + bw).toFixed(1) + " " + base.toFixed(1) + " ";
+					x += bw; n++;
+				}
+				// the lower edge, with drips
+				path += "L" + w.toFixed(1) + " " + (base + h * 0.1).toFixed(1) + " ";
+				var xx = w, m = 0;
+				while (xx > 2) {
+					var dw = Math.min(xx, vh(2.2) + ((m * 5) % 3) * vh(1.1)), dr = (m % 3 === 1) ? h * 0.3 : h * 0.12;
+					path += "Q" + (xx - dw / 2).toFixed(1) + " " + (base + h * 0.1 + dr * 1.6).toFixed(1) + " " + (xx - dw).toFixed(1) + " " + (base + h * 0.1).toFixed(1) + " ";
+					xx -= dw; m++;
+				}
+				d.innerHTML = '<svg width="' + w + '" height="' + h + '" ' + S + '><path d="' + path + 'Z" fill="#ffffff" stroke-width="2.5"/></svg>';
+			}
+		}
+
+		// a string across the top: Christmas lights or June flags
+		var topBox = document.createElement("div");
+		topBox.id = "evTop";
+		function topString(kind) {
+			var w = window.innerWidth || document.documentElement.clientWidth;
+			var h = vh(9), seg = Math.max(140, w / 6), pins = Math.ceil(w / seg) + 1, html = "";
+			if (kind === "streamers") {
+				// paper streamers hanging from the top, in curls
+				var SC = ["#ff4fb4", "#ffd23f", "#4be08a", "#4aa8ff", "#ff9a42", "#a98bff"], out = "";
+				for (var q = 0; q < 14; q++) {
+					var sx = w * (q + 0.5) / 14 + Math.sin(q * 12.9) * w * 0.02, len = vh(7) + (Math.abs(Math.sin(q * 7.3)) * vh(9)), amp = vh(1.1), d2 = "M" + sx.toFixed(1) + " -4", yy = 0, side = 1;
+					while (yy < len) { d2 += " q" + (amp * 2 * side).toFixed(1) + " " + vh(1).toFixed(1) + " 0 " + vh(2).toFixed(1); yy += vh(2); side = -side; }
+					out += '<path d="' + d2 + '" fill="none" stroke="' + INK + '" stroke-width="' + vh(1.15) + '"/><path d="' + d2 + '" fill="none" stroke="' + SC[q % SC.length] + '" stroke-width="' + vh(0.75) + '"/>';
+				}
+				topBox.innerHTML = '<svg width="' + w + '" height="' + vh(18) + '" ' + S + '>' + out + '</svg>';
+				return;
+			}
+			var COLS = kind === "lights" ? ["#ff4d5e", "#4be08a", "#ffd23f", "#4aa8ff", "#ff9a42"] : ["#ff4d5e", "#ffd23f", "#4be08a", "#4aa8ff", "#ff7cc0", "#ff9a42", "#a98bff"];
+			var y0 = h * 0.06, sag = h * (kind === "lights" ? 0.42 : 0.34);
+			var path = "M" + (-seg * 0.2) + " " + y0, n = 0;
+			for (var p = 0; p < pins; p++) {
+				var x0 = -seg * 0.2 + p * seg, x1 = x0 + seg;
+				path += " Q" + (x0 + seg / 2) + " " + (y0 + sag * 2) + " " + x1 + " " + y0;
+			}
+			html += '<path d="' + path + '" fill="none" stroke="' + INK + '" stroke-width="' + Math.max(4, h * 0.08) + '"/><path d="' + path + '" fill="none" stroke="' + (kind === "lights" ? "#3f8f5a" : "#d9c9a8") + '" stroke-width="' + Math.max(2, h * 0.035) + '"/>';
+			for (p = 0; p < pins; p++) {
+				var a = -seg * 0.2 + p * seg;
+				var per = kind === "lights" ? 4 : 6;
+				for (var j = 1; j < per; j++) {
+					var t = j / per, x = a + seg * t, y = y0 + 2 * sag * 2 * t * (1 - t) * 0.5 * 2;
+					// point on the quadratic curve: (1-t)^2*y0 + 2t(1-t)*(y0+2sag) + t^2*y0
+					y = y0 + 2 * t * (1 - t) * sag * 2;
+					var cl = COLS[n % COLS.length];
+					n++;
+					if (kind === "lights") {
+						var r = h * 0.12;
+						html += '<g class="bulb' + (n % 2 ? " b2" : "") + '"><rect x="' + (x - r * 0.45) + '" y="' + (y - r * 0.2) + '" width="' + (r * 0.9) + '" height="' + (r * 0.8) + '" fill="#3b3550" stroke="' + INK + '" stroke-width="2"/>'
+							+ '<ellipse cx="' + x + '" cy="' + (y + r * 1.55) + '" rx="' + (r * 0.85) + '" ry="' + (r * 1.2) + '" fill="' + cl + '" stroke="' + INK + '" stroke-width="2.5"/>'
+							+ '<ellipse cx="' + (x - r * 0.3) + '" cy="' + (y + r * 1.15) + '" rx="' + (r * 0.22) + '" ry="' + (r * 0.4) + '" fill="#ffffff" opacity=".7"/></g>';
+					} else {
+						var fw = seg / per * 0.78, fh = h * 0.42;
+						html += '<path d="M' + (x - fw / 2) + ' ' + y + ' L' + (x + fw / 2) + ' ' + y + ' L' + x + ' ' + (y + fh) + ' Z" fill="' + cl + '" stroke="' + INK + '" stroke-width="2.5"/>';
+					}
+				}
+			}
+			topBox.innerHTML = '<svg class="' + (kind === "flags" ? "sway" : "") + '" width="' + w + '" height="' + h + '" ' + S + '>' + html + '</svg>';
+		}
+
+		// ------------------------------------------------ canvas: snow, confetti, fireworks...
+		var cv = document.createElement("canvas");
+		cv.id = "evCanvas";
+		var vign = $("vign");
+		if (vign && vign.parentNode) vign.parentNode.insertBefore(cv, vign.nextSibling);
+		var ctx = cv.getContext ? cv.getContext("2d") : null;
+		var W = 0, H = 0, K = 1;
+		function size() {
+			W = cv.width = window.innerWidth || document.documentElement.clientWidth;
+			H = cv.height = window.innerHeight || document.documentElement.clientHeight;
+			K = H / 900;
+		}
+		size();
+
+		function circle(x, y, r) { ctx.beginPath(); ctx.arc(x, y, Math.max(0.5, r), 0, 6.2832); }
+
+		function makeSnow(n) {
+			var f = [];
+			for (var i = 0; i < n; i++) f.push({ x: rnd(0, W), y: rnd(0, H), r: rnd(1, 3.6), s: rnd(25, 60), p: rnd(0, 6.28) });
+			return function (dt, t) {
+				ctx.fillStyle = "rgba(255,255,255,.88)";
+				for (var i = 0; i < f.length; i++) {
+					var q = f[i];
+					q.y += q.s * dt * K * (0.6 + q.r / 4);
+					q.x += Math.sin(t * 0.9 + q.p) * 14 * dt * K;
+					if (q.y > H + 6) { q.y = -6; q.x = rnd(0, W); }
+					circle(q.x, q.y, q.r * K);
+					ctx.fill();
+				}
+			};
+		}
+
+		function makeConfetti(n, colors, slow) {
+			var f = [];
+			function reset(q, top) {
+				q.x = rnd(0, W); q.y = top ? rnd(-H, 0) : rnd(0, H); q.w = rnd(8, 14); q.h = rnd(4, 8);
+				q.vy = rnd(40, 90) * (slow ? 0.5 : 1); q.vx = rnd(-20, 20); q.r = rnd(0, 6.28); q.vr = rnd(-4, 4); q.c = colors[Math.floor(rnd(0, colors.length))]; q.p = rnd(0, 6.28);
+			}
+			for (var i = 0; i < n; i++) { var q = {}; reset(q, false); f.push(q); }
+			return function (dt, t) {
+				for (var i = 0; i < f.length; i++) {
+					var q = f[i];
+					q.y += q.vy * dt * K; q.x += (q.vx + Math.sin(t * 2 + q.p) * 25) * dt * K; q.r += q.vr * dt;
+					if (q.y > H + 10) reset(q, true);
+					ctx.save();
+					ctx.translate(q.x, q.y);
+					ctx.rotate(q.r);
+					ctx.scale(Math.cos(t * 3 + q.p), 1);
+					ctx.fillStyle = q.c;
+					ctx.fillRect(-q.w * K / 2, -q.h * K / 2, q.w * K, q.h * K);
+					ctx.restore();
+				}
+			};
+		}
+
+		function makeFireworks() {
+			var rockets = [], sparks = [], wait = 0.3;
+			var COLS = ["#ffd23f", "#ff4d5e", "#4be08a", "#4aa8ff", "#ff7cc0", "#ffffff", "#a98bff"];
+			return function (dt) {
+				wait -= dt;
+				if (wait <= 0 && rockets.length < 3) {
+					rockets.push({ x: rnd(W * 0.1, W * 0.9), y: H + 10, vy: -rnd(520, 700) * K, top: rnd(H * 0.12, H * 0.45), c: COLS[Math.floor(rnd(0, COLS.length))] });
+					wait = rnd(0.5, 1.3);
+				}
+				for (var i = rockets.length - 1; i >= 0; i--) {
+					var r = rockets[i];
+					r.y += r.vy * dt;
+					ctx.fillStyle = "rgba(255,240,200,.9)";
+					circle(r.x, r.y, 2.2 * K); ctx.fill();
+					if (r.y <= r.top) {
+						var n = 42;
+						for (var j = 0; j < n; j++) {
+							var a = j / n * 6.2832, sp = rnd(120, 230) * K;
+							sparks.push({ x: r.x, y: r.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: rnd(0.9, 1.5), max: 1.5, c: r.c });
+						}
+						rockets.splice(i, 1);
+					}
+				}
+				for (i = sparks.length - 1; i >= 0; i--) {
+					var s = sparks[i];
+					s.life -= dt;
+					if (s.life <= 0) { sparks.splice(i, 1); continue; }
+					s.vy += 160 * K * dt; s.vx *= 0.985; s.vy *= 0.985;
+					s.x += s.vx * dt; s.y += s.vy * dt;
+					ctx.globalAlpha = Math.max(0, Math.min(1, s.life / s.max * 1.4));
+					ctx.fillStyle = s.c;
+					circle(s.x, s.y, 2.6 * K); ctx.fill();
+				}
+				ctx.globalAlpha = 1;
+			};
+		}
+
+		function makeEggs(n) {
+			var COLS = [["#ffb3d9", "#ff6fae"], ["#a8e6ff", "#4aa8ff"], ["#fff1a8", "#ffbf2f"], ["#c3f7c8", "#3fcf74"], ["#e0ccff", "#9a6bff"]];
+			var f = [];
+			function reset(q, top) {
+				var c = COLS[Math.floor(rnd(0, COLS.length))];
+				q.x = rnd(0, W); q.y = top ? rnd(-H * 0.6, -30) : rnd(0, H); q.s = rnd(11, 18); q.vy = rnd(35, 70); q.r = rnd(-0.6, 0.6); q.vr = rnd(-0.8, 0.8); q.c = c[0]; q.c2 = c[1];
+			}
+			for (var i = 0; i < n; i++) { var q = {}; reset(q, false); f.push(q); }
+			return function (dt) {
+				for (var i = 0; i < f.length; i++) {
+					var q = f[i], s = q.s * K;
+					q.y += q.vy * dt * K; q.r += q.vr * dt;
+					if (q.y > H + 40) reset(q, true);
+					ctx.save();
+					ctx.translate(q.x, q.y);
+					ctx.rotate(q.r);
+					ctx.scale(1, 1.3);
+					circle(0, 0, s);
+					ctx.fillStyle = q.c; ctx.fill();
+					ctx.save();
+					ctx.clip();
+					ctx.strokeStyle = q.c2; ctx.lineWidth = 3.2 * K;
+					ctx.beginPath();
+					for (var z = -1; z <= 1; z += 0.25) ctx.lineTo(z * s, (Math.round((z + 1) * 4) % 2 ? -0.18 : 0.18) * s);
+					ctx.stroke();
+					ctx.restore();
+					ctx.lineWidth = 2.6 * K / 1.15; ctx.strokeStyle = INK;
+					circle(0, 0, s); ctx.stroke();
+					ctx.restore();
+				}
+			};
+		}
+
+		function makeBats(n) {
+			var f = [];
+			function reset(q, any) {
+				q.x = any ? rnd(0, W) : -60; q.y = rnd(H * 0.08, H * 0.55); q.vx = rnd(60, 130); q.s = rnd(13, 24); q.p = rnd(0, 6.28); q.amp = rnd(10, 30);
+			}
+			for (var i = 0; i < n; i++) { var q = {}; reset(q, true); f.push(q); }
+			return function (dt, t) {
+				ctx.fillStyle = "#3a2a5e"; ctx.strokeStyle = "#9d84e0"; ctx.lineWidth = 1.4 * K;
+				for (var i = 0; i < f.length; i++) {
+					var q = f[i], s = q.s * K;
+					q.x += q.vx * dt * K;
+					if (q.x > W + 60) reset(q, false);
+					var y = q.y + Math.sin(t * 1.5 + q.p) * q.amp * K, flap = Math.sin(t * 12 + q.p) * s * 0.7;
+					ctx.beginPath();
+					ctx.moveTo(q.x, y);
+					ctx.quadraticCurveTo(q.x - s, y - s * 0.4 + flap, q.x - s * 2.2, y - s * 0.2 + flap);
+					ctx.quadraticCurveTo(q.x - s * 1.4, y + s * 0.1, q.x - s * 0.5, y + s * 0.4);
+					ctx.lineTo(q.x, y + s * 0.3);
+					ctx.lineTo(q.x + s * 0.5, y + s * 0.4);
+					ctx.quadraticCurveTo(q.x + s * 1.4, y + s * 0.1, q.x + s * 2.2, y - s * 0.2 + flap);
+					ctx.quadraticCurveTo(q.x + s, y - s * 0.4 + flap, q.x, y);
+					ctx.closePath();
+					ctx.fill(); ctx.stroke();
+					circle(q.x, y + s * 0.1, s * 0.42); ctx.fill(); ctx.stroke();
+				}
+			};
+		}
+
+		function makeSparks(n) {
+			var f = [];
+			function reset(q, any) {
+				q.x = rnd(0, W); q.y = any ? rnd(H * 0.4, H) : H + 5; q.vy = rnd(40, 90); q.vx = rnd(-15, 15); q.life = rnd(2, 5); q.max = q.life; q.r = rnd(1.2, 2.8);
+				q.c = Math.random() < 0.5 ? "255,170,60" : "255,220,110";
+			}
+			for (var i = 0; i < n; i++) { var q = {}; reset(q, true); f.push(q); }
+			return function (dt, t) {
+				for (var i = 0; i < f.length; i++) {
+					var q = f[i];
+					q.life -= dt;
+					if (q.life <= 0) { reset(q, false); continue; }
+					q.y -= q.vy * dt * K; q.x += (q.vx + Math.sin(t * 3 + i) * 10) * dt * K;
+					var a = Math.max(0, q.life / q.max);
+					ctx.fillStyle = "rgba(" + q.c + "," + (a * 0.25).toFixed(3) + ")";
+					circle(q.x, q.y, q.r * 3 * K); ctx.fill();
+					ctx.fillStyle = "rgba(" + q.c + "," + a.toFixed(3) + ")";
+					circle(q.x, q.y, q.r * K); ctx.fill();
+				}
+			};
+		}
+
+		// ------------------------------------------------ each event
+		var layers = [], tops = null;
+		var LOGO = "left:-2.6vh;top:-4.6vh;width:9.4vh;height:7.6vh;";
+		if (ev === "christmas") {
+			layers.push(makeSnow(130));
+			tops = "lights";
+			snowCaps();
+			setTimeout(snowCaps, 1200); // once the fonts and the layout settled
+			deco(head, "", LOGO + "-webkit-transform:rotate(-14deg);transform:rotate(-14deg);",
+				'<svg viewBox="0 0 100 80" ' + S + ' stroke-width="4"><path fill="#e8343f" d="M14 60C20 30 40 8 66 10 84 12 93 26 90 43L82 41C80 31 72 27 63 29 52 33 52 48 78 60Z"/>'
+				+ '<rect x="6" y="52" width="80" height="18" rx="9" fill="#ffffff"/><circle cx="89" cy="45" r="9" fill="#ffffff"/></svg>');
+			var fill = $("fill");
+			if (fill) {
+				fill.style.backgroundColor = "#e8343f";
+				var stripes = fill.getElementsByTagName("i")[0];
+				if (stripes) stripes.style.opacity = ".6";
+			}
+		} else if (ev === "newyear") {
+			layers.push(makeFireworks());
+			layers.push(makeConfetti(40, ["#ffd23f", "#ffffff", "#e9a91c"], true));
+			deco(head, "", "left:1.6vh;top:-7.4vh;width:8vh;height:9vh;-webkit-transform:rotate(-8deg);transform:rotate(-8deg);",
+				'<svg viewBox="0 0 60 70" ' + S + ' stroke-width="3.5"><path fill="#4aa8ff" d="M10 64L30 8 50 64Z"/><path fill="none" stroke="#ffd23f" stroke-width="5" d="M22 40 38 40M17 52 43 52M26 26 34 26"/>'
+				+ '<path fill="none" d="M10 64L30 8 50 64Z"/><circle cx="30" cy="8" r="6" fill="#ff4d5e"/></svg>');
+		} else if (ev === "carnival") {
+			layers.push(makeConfetti(150, ["#ff4fb4", "#ffd23f", "#4be08a", "#4aa8ff", "#ff9a42", "#a98bff", "#ffffff"]));
+			tops = "streamers";
+			deco(head, "", "left:6vh;top:7vh;width:8.6vh;height:5.4vh;-webkit-transform:rotate(-8deg);transform:rotate(-8deg);",
+				'<svg viewBox="0 0 90 56" ' + S + ' stroke-width="3.5"><path fill="#a98bff" d="M6 14C20 4 34 6 45 14 56 6 70 4 84 14 82 34 70 46 58 46 52 46 48 42 45 37 42 42 38 46 32 46 20 46 8 34 6 14Z"/>'
+				+ '<ellipse cx="28" cy="25" rx="9" ry="6" fill="#120e20"/><ellipse cx="62" cy="25" rx="9" ry="6" fill="#120e20"/><path d="M14 12 8 2M22 8 20 0M30 8 32 0" stroke="#ffd23f" stroke-width="4"/>'
+				+ '<circle cx="45" cy="14" r="4" fill="#ffd23f"/></svg>');
+		} else if (ev === "easter") {
+			layers.push(makeEggs(16));
+			deco(head, "wig", "left:1.4vh;top:-7.6vh;width:8.4vh;height:8.6vh;",
+				'<svg viewBox="0 0 60 60" ' + S + ' stroke-width="3"><ellipse cx="19" cy="30" rx="8" ry="24" fill="#ffffff"/><ellipse cx="19" cy="32" rx="3.6" ry="16" fill="#ffb3d9" stroke="none"/>'
+				+ '<ellipse cx="41" cy="30" rx="8" ry="24" fill="#ffffff"/><ellipse cx="41" cy="32" rx="3.6" ry="16" fill="#ffb3d9" stroke="none"/></svg>');
+			deco($("tips"), "", "left:3vh;top:-7.2vh;width:9vh;height:8vh;",
+				'<svg viewBox="0 0 70 60" ' + S + ' stroke-width="3"><g class="wig"><ellipse cx="24" cy="20" rx="6" ry="17" fill="#ffffff"/><ellipse cx="46" cy="20" rx="6" ry="17" fill="#ffffff"/></g>'
+				+ '<ellipse cx="35" cy="48" rx="20" ry="16" fill="#ffffff"/><circle cx="28" cy="45" r="2.6" fill="' + INK + '" stroke="none"/><circle cx="42" cy="45" r="2.6" fill="' + INK + '" stroke="none"/>'
+				+ '<ellipse cx="35" cy="51" rx="3" ry="2" fill="#ff7cc0"/></svg>');
+		} else if (ev === "halloween") {
+			layers.push(makeBats(9));
+			var tint = document.createElement("div");
+			tint.id = "evTint";
+			var g = "radial-gradient(ellipse at 50% 110%, rgba(255,120,30,.28) 0%, rgba(120,40,160,.12) 45%, rgba(0,0,0,0) 70%)";
+			tint.style.background = "-webkit-" + g; tint.style.background = g;
+			if (vign && vign.parentNode) vign.parentNode.insertBefore(tint, vign.nextSibling);
+			var moon = document.createElement("div");
+			moon.className = "evDeco";
+			moon.style.cssText = "left:43vw;top:7vh;width:17vh;height:17vh;";
+			moon.innerHTML = '<svg viewBox="0 0 100 100" ' + S + '><circle cx="50" cy="50" r="46" fill="#ffd98a" opacity=".16" stroke="none"/><circle cx="50" cy="50" r="36" fill="#ffe7b0" stroke-width="3"/>'
+				+ '<circle cx="39" cy="42" r="6" fill="#f3cf86" stroke="none"/><circle cx="60" cy="55" r="8" fill="#f3cf86" stroke="none"/><circle cx="56" cy="34" r="4" fill="#f3cf86" stroke="none"/><circle cx="42" cy="62" r="4.5" fill="#f3cf86" stroke="none"/></svg>';
+			if (cv.parentNode) cv.parentNode.insertBefore(moon, cv);
+			deco(head, "", "left:7.2vh;top:6.4vh;width:6vh;height:6vh;",
+				'<svg viewBox="0 0 60 60" ' + S + ' stroke-width="3"><path d="M30 14c0-5 3-8 8-9" fill="none" stroke-width="4"/><ellipse cx="18" cy="36" rx="13" ry="18" fill="#ff8a2a"/><ellipse cx="42" cy="36" rx="13" ry="18" fill="#ff8a2a"/>'
+				+ '<ellipse cx="30" cy="36" rx="13" ry="20" fill="#ff9d3f"/><path d="M20 30l5 4h-6zM40 30l-5 4h6z" fill="#ffd23f"/><path d="M19 42c4 5 18 5 22 0l-4 3-3-2-4 3-3-3-4 2z" fill="#ffd23f"/></svg>');
+			var spider = document.createElement("div");
+			spider.className = "evDeco bob";
+			spider.style.cssText = "left:61vw;top:-1vh;width:6vh;height:17vh;";
+			spider.innerHTML = '<svg viewBox="0 0 40 110" ' + S + ' stroke-width="2.5"><path d="M20 0V78" stroke="#d8d2ee" stroke-width="1.4"/>'
+				+ '<path d="M12 82 2 74M12 88 1 88M12 94 3 102M28 82 38 74M28 88 39 88M28 94 37 102" fill="none" stroke="#9d84e0"/><ellipse cx="20" cy="88" rx="10" ry="11" fill="#4a3570" stroke="#9d84e0" stroke-width="2"/>'
+				+ '<circle cx="16" cy="86" r="2" fill="#ff4d5e" stroke="none"/><circle cx="24" cy="86" r="2" fill="#ff4d5e" stroke="none"/></svg>';
+			document.body.appendChild(spider);
+		} else if (ev === "junina") {
+			layers.push(makeSparks(60));
+			tops = "flags";
+			deco(head, "", "left:-1.6vh;top:-5.6vh;width:14vh;height:8vh;-webkit-transform:rotate(-10deg);transform:rotate(-10deg);",
+				'<svg viewBox="0 0 110 60" ' + S + ' stroke-width="3.5"><ellipse cx="55" cy="46" rx="50" ry="10" fill="#e8c06a"/><path d="M30 46C30 20 40 10 55 10S80 20 80 46Z" fill="#f2cf7a"/>'
+				+ '<path d="M31 38C45 42 65 42 79 38L80 46C65 50 45 50 30 46Z" fill="#e8343f"/><path d="M40 22l4 4M62 18l-3 5M50 14l1 4" fill="none" stroke-width="2"/></svg>');
+		}
+		if (tops) {
+			// behind the server name and the hat
+			if (head && head.parentNode) head.parentNode.insertBefore(topBox, head); else document.body.appendChild(topBox);
+			topString(tops);
+		}
+
+		// ------------------------------------------------ the loop
+		if (!ctx || !layers.length) return;
+		var raf = window.requestAnimationFrame || window.webkitRequestAnimationFrame || function (fn) { return setTimeout(fn, 33); };
+		var last = new Date().getTime(), start = last;
+		function frame() {
+			var t = new Date().getTime(), dt = Math.min(0.05, Math.max(0, (t - last) / 1000));
+			last = t;
+			try {
+				ctx.clearRect(0, 0, W, H);
+				for (var i = 0; i < layers.length; i++) layers[i](dt, (t - start) / 1000);
+			} catch (e) { return; }
+			raf(frame);
+		}
+		raf(frame);
+		var onSize = function () { size(); if (tops) topString(tops); if (ev === "christmas") snowCaps(); };
+		if (window.addEventListener) window.addEventListener("resize", onSize, false);
+		else if (window.attachEvent) window.attachEvent("onresize", onSize);
+	} catch (err) {}
 })();
 </script>
 </body>

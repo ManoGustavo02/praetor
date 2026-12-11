@@ -25,6 +25,8 @@ local shared = {
 	"sh_cmd_votes.lua",
 	"sh_cmd_screen.lua",
 	"sh_espguard.lua",
+	"sh_discord.lua",
+	"sh_events.lua",
 }
 
 local server = {
@@ -37,6 +39,7 @@ local server = {
 	"sv_bans.lua",
 	"sv_banscreen.lua",
 	"sv_commands.lua",
+	"sv_jailspot.lua",
 	"sv_punish.lua",
 	"sv_warns.lua",
 	"sv_tags.lua",
@@ -51,6 +54,8 @@ local server = {
 	"sv_chat.lua",
 	"sv_webhook.lua",
 	"sv_weekly.lua",
+	"sv_status.lua",
+	"sv_scoreboard.lua",
 	"sv_reports.lua",
 	"sv_staffstats.lua",
 	"sv_duty.lua",
@@ -86,9 +91,12 @@ local client = {
 	"cl_chat.lua",
 	"cl_chatbox.lua",
 	"cl_overhead.lua",
+	"cl_jailcell.lua",
 	"cl_jail.lua",
 	"cl_duty.lua",
 	"cl_esp.lua",
+	"cl_events.lua",
+	"cl_sbdata.lua",
 	"cl_scoreboard.lua",
 	"cl_hud.lua",
 	"cl_f4.lua",
@@ -123,6 +131,7 @@ local client = {
 	"cl_wiki.lua",
 	"cl_tab_wiki.lua",
 	"cl_tab_settings.lua",
+	"cl_tab_discord.lua",
 	"cl_tab_security.lua",
 	"sh_workshop_guard.lua",
 }

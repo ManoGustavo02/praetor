@@ -37,11 +37,17 @@ local SECTIONS = {
 		{ "loading_accent", "text" }, { "loading_bg", "text" }, { "loading_logo", "text" }, { "loading_discord", "text" },
 		{ "loading_music", "bool" }, { "loading_music_url", "text" }, { "loading_vol", "number" }, { "loading_base", "text", owner = true },
 	} },
+	{ "events", {
+		{ "loading_events", "bool" }, { "scoreboard_events", "bool" }, { "chat_events", "bool" },
+		{ "event_force", "choice", { "auto", "christmas", "newyear", "carnival", "easter", "halloween", "junina" } },
+	} },
 	{ "scoreboard", {
 		{ "scoreboard", "bool" },
 		{ "tab_music", "bool" }, { "menu_music", "bool" }, { "f4_music", "bool" }, { "tab_music_url", "text" }, { "tab_music_vol", "number" },
 		{ "scoreboard_group", "choice", { "group", "rank", "job", "none" } },
 		{ "scoreboard_title", "text" },
+		{ "scoreboard_notice", "longtext" }, { "scoreboard_links", "longtext" },
+		{ "scoreboard_stats", "bool" }, { "scoreboard_flags", "bool" },
 		{ "scoreboard_darkrp", "bool" },
 	} },
 	{ "darkrpui", {
@@ -88,16 +94,7 @@ local SECTIONS = {
 		{ "alt_days", "number" }, { "alt_alert_all", "bool" },
 		{ "sg_quality", "number" },
 	} },
-	{ "webhook", {
-		{ "webhook_url", "secret", owner = true },
-		{ "webhook_name", "text" },
-		{ "webhook_lang", "choice", { "en", "pt" } },
-		{ "webhook_cmd", "bool" }, { "webhook_punish", "bool" }, { "webhook_automod", "bool" }, { "webhook_report", "bool" },
-		{ "webhook_rank", "bool" }, { "webhook_security", "bool" }, { "webhook_settings", "bool" }, { "webhook_chat", "bool" },
-		{ "webhook_conn", "bool" }, { "webhook_kill", "bool" }, { "webhook_rp", "bool" }, { "webhook_money", "bool" },
-		{ "webhook_player", "bool" }, { "webhook_round", "bool" },
-		{ "webhook_weekly", "bool" }, { "webhook_weekly_day", "choice", { "mon", "tue", "wed", "thu", "fri", "sat", "sun" } }, { "webhook_weekly_hour", "number" },
-	} },
+	{ "webhook", {} },
 	{ "spawning", {
 		{ "dupe_max_ents", "number" }, { "dupe_max_cons", "number" }, { "dupe_cooldown", "number" }, { "dupe_bypass", "bool" },
 		{ "dupe_announce", "choice", { "all", "staff", "none" } }, { "dupe_message", "longtext" },
@@ -263,25 +260,20 @@ local function settingRow(sc, def)
 	end
 end
 
+-- the webhooks moved to their own tab (cl_tab_discord.lua)
 local function webhookButtons(sc)
+	local l = UI.Label(sc, P.L("dc_moved"), "Praetor.Small", C.muted)
+	l:Dock(TOP)
+	l:DockMargin(0, 0, 0, S(8))
+	l:SetWrap(true)
+	l:SetAutoStretchVertical(true)
 	local bar = vgui.Create("DPanel", sc)
 	bar:Dock(TOP)
 	bar:SetTall(S(34))
-	bar:DockMargin(0, S(6), 0, S(4))
 	bar.Paint = nil
-	local test = UI.Button(bar, P.L("wh_test_btn"), "primary", "bolt", function() P.Request("webhook_test") end)
-	test:Dock(LEFT)
-	test:SetWide(S(200))
-	local clear = UI.Button(bar, P.L("wh_remove_btn"), "ghost", nil, function()
-		UI.Confirm(P.L("wh_remove_btn"), P.L("wh_remove_q"), function() send("webhook_url", "") end, true)
-	end)
-	clear:Dock(LEFT)
-	clear:SetWide(S(170))
-	clear:DockMargin(S(8), 0, 0, 0)
-	local weekly = UI.Button(bar, P.L("wh_weekly_btn"), "ghost", "calendar", function() P.Request("webhook_weekly_now") end)
-	weekly:Dock(LEFT)
-	weekly:SetWide(S(250))
-	weekly:DockMargin(S(8), 0, 0, 0)
+	local b = UI.Button(bar, P.L("dc_open"), "primary", "discord", function() P.OpenMenu("discord") end)
+	b:Dock(LEFT)
+	b:SizeToLabel(S(16))
 end
 
 local function clientSection(sc)
@@ -296,6 +288,8 @@ local function clientSection(sc)
 	cv("praetor_overhead", P.L("cl_overhead"), nil)
 	cv("praetor_chatbox", P.L("cl_chatbox"), P.L("cl_chatbox_d"))
 	cv("praetor_chat_images", P.L("cl_chat_images"), nil)
+	cv("praetor_events", P.L("cl_events"), nil)
+	cv("praetor_tab_flag", P.L("cl_tab_flag"), nil)
 	cv("praetor_tab_music", P.L("cl_tab_music"), nil)
 	cv("praetor_menu_music", P.L("cl_menu_music"), nil)
 	if P.IsDarkRP() then cv("praetor_f4_music", P.L("cl_f4_music"), nil) end
@@ -423,7 +417,7 @@ P.AddTab("settings", {
 						P.Request("pp_state")
 					end
 					for _, def in ipairs(sec[2]) do settingRow(sc, def) end
-					if sec[1] == "webhook" and P.IsOwner(LocalPlayer()) then webhookButtons(sc) end
+					if sec[1] == "webhook" then webhookButtons(sc) end
 				end
 			end
 			local reset = UI.Button(nav, P.L("set_reload"), "subtle", "gear", function() P.Request("sync_req") timer.Simple(0.5, function() if IsValid(P.Menu) then P.Menu:SelectTab("settings") end end) end)
