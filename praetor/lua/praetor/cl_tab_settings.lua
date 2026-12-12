@@ -112,7 +112,8 @@ local SECTIONS = {
 	} },
 	{ "anticrash", {
 		{ "ac_enabled", "bool" }, { "ac_notify", "bool" },
-		{ "ac_lag", "bool" }, { "ac_lag_ms", "number" }, { "ac_min_awake", "number" }, { "ac_lag_remove", "bool" },
+		{ "ac_lag", "bool" }, { "ac_action", "choice", { "remove", "freeze" } }, { "ac_last", "choice", { "freeze", "remove" } }, { "ac_block_secs", "number" },
+		{ "ac_lag_ms", "number" }, { "ac_min_awake", "number" },
 		{ "ac_crazy", "bool" }, { "ac_spawn_freeze", "bool" }, { "ac_physenv", "bool" },
 		{ "ac_unfreeze", "bool" }, { "ac_unfreeze_min", "number" },
 		{ "ac_spam", "bool" }, { "ac_spam_count", "number" }, { "ac_spam_secs", "number" },

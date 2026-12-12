@@ -513,7 +513,11 @@ end)
 
 hook.Add("PhysgunPickup", "Praetor.Physgun", function(ply, ent)
 	if not IsValid(ent) or not ent:IsPlayer() then return end
-	if not P.Setting("physgun_players") or not P.Has(ply, "physgun_players") then return end
+	if not P.Setting("physgun_players") then return end
+	if not P.Has(ply, "physgun_players") then
+		if P.Denied(ply, "physgun_players") then return false end
+		return
+	end
 	if not P.CanTarget(ply, ent) then return false end -- lower ranks can't hold higher ranks
 	ent.PraetorHeldBy = ply
 	ent.PraetorPickAt, ent.PraetorPickPos = CurTime(), ent:GetPos()
@@ -576,6 +580,9 @@ end)
 
 hook.Add("PlayerNoClip", "Praetor.NoclipKey", function(ply, desired)
 	if ply.PraetorJail or ply:GetNW2Bool("pr_frozen") then return false end
-	if desired and P.Has(ply, "noclip_key") then return true end
+	if not desired then return end
+	-- taken away = no noclip at all, even where the gamemode lets everyone fly
+	if P.Denied(ply, "noclip_key") or (P.Denied(ply, "noclip") and not P.Has(ply, "noclip_key")) then return false end
+	if P.Has(ply, "noclip_key") then return true end
 end)
 

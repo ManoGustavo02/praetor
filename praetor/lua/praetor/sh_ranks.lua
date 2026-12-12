@@ -220,6 +220,22 @@ function P.Has(ply, perm)
 	return P.RankHas(ply:GetUserGroup(), perm)
 end
 
+-- true when the permission was taken away by hand (from the player, or from the rank or
+-- one it inherits): then it is a "no" even where the gamemode itself would allow it
+function P.Denied(ply, perm)
+	if not IsValid(ply) or P.IsOwner(ply) then return false end
+	local up = P.UserPerms[ply:SteamID64() or ""]
+	if up then
+		if up.deny and up.deny[perm] then return true end
+		if up.allow and up.allow[perm] then return false end
+	end
+	for _, r in ipairs(P.RankChain(ply:GetUserGroup())) do
+		local v = r.perms and r.perms[perm]
+		if v ~= nil then return v == false end
+	end
+	return false
+end
+
 -- a acting on b. Owners can't be touched by anyone else; lower authority can't
 -- touch higher authority; equal authority only if the setting allows it.
 function P.CanTarget(a, b)

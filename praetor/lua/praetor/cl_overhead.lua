@@ -126,13 +126,20 @@ local function canSee(ply, eye)
 	return visible[ply]
 end
 
+-- The bones of a player are only updated while their model is on the screen. Someone who
+-- died, respawned or was teleported somewhere else keeps the old ones until you look at
+-- them, so a head that is far from the body is not used (the tag stayed floating there).
 local function headPos(ply)
+	local pos = ply:GetPos()
+	local top = ply:OBBMaxs().z
 	local bone = ply:LookupBone("ValveBiped.Bip01_Head1")
-	if bone then
-		local m = ply:GetBoneMatrix(bone)
-		if m then return m:GetTranslation() + Vector(0, 0, 13) end
+	local m = bone and ply:GetBoneMatrix(bone)
+	if m then
+		local head = m:GetTranslation()
+		local reach = math.max(90, top * 1.6)
+		if head:DistToSqr(pos) < reach * reach then return head + Vector(0, 0, 13) end
 	end
-	return ply:GetPos() + Vector(0, 0, ply:OBBMaxs().z + 6)
+	return pos + Vector(0, 0, top + 6)
 end
 
 -- Bots and players whose Steam avatar can't load get their initial on a colour
@@ -378,7 +385,8 @@ hook.Add("PostDrawTranslucentRenderables", "Praetor.Overhead", function(depth, s
 	local now = RealTime()
 	for _, ply in ipairs(player.GetAll()) do
 		if ply ~= me or me:ShouldDrawLocalPlayer() then
-			if ply:Alive() and not ply:GetNoDraw() and not ply:GetNW2Bool("pr_cloak") and ply:GetColor().a > 30 then
+			-- dormant: out of reach of the server's updates, the position is an old one
+			if ply:Alive() and not ply:IsDormant() and ply:GetObserverMode() == OBS_MODE_NONE and not ply:GetNoDraw() and not ply:GetNW2Bool("pr_cloak") and ply:GetColor().a > 30 then
 				local pos = headPos(ply)
 				local d = eye:DistToSqr(pos)
 				if d < maxSqr and (ply == me or canSee(ply, eye)) then
@@ -392,9 +400,14 @@ hook.Add("PostDrawTranslucentRenderables", "Praetor.Overhead", function(depth, s
 					alpha = alpha * math.min(1, k * 3)
 					-- a slow float, each player at its own pace
 					pos = pos + Vector(0, 0, math.sin(now * 1.6 + ply:EntIndex()) * 0.7)
+					-- an error inside never leaves the 3D2D open (that broke the whole screen)
 					cam.Start3D2D(pos, ang, SCALE * pop)
-						drawPlayer(ply, alpha)
+						local ok, err = pcall(drawPlayer, ply, alpha)
 					cam.End3D2D()
+					if not ok and (P.OverheadErr or 0) < now then
+						P.OverheadErr = now + 30
+						ErrorNoHalt("[Praetor] tag over the head: " .. tostring(err) .. "\n")
+					end
 				end
 			end
 		end
@@ -429,7 +442,7 @@ hook.Add("HUDPaint", "Praetor.TargetInfo", function()
 	local tr = me:GetEyeTrace()
 	local ent = tr.Entity
 	local maxDist = math.max(100, P.Setting("overhead_dist") or 700)
-	if IsValid(ent) and ent:IsPlayer() and ent:Alive() and not ent:GetNoDraw() and not ent:GetNW2Bool("pr_cloak") and ent:GetColor().a > 30
+	if IsValid(ent) and ent:IsPlayer() and ent:Alive() and not ent:IsDormant() and not ent:GetNoDraw() and not ent:GetNW2Bool("pr_cloak") and ent:GetColor().a > 30
 		and tr.HitPos:DistToSqr(EyePos()) < maxDist * maxDist then
 		target, targetAt = ent, RealTime()
 	end

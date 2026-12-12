@@ -29,6 +29,8 @@ P.SettingChoices = {
 	perm_announce = { all = true, staff = true, none = true },
 	ban_announce = { all = true, staff = true, none = true },
 	ban_try_announce = { all = true, staff = true, none = true },
+	ac_action = { remove = true, freeze = true },
+	ac_last = { freeze = true, remove = true },
 	event_force = { auto = true, christmas = true, newyear = true, carnival = true, easter = true, halloween = true, junina = true },
 }
 

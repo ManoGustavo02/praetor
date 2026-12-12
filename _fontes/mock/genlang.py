@@ -1,8 +1,9 @@
-# Gera (ou refaz) o bloco de traduções de uma versão no fim do sh_lang.lua.
+# Gera (ou refaz) o bloco de traduções de uma versão no último sh_lang_N.lua.
 # Lista: chave|inglês|português (um por linha; \| = barra de verdade, \n = quebra de linha).
 # Uso: python genlang.py <lista.txt> <versão, ex.: 1.8.0>
 import io, re, sys, time
-F = __file__.replace("\\", "/").rsplit("/", 3)[0] + "/praetor/lua/praetor/sh_lang.lua"
+import glob
+F = sorted(glob.glob(__file__.replace("\\", "/").rsplit("/", 3)[0] + "/praetor/lua/praetor/sh_lang_*.lua"))[-1]
 lista, ver = sys.argv[1], sys.argv[2]
 rows = []
 for i, l in enumerate(io.open(lista, encoding="utf-8").read().split("\n"), 1):

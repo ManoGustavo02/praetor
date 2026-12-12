@@ -1,0 +1,3 @@
+chat_more|More|Mais
+n_ac_locked|The anti-crash froze this prop because it was lagging the server. You can remove it, but not unfreeze it.|O anti-crash congelou este prop porque ele estava travando o servidor. Dá para apagar, mas não para descongelar.
+err_ac_wait|Your props were lagging the server. You can spawn again in {V}s.|Seus props estavam travando o servidor. Você pode spawnar de novo em {V}s.

@@ -16,7 +16,7 @@ local filter = { cat = nil, q = "" }
 
 -- how serious each kind is: 3 critical, 2 warning, 1 info
 local SEV = {
-	backdoor = 3, rank_external = 3, owner_cmd = 3, net_flood = 3, alt_banned = 3, family_ban = 3, ac_remove = 3, dupe_huge = 3,
+	backdoor = 3, rank_external = 3, owner_cmd = 3, net_flood = 3, alt_banned = 3, family_ban = 3, ac_remove = 3, ac_owner_rm = 3, dupe_huge = 3,
 	net_denied = 2, net_op = 2, net_size = 2, net_bad = 2, ac_freezeall = 2, ac_owner = 2, family_block = 2,
 	ac_nan = 2, ac_speed = 2, ac_spam = 2, ac_chat = 2, sg_noanswer = 2,
 	net_rate = 1, ac_freeze = 1, family_share = 1, owner_change = 1, alt_link = 1,
@@ -25,7 +25,7 @@ local ICON = {
 	backdoor = "skull", rank_external = "crown", owner_cmd = "crown", owner_change = "crown",
 	net_flood = "bolt", net_denied = "lock", net_op = "terminal", net_size = "box", net_bad = "warn", net_rate = "speed",
 	alt_banned = "ghost", alt_link = "ghost", family_ban = "players", family_block = "players", family_share = "players", sg_noanswer = "image",
-	ac_remove = "trash", ac_freezeall = "snow", ac_freeze = "snow", ac_owner = "snow", ac_nan = "warn", ac_speed = "rocket",
+	ac_remove = "trash", ac_freezeall = "snow", ac_freeze = "snow", ac_owner = "snow", ac_owner_rm = "trash", ac_nan = "warn", ac_speed = "rocket",
 	ac_spam = "box", ac_chat = "bubble", dupe_huge = "copy",
 }
 local function sevOf(kind) return SEV[kind] or 1 end
