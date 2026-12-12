@@ -2,6 +2,9 @@
 -- what it saw, how sure it is and how many times, so a person can look and decide.
 --  * aim      the view jumps onto a player with no mouse movement and the shot hits
 --             (an aimbot writes the angles; a hand always moves the mouse)
+--  * lock     the crosshair stays glued to the same point of someone who is moving: a hand
+--             always trembles a little
+--  * head     almost every hit from far away is on the head
 --  * trigger  fires in the same instant a player crosses the crosshair, time after time
 --  * wall     the crosshair follows someone moving behind a wall
 --  * angles   view angles the game itself never makes (anti-aim, spinbot)
@@ -136,6 +139,12 @@ hook.Add("StartCommand", "Praetor.Cheats", function(ply, cmd)
 		local dy, dp = math.AngleDifference(a.y, s.y), math.AngleDifference(a.p, s.p)
 		local move = math.sqrt(dy * dy + dp * dp)
 		local hand = cmd:GetMouseX() ~= 0 or cmd:GetMouseY() ~= 0 or band(btn, KEYS_TURN) ~= 0
+		-- silent aim: out to the target and back to the exact same spot in 3 ticks at most. No
+		-- hand does that, even with the mouse moving meanwhile
+		if s.outAt and s.outHit and tick - s.outAt <= 3 and move > 8 and math.abs(math.AngleDifference(a.y, s.oy)) < 1.2 and math.abs(a.p - s.op) < 1.2 then
+			s.outAt = nil
+			if hand and sign(ply, "aim", 4, 240, 2) then alert(ply, "aim", 3, math.Round(move) .. "° and back in " .. math.Round(3000 / RATE) .. " ms") end
+		elseif move > 8 then s.outAt, s.outHit, s.oy, s.op = tick, nil, s.y, s.p end
 		if move > 9 and not hand then
 			-- right back to where it was looking: the jump was only for the shot
 			if s.setAt and s.hitAt and tick - s.setAt <= 6 and math.abs(math.AngleDifference(a.y, s.fy)) < 4 and math.abs(a.p - s.fp) < 4 then
@@ -148,6 +157,30 @@ hook.Add("StartCommand", "Praetor.Cheats", function(ply, cmd)
 		if (s.spin or 0) > RATE * 2 then s.spin = 0 alert(ply, "angles", 2, "spinning " .. math.Round(math.abs(dy) * RATE) .. "°/s") end
 	end
 	s.y, s.p = a.y, a.p
+
+	-- glued to someone: the distance between the crosshair and the middle of their body stays
+	-- the same, to a tenth of a degree, for half a second while they move across the view
+	if on("aim") and IsValid(s.under) then
+		local e = s.under
+		local d = e:WorldSpaceCenter() - ply:EyePos()
+		local len = d:Length()
+		local to = d:Angle()
+		if s.lockOn ~= e or len < 250 then s.lockOn, s.lockN, s.lockMove, s.ly = e, 0, 0, nil end
+		if s.ly then
+			local ey, ep = math.AngleDifference(a.y, to.y), math.AngleDifference(a.p, to.p)
+			local steady = math.abs(math.AngleDifference(ey, s.ley)) < 0.06 and math.abs(ep - s.lep) < 0.06
+			local went = math.abs(math.AngleDifference(to.y, s.ly)) + math.abs(math.AngleDifference(to.p, s.lp))
+			if went > 0.05 then
+				if steady then s.lockN, s.lockMove = s.lockN + 1, s.lockMove + went else s.lockN, s.lockMove = 0, 0 end
+				if s.lockN >= RATE * 0.5 and s.lockMove > 8 then
+					s.lockN, s.lockMove = 0, 0
+					if sign(ply, "lock", 2, 300) then alert(ply, "lock", 3, "glued to " .. e:Nick()) end
+				end
+			end
+		end
+		s.ly, s.lp = to.y, to.p
+		s.ley, s.lep = math.AngleDifference(a.y, to.y), math.AngleDifference(a.p, to.p)
+	else s.lockOn, s.ly = nil, nil end
 
 	-- jumps: the key goes down on the very first tick on the ground, every time, and never
 	-- before (who uses the mouse wheel presses it many times per jump)
@@ -195,10 +228,31 @@ hook.Add("EntityTakeDamage", "Praetor.Cheats", function(ent, dmg)
 	if not ent:IsPlayer() then return end
 	local ply = dmg:GetAttacker()
 	local s = IsValid(ply) and S[ply]
-	if not s or ply == ent or not s.setAt or not dmg:IsBulletDamage() or not on("aim") then return end
+	if not s or ply == ent or not dmg:IsBulletDamage() or not on("aim") then return end
+	if s.outAt and engine.TickCount() - s.outAt <= 2 then s.outHit = true end
+	if not s.setAt then return end
 	if engine.TickCount() - s.setAt > 2 or s.hitAt then return end
 	s.hitAt = engine.TickCount()
 	if sign(ply, "aim", 4, 240) then alert(ply, "aim", 3, math.Round(s.setMove or 0) .. "° in one tick, no mouse, hit") end
+end)
+
+-- far hits: how many were on the head (shotguns fire many pellets: one per tick counts)
+hook.Add("ScalePlayerDamage", "Praetor.Cheats", function(ent, group, dmg)
+	local ply = dmg:GetAttacker()
+	local s = IsValid(ply) and S[ply]
+	if not s or ply == ent or not on("aim") or not dmg:IsBulletDamage() or s.headTick == engine.TickCount() then return end
+	if ent:GetPos():DistToSqr(ply:GetPos()) < 700 * 700 then return end
+	s.headTick = engine.TickCount()
+	local l = s.heads or {}
+	s.heads = l
+	l[#l + 1] = group == HITGROUP_HEAD and 1 or 0
+	if #l > 25 then table.remove(l, 1) end
+	local n = 0
+	for _, v in ipairs(l) do n = n + v end
+	if #l >= 18 and n >= #l * 0.85 then
+		s.heads = {}
+		alert(ply, "head", 1, n .. " of " .. #l .. " far hits on the head")
+	end
 end)
 
 -- ------------------------------------------------------------------ speed
@@ -286,6 +340,7 @@ P.Receive("env_report", { rate = 0.5, max = 24576 }, function(ply, d)
 		if sign(ply, "cvar", 2, 400) then alert(ply, "lua", 3, "sv_allowcslua 1 only on the player") end
 	end
 	if own then return end
+	if isstring(d.k) and d.k ~= "" then alert(ply, "lua", 2, "console command: " .. P.Str(d.k, 60)) end
 	if istable(d.f) and #d.f > 0 then alert(ply, "lua", 2, "replaced: " .. P.Str(table.concat(d.f, ", "), 120)) end
 	local bad, named
 	for i, h in ipairs(istable(d.h) and d.h or {}) do

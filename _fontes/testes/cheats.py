@@ -26,16 +26,19 @@ util = { TraceLine = function() return { Hit = WALL } end }
 file = { Exists = function(p) return p == "autorun/bom.lua" end }
 function GetConVar() return { GetInt = function() return 0 end } end
 V = {} V.__index = V V.__sub = function(a, b) return setmetatable({ x = a.x - b.x, y = a.y - b.y }, V) end V.__div = function(a, k) return setmetatable({ x = a.x / k, y = a.y / k }, V) end
+function V:Angle() return { y = math.deg(math.atan2(self.y, self.x)), p = 0 } end function V:DistToSqr(o) return (self.x - o.x) ^ 2 + (self.y - o.y) ^ 2 end HITGROUP_HEAD = 1
 function V:Length() return M.sqrt(self.x ^ 2 + self.y ^ 2) end function V:Dot(o) return self.x * o.x + self.y * o.y end function V:Length2DSqr() return self.x ^ 2 + self.y ^ 2 end
 function Vec(x, y) return setmetatable({ x = x, y = y }, V) end
 Praetor = { Ranks = {} } local P = Praetor
 function P.RegisterPerm() end function P.Setting(k) return k ~= "webhook_cheat" end function P.SIDOf(p) return p.n end function P.Str(s) return s end
 function P.IsOwner() return false end function P.Has() return false end function P.Send() end function P.Receive(_, _, f) ENV = f end
+function Head(p, t, g) TICK = TICK + 1 HOOKS.ScalePlayerDamage(t, g, { GetAttacker = function() return p end, IsBulletDamage = function() return true end }) end
+function Track(n, shake) A.look = B for i = 1, n do local y = i * 0.3 B.pos = Vec(900 * math.cos(math.rad(y)), 900 * math.sin(math.rad(y))) Cmd(A, y + 0.7 + (math.random() - 0.5) * shake, 0, 1, 12) end end
 function P.Security(p, k, i) OUT[#OUT + 1] = p.n .. " " .. k .. " " .. i end
 function Ply(n) return setmetatable({ ok = true, n = n, pos = Vec(0, 0), ground = true, ang = { y = 0 }, vel = Vec(0, 0) }, { __index = function(t, k) return META[k] or ({ IsBot = function() return false end, Alive = function() return true end, InVehicle = function() return false end,
 	GetObserverMode = function() return 0 end, OnGround = function(s) return s.ground end, GetMoveType = function() return 2 end, Ping = function() return 30 end, Nick = function(s) return s.n end, IsPlayer = function() return true end,
 	GetActiveWeapon = function() return { ok = true, Clip1 = function() return 10 end, GetClass = function() return "weapon_ak" end } end, GetEyeTraceNoCursor = function(s) return { Entity = s.look } end, PacketLoss = function() return 0 end, TimeConnected = function() return 999 end,
-	EyePos = function(s) return s.pos end, WorldSpaceCenter = function(s) return s.pos end, GetVelocity = function(s) return s.vel end, EyeAngles = function(s) return s.ang end, GetAimVector = function(s) return s.aim or Vec(1, 0) end })[k] end }) end
+	EyePos = function(s) return s.pos end, GetPos = function(s) return s.pos end, WorldSpaceCenter = function(s) return s.pos end, GetVelocity = function(s) return s.vel end, EyeAngles = function(s) return s.ang end, GetAimVector = function(s) return s.aim or Vec(1, 0) end })[k] end }) end
 function Cmd(p, y, pit, btn, mouse) TICK = TICK + 1 NOW = NOW + 1 / 66
 	HOOKS.StartCommand(p, { IsForced = function() return false end, GetViewAngles = function() return { y = y, p = pit or 0 } end, GetButtons = function() return btn or 0 end, GetMouseX = function() return mouse or 0 end, GetMouseY = function() return 0 end }) end
 function Hit(p, t) HOOKS.EntityTakeDamage(t, { GetAttacker = function() return p end, IsBulletDamage = function() return true end }) end
@@ -46,7 +49,12 @@ def caso(nome, corpo, quer):
     o = list(L.eval("OUT").values()); ok = (any(quer in x for x in o) if quer else not o); print("OK  " if ok else "ERRO", nome, o); return ok
 C = [
  ("aimbot: pula 40° sem mouse, acerta e volta", "for i=1,6 do for j=1,30 do Cmd(A,0,0,0,3) end Cmd(A,40,0,1,0) Hit(A,B) Cmd(A,40,0,1,0) Cmd(A,0,0,0,0) end", "cheat_aim"),
- ("flick com o mouse e acerto", "for i=1,30 do for j=1,20 do Cmd(A,0,0,0,3) end Cmd(A,40,0,1,900) Hit(A,B) Cmd(A,0,0,0,-900) end", None),
+ ("mira silenciosa com o mouse mexendo", "for i=1,4 do for j=1,30 do Cmd(A,j*0.1,0,0,3) end Cmd(A,43,0,1,3) Hit(A,B) Cmd(A,3.1,0,0,3) end", "cheat_aim"),
+ ("mira grudada em quem se mexe", "Track(120, 0)", "cheat_lock"),
+ ("mão boa acompanhando (treme 0,5°)", "Track(3000, 0.5)", None),
+ ("24 de 25 na cabeça de longe", "for j=1,3 do Cmd(A,0,0,0,1) end B.pos=Vec(2000,0) for i=1,25 do Head(A,B,i==5 and 2 or 1) end", "cheat_head"),
+ ("metade na cabeça", "for j=1,3 do Cmd(A,0,0,0,1) end B.pos=Vec(2000,0) for i=1,99 do Head(A,B,i%2) end", None),
+ ("flick com o mouse e acerto", "for i=1,40 do for j=1,20 do Cmd(A,0,0,0,3) end for j=1,3 do Cmd(A,j*13.3,0,0,400) end for j=1,4 do Cmd(A,40+j*0.2,0,1,9) end Hit(A,B) for j=1,4 do Cmd(A,40-j*10+math.random()*2,0,0,-300) end end", None),
  ("servidor vira o jogador (teleporte)", "for i=1,30 do Cmd(A,0,0,0,1) A:SetEyeAngles() Cmd(A,90,0,1,0) Hit(A,B) for j=1,200 do Cmd(A,90,0,0,1) end A:SetEyeAngles() Cmd(A,0,0,0,0) for j=1,200 do Cmd(A,0,0,0,1) end end", None),
  ("triggerbot", "for i=1,20 do A.look=nil for j=1,20 do Cmd(A,0,0,0,2) end A.look=B Cmd(A,0,0,0,2) Cmd(A,0,0,0,2) Cmd(A,0,0,1,2) end", "cheat_trigger"),
  ("reação humana (200 ms)", "for i=1,40 do A.look=nil for j=1,20 do Cmd(A,0,0,0,2) end A.look=B for j=1,13 do Cmd(A,0,0,0,2) end Cmd(A,0,0,1,2) end", None),
