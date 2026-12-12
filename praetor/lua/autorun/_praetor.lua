@@ -3,7 +3,7 @@
 -- files: addons written for ULX or SAM can find the compatibility bridge early.
 
 Praetor = Praetor or {}
-Praetor.Version = "1.8.0"
+Praetor.Version = "1.9.0"
 
 local shared = {
 	"sh_core.lua",
@@ -57,7 +57,10 @@ local server = {
 	"sv_logs_game.lua",
 	"sv_automod.lua",
 	"sv_chat.lua",
+	"sv_dcembed.lua",
 	"sv_webhook.lua",
+	"sv_livechat.lua",
+	"sv_cheats.lua",
 	"sv_weekly.lua",
 	"sv_status.lua",
 	"sv_scoreboard.lua",
@@ -111,6 +114,8 @@ local client = {
 	"cl_report.lua",
 	"cl_staff.lua",
 	"cl_sits.lua",
+	"cl_sitroom.lua",
+	"cl_cheats.lua",
 	"cl_runner.lua",
 	"cl_menu.lua",
 	"cl_tab_players.lua",

@@ -129,6 +129,62 @@ hook.Add("VGUIMousePressed", "Praetor.FrameMenu", function(pnl)
 	UI.CloseFrameMenu()
 end)
 
+-- ------------------------------------------------------------------ pictures from the web
+-- Small ones (Discord avatars) are downloaded once, kept in data/praetor_web and drawn as
+-- a normal material. Only from the addresses Discord uses.
+
+local web = {}
+local function webMat(url)
+	if not isstring(url) or not url:match("^https://cdn%.discordapp%.com/[%w/_%.%?=]+$") then return nil end
+	local e = web[url]
+	if e then return e.mat end
+	e = {}
+	web[url] = e
+	local path = "praetor_web/" .. util.CRC(url) .. ".png"
+	local function load()
+		local m = Material("../data/" .. path, "smooth mips")
+		if m and not m:IsError() then e.mat = m end
+	end
+	file.CreateDir("praetor_web")
+	if file.Exists(path, "DATA") and os.time() - file.Time(path, "DATA") < 7 * 86400 then load() return e.mat end
+	http.Fetch(url, function(body, _, _, code)
+		if code ~= 200 or #body > 300000 or body:sub(2, 4) ~= "PNG" then return end
+		file.Write(path, body)
+		load()
+	end)
+end
+UI.WebMat = webMat
+
+local circles = {}
+local function circle(x, y, r)
+	local k = math.Round(x) .. ":" .. math.Round(y) .. ":" .. r
+	local p = circles[k]
+	if p then return p end
+	if table.Count(circles) > 200 then circles = {} end
+	p = {}
+	for i = 0, 23 do
+		local an = math.rad(i * 15)
+		local c, s = math.cos(an), math.sin(an)
+		p[#p + 1] = { x = x + c * r, y = y + s * r, u = 0.5 + c * 0.5, v = 0.5 + s * 0.5 }
+	end
+	circles[k] = p
+	return p
+end
+
+function UI.WebAvatar(url, x, y, size, alpha, name)
+	local r = size / 2
+	UI.Round(x - 1, y - 1, size + 2, size + 2, r + 1, Color(110, 125, 255, alpha))
+	local m = webMat(url)
+	if m then
+		surface.SetMaterial(m)
+		surface.SetDrawColor(255, 255, 255, alpha)
+		surface.DrawPoly(circle(x + r, y + r, r))
+	else
+		UI.Round(x, y, size, size, r, Color(88, 101, 242, alpha))
+		UI.Icon("discord", x + (size - 16) / 2, y + (size - 16) / 2, 16, Color(255, 255, 255, alpha))
+	end
+end
+
 -- ------------------------------------------------------------------ the command being typed
 
 -- the command of "!jail bob 10" and which argument is being typed; nil when there is none

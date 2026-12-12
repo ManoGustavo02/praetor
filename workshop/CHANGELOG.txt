@@ -1,3 +1,34 @@
+[h2]1.9.0[/h2]
+[b]English[/b]
+Fixes the errors of players joining a server on 1.8.0, and adds a cheat detector, a live chat with Discord, a more interactive chat and a new support room.
+[list]
+[*][b]Error for who joins, fixed[/b]: in 1.8.0 the file with the texts got too big for the game to send, so who joined a server got errors all the time and could barely play. It is now split, and nothing breaks if a file doesn't arrive.
+[*][b]Chat[/b]: right click works again (reply, copy, mention, profile, moderation), and passing the mouse over a message shows quick buttons. While you type, the list shows players, times and ranks that fit; pick with the arrows, TAB or a click. The old list no longer shows behind the new one, and you can't reply to yourself.
+[*][b]Live chat with Discord[/b]: each message shows in your channel with the Steam picture, name and SteamID of who wrote it, GIFs included. With a bot of yours, what people write there shows in the game too.
+[*][b]Discord messages redone[/b]: one clean card per event, with who, whom, time, reason and picture. Commands, joins and kills come together in lists. The live status shows the average FPS of the players.
+[*][b]Cheat detector[/b]: signs of aimbot, triggerbot, wallhack, spinbot, jump scripts, speedhack and injected scripts. It only tells the staff and Discord, with how sure it is; it never punishes.
+[*][b]Anti-crash[/b]: measures the physics, so it only acts when props are really the cause. It removes the props of who is causing it; if the lag goes on, it freezes everyone's. Frozen props can be removed, but players can't unfreeze them.
+[*][b]Support room[/b]: a furnished office in the sky, with a window over the map and a board of who is there. Nobody leaves before the staff ends it.
+[*][b]Player actions[/b]: many more, in the TAB and in the Players tab, and only the ones that make sense for that player.
+[*][b]Permissions[/b]: what you take away from a rank stays taken away, even when the rank inherits it or the gamemode allows it (noclip, for example).
+[*][b]Tag over the head[/b]: no longer stays floating where the player died.
+[/list]
+
+[b]Português[/b]
+Corrige os erros de quem entrava num servidor com a 1.8.0, e traz um detector de cheats, chat ao vivo com o Discord, um chat mais interativo e uma sala de atendimento nova.
+[list]
+[*][b]Erro de quem entra, corrigido[/b]: na 1.8.0 o arquivo dos textos ficou grande demais para o jogo enviar, então quem entrava no servidor recebia erro o tempo todo e mal conseguia jogar. Agora ele é dividido, e nada quebra se um arquivo não chegar.
+[*][b]Chat[/b]: o botão direito voltou a funcionar (responder, copiar, mencionar, perfil, moderação), e passar o mouse numa mensagem mostra botões rápidos. Enquanto você digita, a lista mostra jogadores, tempos e cargos que servem; escolha com as setas, TAB ou um clique. A lista antiga não aparece mais atrás da nova, e não dá para responder a si mesmo.
+[*][b]Chat ao vivo com o Discord[/b]: cada mensagem aparece no seu canal com a foto da Steam, o nome e o SteamID de quem escreveu, com GIFs. Com um bot seu, o que escreverem lá também aparece no jogo.
+[*][b]Mensagens do Discord refeitas[/b]: um cartão organizado por acontecimento, com quem, em quem, tempo, motivo e foto. Comandos, entradas e mortes chegam juntos em listas. O status ao vivo mostra a média de FPS dos jogadores.
+[*][b]Detector de cheats[/b]: sinais de aimbot, triggerbot, wallhack, spinbot, script de pulo, speedhack e scripts injetados. Só avisa a staff e o Discord, com o grau de certeza; nunca pune.
+[*][b]Anti-crash[/b]: mede a física, então só age quando os props são mesmo a causa. Apaga os props de quem está causando; se o lag continuar, congela os de todos. Prop congelado pode ser apagado, mas o jogador não consegue descongelar.
+[*][b]Sala de atendimento[/b]: um escritório mobiliado no céu, com janela para o mapa e um quadro de quem está ali. Ninguém sai antes de a staff encerrar.
+[*][b]Ações do jogador[/b]: muito mais opções, no TAB e na aba Jogadores, e só as que fazem sentido para aquele jogador.
+[*][b]Permissões[/b]: o que você tira de um cargo fica tirado, mesmo que ele herde ou que o gamemode libere (o noclip, por exemplo).
+[*][b]Tag em cima da cabeça[/b]: não fica mais parada no lugar onde o jogador morreu.
+[/list]
+
 [h2]1.8.0[/h2]
 [b]English[/b]
 New TAB, a Discord tab with live server status, a real prison cell for !jail, seasonal events, and the menu and the Wiki reorganised.

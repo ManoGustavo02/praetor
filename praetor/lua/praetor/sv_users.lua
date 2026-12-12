@@ -78,7 +78,7 @@ function P.SetRankSID(actor, sid, rank, minutes, src)
 	if CAMI and not IsValid(ply) then CAMI.SignalSteamIDUserGroupChanged(util.SteamIDFrom64(sid), prev, rank, "Praetor") end
 	P.Log("rank", "l_setrank", {
 		A = P.LogPly(actor), T = { n = IsValid(ply) and ply:Nick() or (P.KnownName(sid) or sid), s = sid },
-		V = rank, V2 = minutes > 0 and P.FormatDuration(minutes) or nil, S = src,
+		V = rank, V2 = minutes > 0 and P.FormatDuration(minutes) or nil, S = src, O = prev,
 	}, { actor, sid })
 	return true
 end

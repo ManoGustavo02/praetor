@@ -151,3 +151,17 @@ function SB.Links()
 	end
 	return out
 end
+
+-- ------------------------------------------------------------------ own FPS
+-- The average of this game, for the "FPS of the players" in the TAB and on Discord. Not
+-- measured while the window is behind others (the game slows itself down there).
+local fpsN, fpsT, fpsSent = 0, 0, 0
+hook.Add("Think", "Praetor.OwnFPS", function()
+	if not system.HasFocus() or gui.IsGameUIVisible() then return end
+	local dt = RealFrameTime()
+	if dt <= 0 or dt > 1 then return end
+	fpsN, fpsT = fpsN + 1, fpsT + dt
+	if RealTime() - fpsSent < 20 or fpsT < 5 then return end
+	if P.Synced then P.Request("my_fps", { v = math.floor(fpsN / fpsT + 0.5) }) end
+	fpsN, fpsT, fpsSent = 0, 0, RealTime()
+end)

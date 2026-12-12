@@ -17,7 +17,7 @@ function P.SetMute(ply, minutes, actor)
 	ply.PraetorMute = u
 	ply:SetNW2Bool("pr_muted", active(u))
 	if not ply:IsBot() then P.DB.Query("UPDATE praetor_users SET mute_until = ? WHERE sid = ?", u, ply:SteamID64()) end
-	P.Log("punish", u == 0 and "l_unmute" or "l_mute", { A = P.LogPly(actor), T = P.LogPly(ply), V = minutes and minutes > 0 and P.FormatDuration(minutes) or nil }, { actor, ply })
+	P.Log("punish", u == 0 and "l_unmute" or "l_mute", { A = P.LogPly(actor), T = P.LogPly(ply), V = minutes and minutes > 0 and P.FormatDuration(minutes) or nil, M = minutes }, { actor, ply })
 end
 
 function P.SetGag(ply, minutes, actor)
@@ -25,7 +25,7 @@ function P.SetGag(ply, minutes, actor)
 	ply.PraetorGag = u
 	ply:SetNW2Bool("pr_gagged", active(u))
 	if not ply:IsBot() then P.DB.Query("UPDATE praetor_users SET gag_until = ? WHERE sid = ?", u, ply:SteamID64()) end
-	P.Log("punish", u == 0 and "l_ungag" or "l_gag", { A = P.LogPly(actor), T = P.LogPly(ply), V = minutes and minutes > 0 and P.FormatDuration(minutes) or nil }, { actor, ply })
+	P.Log("punish", u == 0 and "l_ungag" or "l_gag", { A = P.LogPly(actor), T = P.LogPly(ply), V = minutes and minutes > 0 and P.FormatDuration(minutes) or nil, M = minutes }, { actor, ply })
 end
 
 function P.IsMuted(ply) return active(ply.PraetorMute) end
@@ -158,7 +158,7 @@ function P.Jail(ply, minutes, actor, pos, reason)
 	buildCell(ply)
 	if not ply:IsBot() then P.DB.Query("UPDATE praetor_users SET jail_until = ? WHERE sid = ?", u, ply:SteamID64()) end
 	if not restoring then
-		P.Log("punish", "l_jail", { A = P.LogPly(actor), T = P.LogPly(ply), V = minutes and minutes > 0 and P.FormatDuration(minutes) or nil }, { actor, ply })
+		P.Log("punish", "l_jail", { A = P.LogPly(actor), T = P.LogPly(ply), V = minutes and minutes > 0 and P.FormatDuration(minutes) or nil, V2 = info.r ~= "" and info.r or nil, M = minutes }, { actor, ply })
 		P.Notify(ply, u > 0 and "n_jailed_t" or "n_jailed", { S = info.by ~= "" and info.by or "?", V = minutes and minutes > 0 and P.FormatDuration(minutes) or "", V2 = info.r ~= "" and info.r or "@jail_no_reason" }, "warn")
 	end
 end

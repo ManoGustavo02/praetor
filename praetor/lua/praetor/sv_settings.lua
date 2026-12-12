@@ -7,6 +7,7 @@ P.OwnerSettings = { rank_lock = true, rank_lock_max = true, equal_target = true,
 -- settings that never leave the server (players only learn if they are set)
 P.PrivateSettings = { webhook_url = true, webhook_relay = true }
 P.OwnerSettings.webhook_relay = true
+P.PrivateSettings.dc_token, P.OwnerSettings.dc_token, P.OwnerSettings.dc_app = true, true, true
 for _, ch in ipairs(P.DiscordChannels) do
 	P.OwnerSettings["webhook_url_" .. ch.id] = true
 	P.PrivateSettings["webhook_url_" .. ch.id] = true

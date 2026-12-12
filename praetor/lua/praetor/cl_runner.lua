@@ -231,11 +231,11 @@ end
 -- List of actions for a player, used by the players tab, scoreboard and right-click menus.
 -- Each action has a group (grp) so the players tab can show them in sections,
 -- and toggles carry their current state (on) so their button lights up.
-P.QuickGroups = { "move", "state", "life", "ttt", "punish", "manage" }
+P.QuickGroups = { "move", "state", "life", "fun", "ttt", "punish", "rp", "manage", "info" }
 
 -- the networked states the quick actions depend on (the players tab rebuilds its
 -- buttons when this string changes)
-local STATE_KEYS = { "pr_frozen", "pr_muted", "pr_gagged", "pr_jailed", "pr_god", "pr_cloak" }
+local STATE_KEYS = { "pr_frozen", "pr_muted", "pr_gagged", "pr_jailed", "pr_god", "pr_cloak", "pr_blind", "pr_buddha", "pr_sprayban" }
 -- TTT: out of the round as far as this client may know (a missing player still
 -- looks alive to the living, so the buttons never give a death away)
 function P.TTTOut(ply)
@@ -247,6 +247,10 @@ function P.QuickState(ply)
 	if not IsValid(ply) then return "" end
 	local out = {}
 	for i, k in ipairs(STATE_KEYS) do out[i] = ply:GetNW2Bool(k) and "1" or "0" end
+	out[#out + 1] = (ply:Alive() and "a" or "d") .. (ply:InVehicle() and "v" or "") .. (ply:IsOnFire() and "f" or "") .. (ply:GetMoveType() == MOVETYPE_NOCLIP and "n" or "")
+	if P.IsDarkRP() and ply.getDarkRPVar then
+		for _, k in ipairs({ "Arrested", "wanted", "HasGunlicense" }) do out[#out + 1] = ply:getDarkRPVar(k) and "1" or "0" end
+	end
 	-- TTT: in / out of the round and pending slays change the TTT buttons
 	if P.IsTTT and P.IsTTT() then
 		out[#out + 1] = (P.TTTOut(ply) and "d" or "a") .. ply:GetNW2Int("pr_slaynr", 0) .. (ply:GetNW2Bool("pr_fspec", false) and "s" or "")
@@ -254,48 +258,87 @@ function P.QuickState(ply)
 	return table.concat(out)
 end
 
+-- What you can do with a player, right now: only what your rank has, what makes sense for
+-- them (nothing to teleport when it is yourself, no "heal" for the dead) and nothing that
+-- their rank protects them from.
 function P.QuickActions(ply)
 	if not IsValid(ply) then return {} end
 	local sid = ply:SteamID64() or ("$" .. ply:UserID())
 	local t = ply:IsBot() and ("$" .. ply:UserID()) or sid
-	local me = ply == LocalPlayer()
+	local meP = LocalPlayer()
+	local me = ply == meP
+	-- someone above you: only what the commands themselves allow (going to them, watching)
+	local allowed = me or P.CanTarget(meP, ply)
+	local HIGHER = { ["goto"] = true, spectate = true, pm = true, playtime = true, steamid = true }
+	local alive, bot = ply:Alive(), ply:IsBot()
 	local list = {}
 	local grp = "move"
 	local function add(id, label, icon, fn, danger, on)
-		if can(id) then
+		if can(id) and (allowed or HIGHER[id]) then
 			list[#list + 1] = { label = label, icon = P.CmdIcon(id) or icon, fn = fn or function() P.RunCmd(id, { t }) end, danger = danger, id = id, grp = grp, on = on }
 		end
 	end
+	-- things that are not a command (copy, open the profile...)
+	local function plain(label, icon, fn) list[#list + 1] = { label = label, icon = icon, fn = fn, grp = grp } end
 	-- on/off pair: the label says what the click does, `on` says the current state
-	local function toggle(key, onId, offId, onLabel, offLabel, icon, fnOff)
-		if ply:GetNW2Bool(key) then add(offId, P.L(offLabel), icon, nil, false, true)
-		else add(onId, P.L(onLabel), icon, fnOff, false, false) end
+	local function pair(state, onId, offId, onLabel, offLabel, icon, fnOff, danger)
+		if state then add(offId, P.L(offLabel), icon, nil, false, true)
+		else add(onId, P.L(onLabel), icon, fnOff, danger == true, false) end
+	end
+	local function toggle(key, ...) pair(ply:GetNW2Bool(key), ...) end
+	-- one value asked in a small window, then the command
+	local function ask(id, label, fields, build)
+		return function() UI.Form(label .. ": " .. ply:Nick(), fields, function(v) return P.RunCmd(id, build(v)) end) end
+	end
+	local function number(id, label, hint, def)
+		return ask(id, label, { { "n", "number", P.L(hint), def } }, function(v) return { t, tostring(v.n or def) } end)
 	end
 
 	if not me then
 		add("goto", P.L("qa_goto"), "flag")
 		add("bring", P.L("qa_bring"), "anchor")
+		add("send", P.L("qa_send"), "send", function()
+			UI.Form(P.L("qa_send") .. ": " .. ply:Nick(), { { "to", "player", P.L("arg_destination"), "" } }, function(v)
+				if P.Trim(v.to or "") == "" then return false end
+				P.RunCmd("send", { t, v.to })
+			end)
+		end)
+		add("return", P.L("qa_return"), "anchor")
 		add("spectate", P.L("qa_spectate"), "eye")
+		if not bot or game.SinglePlayer() then add("sit", P.L("qa_sit"), "headset") end
 	end
-	add("return", P.L("qa_return"), "anchor")
 
 	grp = "state"
 	toggle("pr_god", "god", "ungod", "qa_god", "qa_ungod", "shield")
-	toggle("pr_frozen", "freeze", "unfreeze", "qa_freeze", "qa_unfreeze", "gear")
-	toggle("pr_muted", "mute", "unmute", "qa_mute", "qa_unmute", "music")
-	toggle("pr_gagged", "gag", "ungag", "qa_gag", "qa_ungag", "mic")
-	toggle("pr_jailed", "jail", "unjail", "qa_jail", "qa_unjail", "key", function()
-		UI.Form(P.L("qa_jail") .. ": " .. ply:Nick(), {
-			{ "min", "duration", P.L("arg_time"), "10m" },
-			{ "reason", "text", P.L("arg_reason"), "" },
-		}, function(v) P.RunCmd("jail", { t, tostring(v.min or 5), v.reason }) end)
-	end)
+	toggle("pr_cloak", "cloak", "uncloak", "qa_cloak", "qa_uncloak", "ghost")
+	if alive then add("noclip", P.L(ply:GetMoveType() == MOVETYPE_NOCLIP and "qa_unnoclip" or "qa_noclip"), "feather", nil, false, ply:GetMoveType() == MOVETYPE_NOCLIP) end
+	if not me then toggle("pr_frozen", "freeze", "unfreeze", "qa_freeze", "qa_unfreeze", "gear") end
+	if ply:InVehicle() then add("exitvehicle", P.L("qa_exitvehicle"), "car") end
+	if alive then
+		add("speed", P.L("qa_speed"), "speed", number("speed", P.L("qa_speed"), "arg_multiplier", 1))
+		add("scale", P.L("qa_scale"), "scale", number("scale", P.L("qa_scale"), "arg_size", 1))
+	end
 
 	grp = "life"
 	add("respawn", P.L("qa_respawn"), "heart")
-	add("hp", P.L("qa_heal"), "heart", function() P.RunCmd("hp", { t, "100" }) end)
-	add("strip", P.L("qa_strip"), "wrench", nil, true)
+	if alive then
+		add("hp", P.L("qa_heal"), "heart", function() P.RunCmd("hp", { t, tostring(math.max(100, ply:GetMaxHealth())) }) end)
+		add("hp", P.L("qa_sethp"), "heart", number("hp", P.L("qa_sethp"), "arg_amount", 100))
+		add("armor", P.L("qa_armor"), "vest", number("armor", P.L("qa_armor"), "arg_amount", 100))
+		add("giveammo", P.L("qa_ammo"), "gun_ok")
+		add("give", P.L("qa_give"), "gun", ask("give", P.L("qa_give"), { { "c", "text", P.L("arg_weapon"), "weapon_" } }, function(v) return { P.Trim(v.c or ""), t } end))
+		add("strip", P.L("qa_strip"), "wrench", nil, true)
+		add("model", P.L("qa_model"), "user", ask("model", P.L("qa_model"), { { "m", "text", P.L("arg_model"), ply:GetModel() or "" } }, function(v) return { t, P.Trim(v.m or "") } end))
+	end
 	add("clearprops", P.L("qa_clearprops"), "hammer", nil, true)
+
+	if alive then
+		grp = "fun"
+		add("slap", P.L("qa_slap"), "hand")
+		add("launch", P.L("qa_launch"), "rocket")
+		pair(ply:IsOnFire(), "ignite", "extinguish", "qa_ignite", "qa_extinguish", "flame")
+		toggle("pr_blind", "blind", "unblind", "qa_blind", "qa_unblind", "eye_no")
+	end
 
 	-- TTT: revive, slay next round, role, karma, credits, spectator mode
 	if P.IsTTT and P.IsTTT() then
@@ -333,8 +376,18 @@ function P.QuickActions(ply)
 	end
 
 	grp = "punish"
-	add("slay", P.L("qa_slay"), "skull", nil, true)
-	if not ply:IsBot() then
+	if not me then
+		toggle("pr_muted", "mute", "unmute", "qa_mute", "qa_unmute", "bubble_no")
+		toggle("pr_gagged", "gag", "ungag", "qa_gag", "qa_ungag", "mic_no")
+	end
+	toggle("pr_jailed", "jail", "unjail", "qa_jail", "qa_unjail", "jail", function()
+		UI.Form(P.L("qa_jail") .. ": " .. ply:Nick(), {
+			{ "min", "duration", P.L("arg_time"), "10m" },
+			{ "reason", "text", P.L("arg_reason"), "" },
+		}, function(v) P.RunCmd("jail", { t, tostring(v.min or 5), v.reason }) end)
+	end)
+	if alive then add("slay", P.L("qa_slay"), "skull", nil, true) end
+	if not bot and not me then
 		add("warn", P.L("qa_warn"), "bolt", function()
 			UI.Form(P.L("qa_warn") .. ": " .. ply:Nick(), { { "reason", "text", P.L("arg_reason"), "" } }, function(v)
 				if P.Trim(v.reason) == "" then return false end
@@ -342,12 +395,23 @@ function P.QuickActions(ply)
 			end)
 		end, true)
 	end
-	add("kick", P.L("qa_kick"), "flag", function()
+	if not me then add("kick", P.L("qa_kick"), "flag", function()
 		UI.Form(P.L("qa_kick") .. ": " .. ply:Nick(), { { "reason", "text", P.L("arg_reason"), "" } }, function(v) P.RunCmd("kick", { t, v.reason }) end)
-	end, true)
-	if not ply:IsBot() then add("ban", P.L("qa_ban"), "skull", function() P.BanDialog(ply) end, true) end
+	end, true) end
+	if not bot and not me then add("ban", P.L("qa_ban"), "skull", function() P.BanDialog(ply) end, true) end
+	if not me and not bot then toggle("pr_sprayban", "sprayban", "unsprayban", "qa_sprayban", "qa_unsprayban", "pen", nil, true) end
+
 	if P.IsDarkRP() then
-		add("rpdemote", P.L("qa_demote"), "badge", nil, true)
+		grp = "rp"
+		local function var(k) return ply.getDarkRPVar and ply:getDarkRPVar(k) end
+		add("setjob", P.L("qa_setjob"), "brief", ask("setjob", P.L("qa_setjob"), { { "job", "job", P.L("arg_job") } }, function(v) return { t, v.job or "" } end))
+		add("addmoney", P.L("qa_addmoney"), "coin_plus", number("addmoney", P.L("qa_addmoney"), "arg_amount", 1000))
+		add("setmoney", P.L("qa_setmoney"), "coin", number("setmoney", P.L("qa_setmoney"), "arg_amount", 0))
+		add("rpname", P.L("qa_rpname"), "title", ask("rpname", P.L("qa_rpname"), { { "n", "text", P.L("arg_name"), ply:Nick() } }, function(v) return { t, P.Trim(v.n or "") } end))
+		pair(var("HasGunlicense"), "license", "unlicense", "qa_license", "qa_unlicense", "license")
+		pair(var("wanted"), "wanted", "unwanted", "qa_wanted", "qa_unwanted", "wanted", ask("wanted", P.L("qa_wanted"), { { "reason", "text", P.L("arg_reason"), "" } }, function(v) return { t, v.reason } end))
+		pair(var("Arrested"), "arrest", "unarrest", "qa_arrest", "qa_unarrest", "cuffs", nil, true)
+		if not me then add("rpdemote", P.L("qa_demote"), "badge", nil, true) end
 		add("jobban", P.L("qa_jobban"), "badge", function()
 			UI.Form(P.L("qa_jobban") .. ": " .. ply:Nick(), {
 				{ "job", "job", P.L("arg_job"), nil, nil, true },
@@ -358,13 +422,26 @@ function P.QuickActions(ply)
 	end
 
 	grp = "manage"
-	if not ply:IsBot() then
+	if not bot then
 		add("setrank", P.L("qa_setrank"), "crown", function() P.RunDialog("setrank", sid) end)
+		if allowed and (P.MyHas("manage_tags") or P.MyHas("manage_titles")) then plain(P.L("qa_tags"), "tag", function() P.OpenMenu("tags", { sid = sid, name = ply:Nick() }) end) end
+		if P.MyHas("view_sheet") then plain(P.L("qa_sheet"), "scroll", function() P.OpenMenu("users", { sid = sid }) end) end
+		if P.MyHas("logs") then plain(P.L("qa_logs"), "bars", function() P.OpenMenu("logs", { sid = sid }) end) end
 		if not me then add("screengrab", P.L("qa_screen"), "image") end
-		if P.MyHas("view_sheet") then
-			list[#list + 1] = { label = P.L("qa_sheet"), icon = "scroll", grp = grp, fn = function() P.OpenMenu("users", { sid = sid }) end }
-		end
 	end
+
+	-- what anyone can do with anyone
+	grp = "info"
+	if not me and not bot then
+		add("pm", P.L("qa_pm"), "envelope", ask("pm", P.L("qa_pm"), { { "m", "text", P.L("arg_message"), "" } }, function(v) return { t, v.m } end))
+	end
+	if not bot then
+		plain(P.L("open_profile"), "players", function() ply:ShowProfile() end)
+		plain(P.L("copy_steamid"), "copy", function() SetClipboardText(ply:SteamID()) P.Toast(P.L("copied"), ply:SteamID(), "ok", 3) end)
+		plain(P.L("copy_steamid64"), "copy", function() SetClipboardText(ply:SteamID64()) P.Toast(P.L("copied"), ply:SteamID64(), "ok", 3) end)
+		add("playtime", P.L("qa_playtime"), "clock")
+	end
+	plain(P.L("chat_copy_name"), "user", function() SetClipboardText(ply:Nick()) P.Toast(P.L("copied"), ply:Nick(), "ok", 3) end)
 	return list
 end
 
@@ -377,6 +454,9 @@ P.QuickGroupStyle = {
 	ttt = { col = "crimson", icon = "crosshair" },
 	state = { col = "bronze", icon = "gear" },
 	life = { col = "laurel", icon = "heart" },
+	fun = { col = "amber", icon = "star" },
+	rp = { col = "sky", icon = "brief" },
+	info = { col = "bronze", icon = "info" },
 	punish = { col = "crimson", icon = "hammer" },
 	manage = { col = "amber", icon = "crown" },
 }
@@ -491,10 +571,18 @@ end
 -- is nothing to scroll and nothing cut at the edge. Used by the TAB.
 function P.ActionPages(parent, ply)
 	local box = vgui.Create("DPanel", parent)
-	box.Paint = nil
 	local gap = S(6)
 	local pills, tiles, groups, order = {}, {}, {}, {}
 	local current
+	box.Paint = function(s, w)
+		if s.named ~= false or not current then return end
+		local label = P.L("qa_g_" .. current)
+		local cy = S(34) + S(11)
+		UI.Text(label, "Praetor.SmallB", 0, cy, C.ivory, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+		surface.SetFont("Praetor.SmallB")
+		local tw = surface.GetTextSize(label)
+		UI.Rect(tw + S(8), math.floor(cy), w - tw - S(8), 1, C.line)
+	end
 
 	local function tint(g) return C[(P.QuickGroupStyle[g] or {}).col or "bronze"] or C.bronze end
 
@@ -560,9 +648,12 @@ function P.ActionPages(parent, ply)
 		local n = #pills
 		if n == 0 then return end
 		local ph = S(34)
-		-- the open section takes the room its name needs
+		-- the open section takes the room its name needs; with many sections there is no
+		-- room for a name, so all get the same width and the name goes on a line under them
 		local small = math.min(S(38), math.floor((w - gap * (n - 1)) / n))
 		local big = w - (small + gap) * (n - 1)
+		box.named = big >= S(96)
+		if not box.named then small = (w - gap * (n - 1)) / n big = small end
 		local x = 0
 		for _, b in ipairs(pills) do
 			local want = b.group == current and big or small
@@ -588,6 +679,7 @@ function P.ActionPages(parent, ply)
 		if #pills == 0 then return end
 		local ph = S(34)
 		placePills(w, w ~= lastW)
+		if not box.named then ph = ph + S(20) end
 		local cols = 2
 		local rows = math.max(1, math.ceil(#tiles / cols))
 		local room = h - ph - S(8)
@@ -603,15 +695,19 @@ function P.ActionPages(parent, ply)
 	return box
 end
 
--- Right-click menu with every quick action.
+-- Right-click menu with every quick action, one entry for each section.
 function P.PlayerMenu(ply)
-	local items = {}
-	for _, a in ipairs(P.QuickActions(ply)) do items[#items + 1] = { a.label, a.icon, a.fn, a.danger } end
-	if IsValid(ply) and not ply:IsBot() then
-		items[#items + 1] = false
-		items[#items + 1] = { P.L("copy_steamid"), nil, function() SetClipboardText(ply:SteamID()) P.Toast(P.L("copied"), ply:SteamID(), "ok", 3) end }
-		items[#items + 1] = { P.L("copy_steamid64"), nil, function() SetClipboardText(ply:SteamID64()) P.Toast(P.L("copied"), ply:SteamID64(), "ok", 3) end }
-		items[#items + 1] = { P.L("open_profile"), nil, function() ply:ShowProfile() end }
+	local by, items = {}, {}
+	for _, a in ipairs(P.QuickActions(ply)) do
+		by[a.grp] = by[a.grp] or {}
+		table.insert(by[a.grp], { a.label, a.icon, a.fn, a.danger })
+	end
+	for _, g in ipairs(P.QuickGroups) do
+		if by[g] and g ~= "info" then items[#items + 1] = { P.L("qa_g_" .. g), (P.QuickGroupStyle[g] or {}).icon, nil, nil, by[g] } end
+	end
+	if by.info then
+		if #items > 0 then items[#items + 1] = false end
+		for _, it in ipairs(by.info) do items[#items + 1] = it end
 	end
 	if #items > 0 then UI.Popup(items) end
 end

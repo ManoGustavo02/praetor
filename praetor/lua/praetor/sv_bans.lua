@@ -50,7 +50,7 @@ function P.AddBan(sid, name, minutes, reason, admin)
 	local b = { sid = sid, name = name, reason = reason, admin = adminName, admin_sid = adminSid, created = now, expires = exp }
 	b.id = tonumber(P.DB.Value("SELECT MAX(id) FROM praetor_bans WHERE sid = ?", sid))
 	P.BanCache[sid] = b
-	P.Log("punish", "l_ban", { A = P.LogPly(admin), T = { n = name, s = sid }, V = P.FormatDuration(minutes), V2 = reason }, { admin, sid })
+	P.Log("punish", "l_ban", { A = P.LogPly(admin), T = { n = name, s = sid }, V = P.FormatDuration(minutes), V2 = reason, M = minutes }, { admin, sid })
 	hook.Run("Praetor.Banned", sid, minutes, reason, admin)
 	if ULib and ULib.Praetor then hook.Run("ULibPlayerBanned", util.SteamIDFrom64(sid), { reason = reason, unban = exp, admin = adminName }) end
 	local ply = P.BySID(sid)

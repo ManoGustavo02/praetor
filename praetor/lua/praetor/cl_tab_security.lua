@@ -16,7 +16,7 @@ local filter = { cat = nil, q = "" }
 
 -- how serious each kind is: 3 critical, 2 warning, 1 info
 local SEV = {
-	backdoor = 3, rank_external = 3, owner_cmd = 3, net_flood = 3, alt_banned = 3, family_ban = 3, ac_remove = 3, ac_owner_rm = 3, dupe_huge = 3,
+	backdoor = 3, rank_external = 3, owner_cmd = 3, net_flood = 3, alt_banned = 3, family_ban = 3, ac_remove = 3, ac_owner_rm = 3, dupe_huge = 3, cheat_aim = 3, cheat_lua = 3, cheat_angles = 3, cheat_trigger = 2, cheat_wall = 2, cheat_hop = 2, cheat_speed = 2,
 	net_denied = 2, net_op = 2, net_size = 2, net_bad = 2, ac_freezeall = 2, ac_owner = 2, family_block = 2,
 	ac_nan = 2, ac_speed = 2, ac_spam = 2, ac_chat = 2, sg_noanswer = 2,
 	net_rate = 1, ac_freeze = 1, family_share = 1, owner_change = 1, alt_link = 1,
@@ -26,6 +26,7 @@ local ICON = {
 	net_flood = "bolt", net_denied = "lock", net_op = "terminal", net_size = "box", net_bad = "warn", net_rate = "speed",
 	alt_banned = "ghost", alt_link = "ghost", family_ban = "players", family_block = "players", family_share = "players", sg_noanswer = "image",
 	ac_remove = "trash", ac_freezeall = "snow", ac_freeze = "snow", ac_owner = "snow", ac_owner_rm = "trash", ac_nan = "warn", ac_speed = "rocket",
+	cheat_aim = "target", cheat_trigger = "bolt", cheat_wall = "eye", cheat_angles = "reload", cheat_hop = "jump", cheat_speed = "speed", cheat_lua = "terminal",
 	ac_spam = "box", ac_chat = "bubble", dupe_huge = "copy",
 }
 local function sevOf(kind) return SEV[kind] or 1 end
@@ -37,6 +38,7 @@ local CATS = {
 	{ id = "ranks", key = "sec_cat_ranks", icon = "crown", pre = { "rank", "owner" } },
 	{ id = "accounts", key = "sec_cat_accounts", icon = "ghost", pre = { "family", "alt" } },
 	{ id = "anticrash", key = "sec_cat_anticrash", icon = "snow", pre = { "ac", "dupe" } },
+	{ id = "cheats", key = "sec_cat_cheats", icon = "target", pre = { "cheat" } },
 	{ id = "backdoor", key = "sec_cat_backdoor", icon = "skull", pre = { "backdoor" } },
 }
 
@@ -202,8 +204,8 @@ P.AddTab("security", {
 		topBox:Dock(TOP)
 		topBox:DockMargin(0, 0, S(8), S(6))
 		topBox.Paint = nil
-		local unfreeze = UI.Button(right, P.L("sec_ac_unfreeze"), "ghost", "snow", function()
-			UI.Confirm(P.L("sec_ac_unfreeze"), P.L("sec_ac_unfreeze_q"), function() P.Request("ac_unfreeze") end)
+		local unfreeze = UI.Button(right, P.L("sec_ac_unlock"), "ghost", "snow", function()
+			UI.Confirm(P.L("sec_ac_unlock"), P.L("sec_ac_unfreeze_q"), function() P.Request("ac_unfreeze") end)
 		end)
 		unfreeze:Dock(TOP)
 		unfreeze:SetTall(S(30))
@@ -437,7 +439,7 @@ P.AddTab("security", {
 			for _, a in ipairs(hs.acts or {}) do
 				if a.k ~= "ok" then
 					row(topBox, S(26), function(_, w, h)
-						UI.Icon(a.k == "remove" and "trash" or "snow", S(4), (h - 16) / 2, 16, Color(255, 255, 255, 130))
+						UI.Icon((a.k == "remove" or a.k == "owner_rm") and "trash" or "snow", S(4), (h - 16) / 2, 16, Color(255, 255, 255, 130))
 						UI.Text(UI.Fit(P.L("sec_act_" .. a.k, { V = a.n or 0, S = a.w or "" }), "Praetor.Tiny", w - S(80)), "Praetor.Tiny", S(26), h / 2, C.text, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
 						UI.Text(ago(a.t), "Praetor.Tiny", w - S(4), h / 2, C.dim, TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
 					end)

@@ -203,6 +203,10 @@ function CB.Add(args, meta)
 		line.name = meta.name
 		line.text = meta.text
 		line.reply = meta.reply
+		if meta.discord then
+			line.discord = { face = meta.face }
+			segs[#segs + 1] = seg("badge", { style = { text = "Discord", c1 = { r = 110, g = 125, b = 255 }, fx = "none" }, icon = "discord" })
+		end
 		if meta.chan == "local" then textSegs(segs, P.L("chat_chan_local") .. "  ", C.sky, "Praetor.ChatB") end
 		if meta.chan == "staff" then textSegs(segs, P.L("chat_chan_staff") .. "  ", C.crimsonL, "Praetor.ChatB") line.staff = true end
 		if meta.dead then textSegs(segs, "*" .. P.L("chat_dead") .. "* ", C.crimsonL) end
@@ -212,6 +216,7 @@ function CB.Add(args, meta)
 		textSegs(segs, meta.name, meta.nameCol or C.ivory, "Praetor.ChatB")
 		textSegs(segs, ": ", C.muted)
 		local url = imageURL(meta)
+		if meta.discord and meta.pic and imagesVar:GetBool() then url = meta.pic:match("^https://[%w%-%._~:/%?#%[%]@!%$&%(%)%*%+,;=%%]+$") end
 		local msg = meta.text
 		if url and P.Trim(msg) == url then msg = "" end
 		if msg ~= "" then textSegs(segs, msg, meta.textCol or color_white) end
@@ -352,7 +357,7 @@ local function layoutLine(line, width)
 		surface.SetFont("Praetor.ChatSmall")
 		stampW = surface.GetTextSize(line.stamp .. " ") + S(2)
 	end
-	local avW = ((line.sid and P.Setting("chat_avatars")) or line.annIcon) and (rowH + S(4)) or 0
+	local avW = (((line.sid or line.discord) and P.Setting("chat_avatars")) or line.annIcon) and (rowH + S(4)) or 0
 	local indent = stampW + avW
 	x = indent
 	local function newRow() rows[#rows + 1] = {} x = S(10) end
@@ -712,6 +717,11 @@ function LINES:Paint(w, h)
 				local ac = line.annCol or C.bronze
 				UI.Round(ax, by + S(3), sz, sz, sz / 2, Color(ac.r, ac.g, ac.b, 80 * alpha), Color(ac.r, ac.g, ac.b, a))
 				UI.Icon(line.annIcon, ax + (sz - 16) / 2, by + S(3) + (sz - 16) / 2, 16, Color(255, 255, 255, a))
+			elseif L.avW > 0 and line.discord then
+				-- the Discord picture, round like there
+				local sz = L.rowH - S(6)
+				local ax, ay = S(6) + L.stampW + S(2), by + S(3)
+				UI.WebAvatar(line.discord.face, ax, ay, sz, a, line.name)
 			elseif L.avW > 0 then
 				-- framed picture (rank colour) on every message, not only the first
 				local sz = L.rowH - S(6)

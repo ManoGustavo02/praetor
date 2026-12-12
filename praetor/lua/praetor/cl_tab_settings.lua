@@ -110,6 +110,10 @@ local SECTIONS = {
 		{ "ban_screen", "bool" }, { "ban_screen_join", "bool" }, { "ban_screen_time", "number" },
 		{ "ban_announce", "choice", { "all", "staff", "none" } }, { "ban_try_announce", "choice", { "all", "staff", "none" } },
 	} },
+	{ "cheats", {
+		{ "cheat_on", "bool" }, { "cheat_aim", "bool" }, { "cheat_trigger", "bool" }, { "cheat_wall", "bool" },
+		{ "cheat_angles", "bool" }, { "cheat_hop", "bool" }, { "cheat_speed", "bool" }, { "cheat_lua", "bool" },
+	} },
 	{ "anticrash", {
 		{ "ac_enabled", "bool" }, { "ac_notify", "bool" },
 		{ "ac_lag", "bool" }, { "ac_action", "choice", { "remove", "freeze" } }, { "ac_last", "choice", { "freeze", "remove" } }, { "ac_block_secs", "number" },
@@ -375,7 +379,7 @@ local function importSection(sc)
 end
 
 local ICONS = { client = "user", general = "gear", protection = "key", chat = "bubble", loading = "image", events = "gift", scoreboard = "bars", darkrpui = "license",
-	overhead = "tag", moderation = "hammer", duty = "shield", chips = "terminal", logs = "scroll", pvotes = "ballot", staffsec = "headset", webhook = "discord",
+	cheats = "target", overhead = "tag", moderation = "hammer", duty = "shield", chips = "terminal", logs = "scroll", pvotes = "ballot", staffsec = "headset", webhook = "discord",
 	spawning = "box", propprotect = "lock", banscreen = "hammer_id", anticrash = "snow", darkrp = "brief", ttt = "crosshair", import = "reload" }
 
 -- one section at a time: the list of sections on the left, its options on the right

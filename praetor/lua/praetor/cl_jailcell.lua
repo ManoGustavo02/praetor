@@ -95,6 +95,9 @@ local function bar(out, light, axis, x, y, z, len, r)
 	add(out, "steel", list)
 end
 
+-- the same pieces build the support room (cl_sitroom.lua)
+J.Plate, J.Box, J.Bar = plate, box, bar
+
 -- the cell without the door. light(x, y, z, nx, ny, nz) -> r, g, b (0 - 255)
 function J.Shell(light)
 	local out = {}

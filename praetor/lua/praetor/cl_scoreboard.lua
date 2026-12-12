@@ -1103,12 +1103,11 @@ local function serverTiles(list)
 	local ping, n = 0, 0
 	for _, p in ipairs(list) do if not p:IsBot() then ping, n = ping + p:Ping(), n + 1 end end
 	ping = n > 0 and math.Round(ping / n) or 0
-	local want = 1 / engine.TickInterval()
-	local rate = GetGlobal2Float("pr_rate", want)
+	local pf = GetGlobal2Int("pr_fps", 0)
 	local up = GetGlobal2Float("pr_up", -1)
 	local out = {
 		{ "bars", "sb_st_ping", n > 0 and (ping .. " ms") or "-", pingCol(ping) },
-		{ "speed", "sb_st_fps", math.Round(rate) .. " / " .. math.Round(want), rate >= want * 0.95 and C.laurel or rate >= want * 0.75 and C.amber or C.crimsonL },
+		{ "speed", "sb_st_pfps", pf > 0 and tostring(pf) or "-", pf <= 0 and C.muted or pf >= 60 and C.laurel or pf >= 35 and C.amber or C.crimsonL },
 		{ "map", "sb_st_map", fmtTime(CurTime()) },
 	}
 	if up >= 0 then out[#out + 1] = { "clock", "sb_st_up", fmtTime(CurTime() + up) } end

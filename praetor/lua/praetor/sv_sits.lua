@@ -2,9 +2,9 @@
 -- to a quiet room, talks, decides, and everyone goes back to where they were.
 --  * rooms are saved per map: stand somewhere and use !setsit, or create them
 --    in the "Support rooms" tab;
---  * with no free room the server builds one up in the sky: a floor and four
---    walls, only where there is open sky and nothing in the way (never inside
---    walls or buildings);
+--  * with no free room the server builds one up in the sky: a closed office
+--    (entity praetor_room), only where there is open sky and nothing in the way
+--    (never inside walls or buildings). Nobody leaves it before the staff ends it;
 --  * works with Praetor reports and with Blackbox cases: !sit with no name uses
 --    the case you claimed, Blackbox's "Return" button and closing the case end
 --    the room, and the positions are also written into the case so Blackbox can
@@ -13,7 +13,6 @@ local P = Praetor
 
 P.Sits = P.Sits or {}
 local MAX_ROOMS = 10
-local PLATE = "models/hunter/plates/plate8x8.mdl"
 local HALF = 189.8
 local nextId = 1
 
@@ -113,34 +112,22 @@ local function skySpot(near)
 	end
 end
 
-local function plate(pos, ang)
-	local e = ents.Create("prop_physics")
-	if not IsValid(e) then return nil end
-	e:SetModel(PLATE)
-	e:SetPos(pos)
-	e:SetAngles(ang)
+local function buildSkyRoom(c, yaw)
+	local e = ents.Create("praetor_room")
+	if not IsValid(e) then return {} end
+	e:SetPos(c)
+	e:SetAngles(Angle(0, yaw or 0, 0))
 	e:Spawn()
-	e:SetMaterial("models/debug/debugwhite")
-	e:SetColor(Color(62, 66, 76))
-	local ph = e:GetPhysicsObject()
-	if IsValid(ph) then ph:EnableMotion(false) end
-	e:SetMoveType(MOVETYPE_NONE)
 	e.PraetorSitProp = true
-	e.PhysgunDisabled = true
-	e.m_tblToolsAllowed = {}
 	e:SetNW2Bool("pr_sitprop", true)
-	return e
+	return { e }
 end
 
-local function buildSkyRoom(c)
-	local props = {}
-	local function add(e) if IsValid(e) then props[#props + 1] = e end end
-	add(plate(c + Vector(0, 0, -1.5), Angle(0, 0, 0)))
-	add(plate(c + Vector(HALF, 0, HALF), Angle(90, 0, 0)))
-	add(plate(c + Vector(-HALF, 0, HALF), Angle(90, 0, 0)))
-	add(plate(c + Vector(0, HALF, HALF), Angle(90, 90, 0)))
-	add(plate(c + Vector(0, -HALF, HALF), Angle(90, 90, 0)))
-	return props
+-- a place inside the office, seen from its middle (the walls are at 170 and 130)
+local function inOffice(room, pos, margin)
+	local d = WorldToLocal(pos, angle_zero, room.c, Angle(0, room.yaw or 0, 0))
+	margin = margin or 0
+	return math.abs(d.x) < 170 - margin and math.abs(d.y) < 130 - margin and d.z > -12 and d.z < 124
 end
 
 -- the room props can't be moved, tooled, damaged or removed by players
@@ -162,10 +149,11 @@ for _, d in ipairs({ 0, 50, 90, 130 }) do
 	end
 end
 
-local function freeSpot(base, ply)
+local function freeSpot(base, ply, room)
 	local mins, maxs = ply:GetHull()
 	for _, off in ipairs(SPOTS) do
 		local p = base + off + Vector(0, 0, 6)
+		if room and room.gen and not inOffice(room, p, 18) then continue end
 		local tr = util.TraceHull({ start = p, endpos = p, mins = mins, maxs = maxs, mask = MASK_PLAYERSOLID, filter = ply })
 		if not tr.Hit then return p end
 	end
@@ -180,8 +168,9 @@ local function placeIn(sit, ply)
 	local yaw = sit.room.yaw or 0
 	local fwd = Angle(0, yaw, 0):Forward()
 	local isStaff = sit.staff[ply:SteamID64()] == true
-	local base = center + fwd * (isStaff and -70 or 70)
-	local pos = freeSpot(base, ply)
+	-- in the office: the staff behind the desk, the others in front of it
+	local base = center + fwd * (sit.room.gen and (isStaff and -144 or 14) or (isStaff and -70 or 70))
+	local pos = freeSpot(base, ply, sit.room)
 	if ply:InVehicle() then ply:ExitVehicle() end
 	ply:SetPos(pos)
 	ply:SetLocalVelocity(vector_origin)
@@ -290,8 +279,8 @@ function P.StartSit(caller, targets, opts)
 		local c = skySpot(caller:GetPos())
 		if not c then return false, "err_sit_nosky" end
 		local id = "gen" .. nextId
-		room = { id = id, name = P.LText(srvLang(), "sit_sky"), c = c, yaw = caller:EyeAngles().y, gen = true }
-		room.props = buildSkyRoom(c)
+		room = { id = id, name = P.LText(srvLang(), "sit_sky"), c = c, yaw = math.Round(caller:EyeAngles().y / 90) * 90, gen = true }
+		room.props = buildSkyRoom(c, room.yaw)
 	end
 
 	local sit = { id = nextId, room = room, members = {}, staff = {}, back = {}, start = os.time(), by = caller:SteamID64(), case = opts.case, report = opts.report }
@@ -372,6 +361,25 @@ hook.Add("PlayerSpawn", "Praetor.Sits", function(ply)
 	timer.Simple(0, function() if IsValid(ply) and P.Sits[sit.id] then placeIn(sit, ply) end end)
 end)
 
+-- nobody leaves the office on their own: no noclip, and whoever ends up outside (another
+-- addon, a vehicle, a glitch) is put back inside. The staff can fly, but also comes back.
+hook.Add("PlayerNoClip", "Praetor.Sits", function(ply, desired)
+	local sit = desired and P.SitOf(ply)
+	if sit and sit.room.gen and not sit.staff[ply:SteamID64()] then return false end
+end)
+timer.Create("Praetor.SitsInside", 0.5, 0, function()
+	for _, sit in pairs(P.Sits) do
+		if sit.room.gen then
+			for _, ply in ipairs(members(sit)) do
+				if ply:Alive() and not inOffice(sit.room, ply:GetPos()) and (not sit.staff[ply:SteamID64()] or ply:GetMoveType() ~= MOVETYPE_NOCLIP) then
+					if ply:GetMoveType() == MOVETYPE_NOCLIP then ply:SetMoveType(MOVETYPE_WALK) end
+					placeIn(sit, ply)
+				end
+			end
+		end
+	end
+end)
+
 hook.Add("EntityTakeDamage", "Praetor.Sits", function(ent, dmg)
 	if isSitProp(ent) then return true end
 	if ent:IsPlayer() and P.Setting("sit_god") and P.SitOf(ent) then return true end
@@ -397,7 +405,7 @@ end)
 -- map cleanup removes the walls: build them again
 hook.Add("PostCleanupMap", "Praetor.Sits", function()
 	for _, s in pairs(P.Sits) do
-		if s.room.gen then s.room.props = buildSkyRoom(s.room.c) end
+		if s.room.gen then s.room.props = buildSkyRoom(s.room.c, s.room.yaw) end
 	end
 end)
 
