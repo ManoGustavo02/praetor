@@ -301,6 +301,7 @@ end
 local SMALLER = { ["Praetor.H2"] = "Praetor.H3", ["Praetor.H3"] = "Praetor.SmallB", ["Praetor.BodyB"] = "Praetor.SmallB", ["Praetor.Body"] = "Praetor.Small", ["Praetor.SmallB"] = "Praetor.Tiny", ["Praetor.Small"] = "Praetor.Tiny" }
 function UI.FitFont(text, font, w)
 	text = tostring(text or "")
+	if text == "" then return text, font end
 	local f = font
 	while f do
 		surface.SetFont(f)

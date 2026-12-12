@@ -196,7 +196,10 @@ P.AddTab("wiki", {
 		end
 		page.Paint = function(s) paintOps(s.ops) end
 
+		local curBtn
 		local function open(a)
+			rsc:SetAlpha(0)
+			rsc:AlphaTo(255, 0.16)
 			cur = a
 			page:InvalidateLayout(true)
 			if rsc.GetVBar then rsc:GetVBar():SetScroll(0) end
@@ -235,13 +238,15 @@ P.AddTab("wiki", {
 					b:SetTooltip(t.sub)
 					b.Paint = function(s, w, h)
 						local sel = cur == a
-						local hov = s:IsHovered()
-						UI.Round(0, 0, w, h, S(8), sel and Color(C.bronze.r, C.bronze.g, C.bronze.b, 55) or (hov and C.panel2 or C.panel), sel and C.bronze or C.line, 1)
+						s.hov = UI.Lerp(s.hov or 0, s:IsHovered() and 1 or 0, 14)
+						s.sel = UI.Lerp(s.sel or (sel and 1 or 0), sel and 1 or 0, 14)
+						UI.Round(0, 0, w, h, S(8), P.LerpColor(s.sel, P.LerpColor(s.hov, C.panel, C.hover), P.LerpColor(0.25, C.panel, C.bronze)), P.LerpColor(s.sel, C.line, C.bronze), 1)
 						UI.Icon(a.icon or "info", S(10), (h - 18) / 2, 18)
 						local tt, tf = UI.FitFont(t.title, "Praetor.SmallB", w - S(46))
 						UI.Text(tt, tf, S(38), h / 2, sel and C.ivory or C.text, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
 					end
-					b.DoClick = function() UI.Sound("click") open(a) end
+					b.DoClick = function() if cur ~= a then UI.Sound("tab") open(a) end end
+					if cur == a then curBtn = b end
 				end
 			end
 			end
@@ -257,5 +262,11 @@ P.AddTab("wiki", {
 		search.OnChange = function() fill() end
 		fill()
 		open(cur)
+		-- opened from a link: the list goes to the article
+		timer.Simple(0.05, function()
+			if not (IsValid(curBtn) and IsValid(lsc)) then return end
+			local _, by = curBtn:GetPos()
+			if by + curBtn:GetTall() > lsc:GetTall() - S(60) then lsc:GetVBar():AnimateTo(by - lsc:GetTall() / 2, 0.25) end
+		end)
 	end,
 })

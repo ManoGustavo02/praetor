@@ -184,16 +184,16 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0914; c
 .evDeco svg { width: 100%; height: 100%; overflow: visible; display: block; }
 .evCap { position: absolute; left: 1.6vh; right: 1.6vh; top: -2vh; height: 4.4vh; pointer-events: none; }
 .evCap svg { width: 100%; height: 100%; display: block; }
-.bulb { -webkit-animation: blink 1.6s steps(1) infinite; animation: blink 1.6s steps(1) infinite; }
-.bulb.b2 { -webkit-animation-delay: -.8s; animation-delay: -.8s; }
+.bulb { -webkit-animation: blink 1.7s ease-in-out infinite alternate; animation: blink 1.7s ease-in-out infinite alternate; }
+.bulb.b2 { -webkit-animation-delay: -1.7s; animation-delay: -1.7s; }
 .sway { -webkit-transform-origin: 50% 0; transform-origin: 50% 0; -webkit-animation: sway 4s ease-in-out infinite alternate; animation: sway 4s ease-in-out infinite alternate; }
 .bob { -webkit-animation: bob 3.2s ease-in-out infinite alternate; animation: bob 3.2s ease-in-out infinite alternate; }
 .wig { -webkit-transform-origin: 50% 100%; transform-origin: 50% 100%; -webkit-animation: wig 2.4s ease-in-out infinite; animation: wig 2.4s ease-in-out infinite; }
 #evTint { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
-@-webkit-keyframes blink { 0% { opacity: 1; } 50% { opacity: .3; } }
-@keyframes blink { 0% { opacity: 1; } 50% { opacity: .3; } }
-@-webkit-keyframes sway { 0% { -webkit-transform: rotate(-1.2deg); } 100% { -webkit-transform: rotate(1.2deg); } }
-@keyframes sway { 0% { transform: rotate(-1.2deg); } 100% { transform: rotate(1.2deg); } }
+@-webkit-keyframes blink { 0%, 20% { opacity: 1; } 80%, 100% { opacity: .35; } }
+@keyframes blink { 0%, 20% { opacity: 1; } 80%, 100% { opacity: .35; } }
+@-webkit-keyframes sway { 0% { -webkit-transform: translateX(-.5vh); } 100% { -webkit-transform: translateX(.5vh); } }
+@keyframes sway { 0% { transform: translateX(-.5vh); } 100% { transform: translateX(.5vh); } }
 @-webkit-keyframes bob { 0% { -webkit-transform: translateY(0); } 100% { -webkit-transform: translateY(2.2vh); } }
 @keyframes bob { 0% { transform: translateY(0); } 100% { transform: translateY(2.2vh); } }
 @-webkit-keyframes wig { 0%, 70%, 100% { -webkit-transform: rotate(0); } 78% { -webkit-transform: rotate(-9deg); } 86% { -webkit-transform: rotate(7deg); } }
@@ -646,7 +646,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0914; c
 		}
 
 		var EVENTS = { christmas: 1, newyear: 1, carnival: 1, easter: 1, halloween: 1, junina: 1 };
-		var want = String(param("ev") || "auto").toLowerCase();
+		var want = String(param("ev") || "off").toLowerCase(); // servers before 1.8.0 have no switch for it and send nothing
 		if (want === "off" || want === "0") return;
 		var today = new Date();
 		var ev = EVENTS[want] ? want : pick(today);
@@ -740,23 +740,13 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0914; c
 			}
 		}
 
-		// a string across the top: Christmas lights or June flags
+		// a string across the top: Christmas lights, Carnival pennants or June flags. It ends
+		// above the logo and the cards, so it never goes over the server name
 		var topBox = document.createElement("div");
 		topBox.id = "evTop";
 		function topString(kind) {
 			var w = window.innerWidth || document.documentElement.clientWidth;
-			var h = vh(9), seg = Math.max(140, w / 6), pins = Math.ceil(w / seg) + 1, html = "";
-			if (kind === "streamers") {
-				// paper streamers hanging from the top, in curls
-				var SC = ["#ff4fb4", "#ffd23f", "#4be08a", "#4aa8ff", "#ff9a42", "#a98bff"], out = "";
-				for (var q = 0; q < 14; q++) {
-					var sx = w * (q + 0.5) / 14 + Math.sin(q * 12.9) * w * 0.02, len = vh(7) + (Math.abs(Math.sin(q * 7.3)) * vh(9)), amp = vh(1.1), d2 = "M" + sx.toFixed(1) + " -4", yy = 0, side = 1;
-					while (yy < len) { d2 += " q" + (amp * 2 * side).toFixed(1) + " " + vh(1).toFixed(1) + " 0 " + vh(2).toFixed(1); yy += vh(2); side = -side; }
-					out += '<path d="' + d2 + '" fill="none" stroke="' + INK + '" stroke-width="' + vh(1.15) + '"/><path d="' + d2 + '" fill="none" stroke="' + SC[q % SC.length] + '" stroke-width="' + vh(0.75) + '"/>';
-				}
-				topBox.innerHTML = '<svg width="' + w + '" height="' + vh(18) + '" ' + S + '>' + out + '</svg>';
-				return;
-			}
+			var h = vh(6.4), seg = Math.max(140, w / 6), pins = Math.ceil(w / seg) + 1, html = "";
 			var COLS = kind === "lights" ? ["#ff4d5e", "#4be08a", "#ffd23f", "#4aa8ff", "#ff9a42"] : ["#ff4d5e", "#ffd23f", "#4be08a", "#4aa8ff", "#ff7cc0", "#ff9a42", "#a98bff"];
 			var y0 = h * 0.06, sag = h * (kind === "lights" ? 0.42 : 0.34);
 			var path = "M" + (-seg * 0.2) + " " + y0, n = 0;
@@ -767,7 +757,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0914; c
 			html += '<path d="' + path + '" fill="none" stroke="' + INK + '" stroke-width="' + Math.max(4, h * 0.08) + '"/><path d="' + path + '" fill="none" stroke="' + (kind === "lights" ? "#3f8f5a" : "#d9c9a8") + '" stroke-width="' + Math.max(2, h * 0.035) + '"/>';
 			for (p = 0; p < pins; p++) {
 				var a = -seg * 0.2 + p * seg;
-				var per = kind === "lights" ? 4 : 6;
+				var per = kind === "lights" ? 6 : Math.max(6, Math.round(seg / (h * 0.62)));
 				for (var j = 1; j < per; j++) {
 					var t = j / per, x = a + seg * t, y = y0 + 2 * sag * 2 * t * (1 - t) * 0.5 * 2;
 					// point on the quadratic curve: (1-t)^2*y0 + 2t(1-t)*(y0+2sag) + t^2*y0
@@ -780,12 +770,14 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0914; c
 							+ '<ellipse cx="' + x + '" cy="' + (y + r * 1.55) + '" rx="' + (r * 0.85) + '" ry="' + (r * 1.2) + '" fill="' + cl + '" stroke="' + INK + '" stroke-width="2.5"/>'
 							+ '<ellipse cx="' + (x - r * 0.3) + '" cy="' + (y + r * 1.15) + '" rx="' + (r * 0.22) + '" ry="' + (r * 0.4) + '" fill="#ffffff" opacity=".7"/></g>';
 					} else {
-						var fw = seg / per * 0.78, fh = h * 0.42;
-						html += '<path d="M' + (x - fw / 2) + ' ' + y + ' L' + (x + fw / 2) + ' ' + y + ' L' + x + ' ' + (y + fh) + ' Z" fill="' + cl + '" stroke="' + INK + '" stroke-width="2.5"/>';
+						var fw = Math.min(seg / per * 0.62, h * 0.46), fh = h * 0.46;
+						html += '<path d="M' + (x - fw / 2) + ' ' + y + ' L' + (x + fw / 2) + ' ' + y + (kind === "flags"
+								? ' L' + (x + fw / 2) + ' ' + (y + fh) + ' L' + x + ' ' + (y + fh * 0.66) + ' L' + (x - fw / 2) + ' ' + (y + fh)
+								: ' L' + x + ' ' + (y + fh)) + ' Z" fill="' + cl + '" stroke="' + INK + '" stroke-width="2.5"/>';
 					}
 				}
 			}
-			topBox.innerHTML = '<svg class="' + (kind === "flags" ? "sway" : "") + '" width="' + w + '" height="' + h + '" ' + S + '>' + html + '</svg>';
+			topBox.innerHTML = '<svg class="' + (kind === "lights" ? "" : "sway") + '" width="' + w + '" height="' + h + '" ' + S + '>' + html + '</svg>';
 		}
 
 		// ------------------------------------------------ canvas: snow, confetti, fireworks...
@@ -880,37 +872,56 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0914; c
 			};
 		}
 
-		function makeEggs(n) {
-			var COLS = [["#ffb3d9", "#ff6fae"], ["#a8e6ff", "#4aa8ff"], ["#fff1a8", "#ffbf2f"], ["#c3f7c8", "#3fcf74"], ["#e0ccff", "#9a6bff"]];
-			var f = [];
+		function makePetals(n) {
+			var COLS = ["#ffb3d9", "#ffd6ea", "#fff1a8"], f = [];
 			function reset(q, top) {
-				var c = COLS[Math.floor(rnd(0, COLS.length))];
-				q.x = rnd(0, W); q.y = top ? rnd(-H * 0.6, -30) : rnd(0, H); q.s = rnd(11, 18); q.vy = rnd(35, 70); q.r = rnd(-0.6, 0.6); q.vr = rnd(-0.8, 0.8); q.c = c[0]; q.c2 = c[1];
+				q.x = rnd(0, W); q.y = top ? -20 : rnd(0, H); q.s = rnd(6, 10); q.vy = rnd(22, 46); q.p = rnd(0, 6.28); q.r = rnd(0, 6.28); q.vr = rnd(0.3, 0.9); q.c = COLS[Math.floor(rnd(0, COLS.length))];
 			}
 			for (var i = 0; i < n; i++) { var q = {}; reset(q, false); f.push(q); }
-			return function (dt) {
+			return function (dt, t) {
 				for (var i = 0; i < f.length; i++) {
 					var q = f[i], s = q.s * K;
 					q.y += q.vy * dt * K; q.r += q.vr * dt;
-					if (q.y > H + 40) reset(q, true);
+					if (q.y > H + 20) reset(q, true);
 					ctx.save();
-					ctx.translate(q.x, q.y);
+					ctx.translate(q.x + Math.sin(t * 0.9 + q.p) * 26 * K, q.y);
 					ctx.rotate(q.r);
-					ctx.scale(1, 1.3);
-					circle(0, 0, s);
-					ctx.fillStyle = q.c; ctx.fill();
-					ctx.save();
-					ctx.clip();
-					ctx.strokeStyle = q.c2; ctx.lineWidth = 3.2 * K;
+					ctx.scale(1, 0.55 + 0.45 * Math.abs(Math.cos(t * 1.1 + q.p)));
+					ctx.globalAlpha = 0.85;
+					ctx.fillStyle = q.c;
 					ctx.beginPath();
-					for (var z = -1; z <= 1; z += 0.25) ctx.lineTo(z * s, (Math.round((z + 1) * 4) % 2 ? -0.18 : 0.18) * s);
-					ctx.stroke();
-					ctx.restore();
-					ctx.lineWidth = 2.6 * K / 1.15; ctx.strokeStyle = INK;
-					circle(0, 0, s); ctx.stroke();
+					ctx.moveTo(-s, s * 0.7);
+					ctx.quadraticCurveTo(-s * 0.9, -s * 0.9, s, -s);
+					ctx.quadraticCurveTo(s * 0.9, s * 0.9, -s, s * 0.7);
+					ctx.fill();
 					ctx.restore();
 				}
 			};
+		}
+		// grass with painted eggs and tulips standing on the top edge of the download card
+		function grassCap() {
+			var c = $("dl");
+			if (!c) return;
+			var old = c.getElementsByClassName ? c.getElementsByClassName("evGrass")[0] : null;
+			var d = old || document.createElement("div");
+			d.className = "evGrass";
+			if (!old) c.appendChild(d);
+			var w = Math.max(60, c.offsetWidth - vh(4.4)), h = vh(5.4), u = h / 54, out = "", x, n;
+			d.style.cssText = "position:absolute;left:2.2vh;top:" + (-h) + "px;width:" + w + "px;height:" + h + "px;pointer-events:none;";
+			var E = [["#ffb3d9", "#ff6fae"], ["#a8e6ff", "#4aa8ff"], ["#fff1a8", "#ffbf2f"], ["#c3f7c8", "#3fcf74"], ["#e0ccff", "#9a6bff"]];
+			var many = Math.max(4, Math.round(w / (u * 74))), step = w / many;
+			for (n = 0; n < many; n++) {
+				x = step * (n + 0.5);
+				var e = E[Math.floor(n / 2) % E.length];
+				if (n % 2 === 0) out += '<g transform="translate(' + x.toFixed(1) + ' ' + (h - 18 * u).toFixed(1) + ') rotate(' + (n % 4 ? -8 : 8) + ') scale(' + u.toFixed(3) + ')" stroke-width="3"><path d="M0-25C9-25 14-12 14-1S9 19 0 19-14 10-14-1-9-25 0-25Z" fill="' + e[0] + '"/><path d="M-13-5l6-4 7 5 7-5 6 4M-13 5l6-4 7 5 7-5 6 4" fill="none" stroke="' + e[1] + '" stroke-width="4"/></g>';
+				else out += '<g transform="translate(' + x.toFixed(1) + ' ' + h.toFixed(1) + ') scale(' + u.toFixed(3) + ')"><path d="M0 2V-26" stroke-width="7"/><path d="M0 2V-26" stroke="#3fae5f" stroke-width="3"/><path stroke-width="3" d="M-9-41l5 4 4-7 4 7 5-4c2 9-2 16-9 16s-11-7-9-16Z" fill="' + E[(Math.floor(n / 2) + 2) % E.length][1] + '"/></g>';
+			}
+			var bw = 9 * u, k = 0;
+			for (x = 0; x < w - bw * 0.5; x += bw * 0.82, k++) {
+				var bh = (11 + (k * 7) % 5 * 2.6) * u, lean = ((k * 5) % 3 - 1) * 3 * u, r2 = Math.min(w, x + bw);
+				out += '<path d="M' + x.toFixed(1) + ' ' + (h + 2) + ' Q' + (x + lean * 0.4).toFixed(1) + ' ' + (h - bh * 0.6).toFixed(1) + ' ' + ((x + r2) / 2 + lean).toFixed(1) + ' ' + (h - bh).toFixed(1) + ' Q' + (r2 + lean * 0.4).toFixed(1) + ' ' + (h - bh * 0.5).toFixed(1) + ' ' + r2.toFixed(1) + ' ' + (h + 2) + 'Z" fill="' + (k % 2 ? "#5cdc8a" : "#3fae5f") + '" stroke-width="' + (2.4 * u).toFixed(2) + '"/>';
+			}
+			d.innerHTML = '<svg width="' + w + '" height="' + h + '" ' + S + '>' + out + '</svg>';
 		}
 
 		function makeBats(n) {
@@ -983,19 +994,21 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0914; c
 		} else if (ev === "newyear") {
 			layers.push(makeFireworks());
 			layers.push(makeConfetti(40, ["#ffd23f", "#ffffff", "#e9a91c"], true));
-			deco(head, "", "left:1.6vh;top:-7.4vh;width:8vh;height:9vh;-webkit-transform:rotate(-8deg);transform:rotate(-8deg);",
+			deco(head, "", "left:-1.4vh;top:-4.4vh;width:6.2vh;height:7.2vh;-webkit-transform:rotate(-8deg);transform:rotate(-8deg);",
 				'<svg viewBox="0 0 60 70" ' + S + ' stroke-width="3.5"><path fill="#4aa8ff" d="M10 64L30 8 50 64Z"/><path fill="none" stroke="#ffd23f" stroke-width="5" d="M22 40 38 40M17 52 43 52M26 26 34 26"/>'
 				+ '<path fill="none" d="M10 64L30 8 50 64Z"/><circle cx="30" cy="8" r="6" fill="#ff4d5e"/></svg>');
 		} else if (ev === "carnival") {
 			layers.push(makeConfetti(150, ["#ff4fb4", "#ffd23f", "#4be08a", "#4aa8ff", "#ff9a42", "#a98bff", "#ffffff"]));
-			tops = "streamers";
+			tops = "pennants";
 			deco(head, "", "left:6vh;top:7vh;width:8.6vh;height:5.4vh;-webkit-transform:rotate(-8deg);transform:rotate(-8deg);",
 				'<svg viewBox="0 0 90 56" ' + S + ' stroke-width="3.5"><path fill="#a98bff" d="M6 14C20 4 34 6 45 14 56 6 70 4 84 14 82 34 70 46 58 46 52 46 48 42 45 37 42 42 38 46 32 46 20 46 8 34 6 14Z"/>'
 				+ '<ellipse cx="28" cy="25" rx="9" ry="6" fill="#120e20"/><ellipse cx="62" cy="25" rx="9" ry="6" fill="#120e20"/><path d="M14 12 8 2M22 8 20 0M30 8 32 0" stroke="#ffd23f" stroke-width="4"/>'
 				+ '<circle cx="45" cy="14" r="4" fill="#ffd23f"/></svg>');
 		} else if (ev === "easter") {
-			layers.push(makeEggs(16));
-			deco(head, "wig", "left:1.4vh;top:-7.6vh;width:8.4vh;height:8.6vh;",
+			layers.push(makePetals(34));
+			grassCap();
+			setTimeout(grassCap, 1200);
+			deco(head, "wig", "left:1.7vh;top:-4.9vh;width:6vh;height:6vh;",
 				'<svg viewBox="0 0 60 60" ' + S + ' stroke-width="3"><ellipse cx="19" cy="30" rx="8" ry="24" fill="#ffffff"/><ellipse cx="19" cy="32" rx="3.6" ry="16" fill="#ffb3d9" stroke="none"/>'
 				+ '<ellipse cx="41" cy="30" rx="8" ry="24" fill="#ffffff"/><ellipse cx="41" cy="32" rx="3.6" ry="16" fill="#ffb3d9" stroke="none"/></svg>');
 			deco($("tips"), "", "left:3vh;top:-7.2vh;width:9vh;height:8vh;",
@@ -1052,7 +1065,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0914; c
 			raf(frame);
 		}
 		raf(frame);
-		var onSize = function () { size(); if (tops) topString(tops); if (ev === "christmas") snowCaps(); };
+		var onSize = function () { size(); if (tops) topString(tops); if (ev === "christmas") snowCaps(); if (ev === "easter") grassCap(); };
 		if (window.addEventListener) window.addEventListener("resize", onSize, false);
 		else if (window.attachEvent) window.attachEvent("onresize", onSize);
 	} catch (err) {}

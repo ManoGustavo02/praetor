@@ -120,7 +120,7 @@ set_scoreboard_stats|Server numbers on the TAB|Números do servidor no TAB
 setd_scoreboard_stats|Average ping, FPS, time of the map, uptime, peak and players of the day.|Ping médio, FPS, tempo do mapa, tempo ligado, pico e jogadores do dia.
 set_scoreboard_flags|Country flags on the TAB|Bandeiras dos países no TAB
 setd_scoreboard_flags|The flag of each player's country next to the name. Players can hide their own.|A bandeira do país de cada jogador do lado do nome. Cada um pode esconder a sua.
-sb_search|Search by name, SteamID, rank or job|Buscar nome, SteamID, cargo ou profissão
+sb_search|Name, SteamID, rank or job|Nome, SteamID, cargo, profissão
 sb_nobody|Nobody here matches.|Ninguém aqui combina com isso.
 sb_pinned|Pinned|Fixados
 sb_pin_d|Pin to the top of your TAB (only you see it)|Fixar no topo do seu TAB (só você vê)

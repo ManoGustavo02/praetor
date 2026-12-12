@@ -32,7 +32,7 @@ do
 		surface.SetFont(self.font)
 		local tw = surface.GetTextSize(self.label)
 		local iw = (self.icon and (16 + S(6)) or 0) + ((self.kind == "toggle_on" or self.kind == "toggle_off") and S(34) or 0)
-		self:SetWide(tw + iw + (pad or S(18)) * 2)
+		self:SetWide(tw + iw + math.max(pad or S(18), S(8) + 2) * 2)
 		return self
 	end
 
@@ -602,8 +602,8 @@ function UI.Modal(title, w, h)
 	close:SetPos(w - S(48), S(10))
 	close.OnCursorEntered = function() UI.Sound("hover") end
 	close.Paint = function(s, cw, ch)
-		s.h = UI.Lerp(s.h or 0, s:IsHovered() and 1 or 0, 16)
-		UI.Round(0, 0, cw, ch, ch / 2, P.LerpColor(s.h, C.panel2, C.crimson), P.LerpColor(s.h, C.line, C.ink))
+		s.hov = UI.Lerp(s.hov or 0, s:IsHovered() and 1 or 0, 16)
+		UI.Round(0, 0, cw, ch, ch / 2, P.LerpColor(s.hov, C.panel2, C.crimson), P.LerpColor(s.hov, C.line, C.ink))
 		local col = s:IsHovered() and color_white or C.muted
 		draw.NoTexture()
 		surface.SetDrawColor(col)
