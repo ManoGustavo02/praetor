@@ -27,11 +27,6 @@ end
 local HEAD_H = S(100)
 local ROW_H = S(22)
 
--- the quick action tiles, in sections (move, state, life, punish, manage)
-local function buildActions(sc, ply)
-	P.FillQuickActions(sc, ply, { cols = 3, tall = 44, gap = 6 })
-end
-
 local function detail(panel, ply)
 	panel:Clear()
 	panel.Think = nil
@@ -65,13 +60,13 @@ local function detail(panel, ply)
 	local av = UI.FramedAvatar(panel, S(60), ply)
 	av:SetPos(S(12), S(12))
 
-	local sc = UI.Scroll(panel)
+	-- the quick actions, one section at a time (move, state, life, punish, manage)
+	local sc = P.ActionPages(panel, ply)
 	sc:Dock(FILL)
 	local function margin()
 		sc:DockMargin(S(12), HEAD_H + S(20) + rowCount * ROW_H, S(12), S(10))
 	end
 	margin()
-	buildActions(sc, ply)
 
 	-- buttons and info follow the player's state live (god, freeze, mute...)
 	local state = P.QuickState(ply)
@@ -80,7 +75,7 @@ local function detail(panel, ply)
 		local now = P.QuickState(ply)
 		if now ~= state then
 			state = now
-			buildActions(sc, ply)
+			sc:Fill()
 		end
 		local n = #infoRows(ply)
 		if n ~= rowCount then

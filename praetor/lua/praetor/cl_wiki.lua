@@ -20,7 +20,7 @@ en = { title = "Getting started", sub = "The first minutes with Praetor", blocks
 	{ "b", {
 		"Settings > General: the language of the menu and of the chat messages.",
 		"Ranks: create your staff ranks and choose what each one can do.",
-		"Settings > Discord webhook: send the logs to a Discord channel (see the Logs and Discord article).",
+		"Discord tab: send the logs to a Discord channel (see the Logs and Discord article).",
 		"Settings > Loading screen: the page players see while they join.",
 	} },
 	{ "tip", "Already used SAM or ULX? Settings > Import from SAM / ULX brings the ranks, users and bans over." },
@@ -38,7 +38,7 @@ pt = { title = "Primeiros passos", sub = "Os primeiros minutos com o Praetor", b
 	{ "b", {
 		"Configurações > Geral: o idioma do menu e das mensagens do chat.",
 		"Cargos: crie os cargos da staff e escolha o que cada um pode fazer.",
-		"Configurações > Webhook do Discord: mande os logs para um canal do Discord (veja o artigo Logs e Discord).",
+		"Aba Discord: mande os logs para um canal do Discord (veja o artigo Logs e Discord).",
 		"Configurações > Tela de loading: a página que o jogador vê enquanto entra.",
 	} },
 	{ "tip", "Já usava SAM ou ULX? Configurações > Importar do SAM / ULX traz os cargos, usuários e bans." },
@@ -304,7 +304,7 @@ en = { title = "Punishments", sub = "Warnings, mutes, jail and bans", blocks = {
 	{ "k", {
 		{ "!warn", "a warning with points. Points add up and expire after some days" },
 		{ "!mute / !gag", "blocks the chat / the voice, for a time or until removed" },
-		{ "!jail", "puts the player in a cell, for a time or until !unjail" },
+		{ "!jail", "builds a prison cell around the player, for a time or until !unjail. If they are in a wall, in the air or in a tight place, it looks for free room nearby" },
 		{ "!kick", "removes the player from the server" },
 		{ "!ban / !banid", "bans an online player / a SteamID" },
 	} },
@@ -318,7 +318,7 @@ pt = { title = "Punições", sub = "Advertências, mutes, prisão e bans", block
 	{ "k", {
 		{ "!warn", "uma advertência com pontos. Os pontos somam e vencem depois de alguns dias" },
 		{ "!mute / !gag", "bloqueia o chat / a voz, por um tempo ou até tirar" },
-		{ "!jail", "coloca o jogador numa cela, por um tempo ou até !unjail" },
+		{ "!jail", "monta uma cela de prisão em volta do jogador, por um tempo ou até !unjail. Se ele estiver numa parede, no ar ou num lugar apertado, ela procura espaço livre por perto" },
 		{ "!kick", "tira o jogador do servidor" },
 		{ "!ban / !banid", "bane um jogador online / um SteamID" },
 	} },
@@ -341,11 +341,13 @@ en = { title = "Logs and Discord", sub = "Sending the logs to a Discord channel"
 	} },
 	{ "h", "2. Paste it in Praetor" },
 	{ "n", {
-		"Here in the menu: Settings > Discord webhook.",
-		"Paste the link in \"Webhook URL\". Only owners see and change this field.",
-		"Choose the language of the messages and the bot name.",
-		"Press \"Send a test\". A test message should show in the channel within seconds.",
+		"Here in the menu: the Discord tab. Only owners see and change the links.",
+		"Paste the link in \"Main link\": everything goes to that channel.",
+		"To split the subjects, paste another link in the card of each one (punishments, reports, commands...). The same link can be used in more than one.",
+		"Press \"Test\". A message should show in the channel within seconds.",
 	} },
+	{ "h", "Live server status" },
+	{ "p", "Turn on \"Live server status\" and give it the link of a channel just for that. Praetor sends one message and keeps updating it: players, staff online, map, server FPS, average ping, uptime, the peak of the day and who is online. If you delete the message, another one is sent." },
 	{ "h", "3. Choose what is sent" },
 	{ "k", {
 		{ "Commands", "every command: who used it, on whom and what" },
@@ -363,14 +365,15 @@ en = { title = "Logs and Discord", sub = "Sending the logs to a Discord channel"
 		{ "TTT rounds", "the start and end of rounds" },
 	} },
 	{ "h", "Weekly report" },
-	{ "p", "Once a week (Monday at 12:00 by default, server time) the webhook also gets a summary of the last 7 days: players and new players, the peak online, staff hours and the most active staff, bans, kicks, warnings, reports and how fast they were closed, the average tick, the time with lag and what the anti-crash did. Numbers that can be compared show the change from the week before. Change the day and hour, or turn it off, in Settings > Discord webhook. \"Send the weekly report now\" sends one right away to see how it looks." },
+	{ "p", "Once a week (Monday at 12:00 by default, server time) the webhook also gets a summary of the last 7 days: players and new players, the peak online, staff hours and the most active staff, bans, kicks, warnings, reports and how fast they were closed, the average tick, the time with lag and what the anti-crash did. Numbers that can be compared show the change from the week before. Change the day and hour, or turn it off, in the Discord tab. \"Send it now\" sends one right away to see how it looks." },
 	{ "tip", "A good start: Commands, Punishments, Reports, Ranks and Security. Leave Chat and Kills off on busy servers, or the channel moves too fast to read." },
 	{ "warn", "Treat the webhook URL as a password: anyone with it can post in your channel. Praetor never sends it to players. If it leaks, delete the webhook in Discord and create a new one." },
 	{ "h", "The test does not arrive?" },
 	{ "b", {
 		"Check the link: it starts with https://discord.com/api/webhooks/.",
 		"The webhook may have been deleted in Discord: create a new one.",
-		"Some hosts block requests to Discord. Installing the CHTTP module on the server solves it; Praetor uses it by itself.",
+		"\"Discord's protection refuses this server\" (error 403): the link is right, but Discord refuses the address of the host. Use the relay at the end of the Discord tab (free, 3 steps), or install the gmsv_reqwest or gmsv_chttp module; Praetor uses it by itself.",
+		"Webhook of a forum channel: open a post, copy its ID and add ?thread_id=ID to the end of the link.",
 	} },
 } },
 pt = { title = "Logs e Discord", sub = "Mandando os logs para um canal do Discord", blocks = {
@@ -383,11 +386,13 @@ pt = { title = "Logs e Discord", sub = "Mandando os logs para um canal do Discor
 	} },
 	{ "h", "2. Cole no Praetor" },
 	{ "n", {
-		"Aqui no menu: Configurações > Webhook do Discord.",
-		"Cole o link em \"URL do webhook\". Só os donos veem e mudam esse campo.",
-		"Escolha o idioma das mensagens e o nome do bot.",
-		"Aperte \"Enviar um teste\". Uma mensagem de teste deve aparecer no canal em poucos segundos.",
+		"Aqui no menu: a aba Discord. Só os donos veem e mudam os links.",
+		"Cole o link em \"Link principal\": tudo vai para esse canal.",
+		"Para separar os assuntos, cole outro link no cartão de cada um (punições, denúncias, comandos...). O mesmo link pode ser usado em mais de um.",
+		"Aperte \"Testar\". Uma mensagem deve aparecer no canal em poucos segundos.",
 	} },
+	{ "h", "Status ao vivo do servidor" },
+	{ "p", "Ligue o \"Status ao vivo do servidor\" e dê a ele o link de um canal só para isso. O Praetor manda uma mensagem e fica atualizando ela: jogadores, staff online, mapa, FPS do servidor, ping médio, tempo ligado, pico do dia e quem está online. Se você apagar a mensagem, ele manda outra." },
 	{ "h", "3. Escolha o que é enviado" },
 	{ "k", {
 		{ "Comandos", "todo comando: quem usou, em quem e o quê" },
@@ -405,14 +410,15 @@ pt = { title = "Logs e Discord", sub = "Mandando os logs para um canal do Discor
 		{ "Rodadas do TTT", "início e fim das rodadas" },
 	} },
 	{ "h", "Relatório semanal" },
-	{ "p", "Uma vez por semana (segunda às 12:00 por padrão, no horário do servidor) o webhook também recebe um resumo dos últimos 7 dias: jogadores e jogadores novos, o pico online, horas da staff e a staff mais ativa, bans, kicks, avisos, denúncias e a rapidez com que foram fechadas, o tick médio, o tempo com lag e o que o anti-crash fez. Os números que dão para comparar mostram a diferença para a semana anterior. Mude o dia e a hora, ou desligue, em Configurações > Webhook do Discord. \"Enviar o relatório agora\" manda um na hora para ver como fica." },
+	{ "p", "Uma vez por semana (segunda às 12:00 por padrão, no horário do servidor) o webhook também recebe um resumo dos últimos 7 dias: jogadores e jogadores novos, o pico online, horas da staff e a staff mais ativa, bans, kicks, avisos, denúncias e a rapidez com que foram fechadas, o tick médio, o tempo com lag e o que o anti-crash fez. Os números que dão para comparar mostram a diferença para a semana anterior. Mude o dia e a hora, ou desligue, na aba Discord. \"Enviar agora\" manda um na hora para ver como fica." },
 	{ "tip", "Um bom começo: Comandos, Punições, Denúncias, Cargos e Segurança. Deixe Chat e Mortes desligados em servidor cheio, senão o canal corre rápido demais para ler." },
 	{ "warn", "Trate a URL do webhook como uma senha: quem tiver ela posta no seu canal. O Praetor nunca manda ela para os jogadores. Se vazar, apague o webhook no Discord e crie outro." },
 	{ "h", "O teste não chega?" },
 	{ "b", {
 		"Confira o link: ele começa com https://discord.com/api/webhooks/.",
 		"O webhook pode ter sido apagado no Discord: crie outro.",
-		"Algumas hospedagens bloqueiam o Discord. Instalar o módulo CHTTP no servidor resolve; o Praetor usa ele sozinho.",
+		"\"A proteção do Discord recusa este servidor\" (erro 403): o link está certo, mas o Discord recusa o endereço da hospedagem. Use o relay no fim da aba Discord (grátis, 3 passos), ou instale o módulo gmsv_reqwest ou gmsv_chttp; o Praetor usa sozinho.",
+		"Webhook de canal de fórum: abra uma postagem, copie o ID dela e ponha ?thread_id=ID no fim do link.",
 	} },
 } } },
 
@@ -532,7 +538,7 @@ pt = { title = "AutoMod e segurança", sub = "Filtros e proteção da staff", bl
 
 -- ==================================================================== loading + scoreboard
 { id = "looks", icon = "image",
-en = { title = "Loading screen, scoreboard and chat", sub = "What every player sees", blocks = {
+en = { title = "Loading screen and chat", sub = "What every player sees", blocks = {
 	{ "h", "Loading screen" },
 	{ "n", {
 		"Settings > Loading screen: turn it on.",
@@ -541,8 +547,7 @@ en = { title = "Loading screen, scoreboard and chat", sub = "What every player s
 		"Optional: the Discord invite and a music link with its volume.",
 	} },
 	{ "p", "The page shows the download progress by itself. If the server already had its own loading screen, it stays until you save this option." },
-	{ "h", "Scoreboard (TAB)" },
-	{ "p", "Settings > Scoreboard: grouping by rank, job or none, the title, DarkRP info and music while the TAB is open." },
+	{ "tip", "The scoreboard has its own article: The TAB." },
 	{ "h", "Chat and over the head" },
 	{ "b", {
 		"Settings > Chat: Praetor's chat box, avatars, rank tags, times, local chat distance and pictures in the chat.",
@@ -550,7 +555,7 @@ en = { title = "Loading screen, scoreboard and chat", sub = "What every player s
 		"Each player turns sounds, music and the chat box off for themselves in Settings > This computer.",
 	} },
 } },
-pt = { title = "Tela de loading, placar e chat", sub = "O que todo jogador vê", blocks = {
+pt = { title = "Tela de loading e chat", sub = "O que todo jogador vê", blocks = {
 	{ "h", "Tela de loading" },
 	{ "n", {
 		"Configurações > Tela de loading: ligue.",
@@ -559,13 +564,94 @@ pt = { title = "Tela de loading, placar e chat", sub = "O que todo jogador vê",
 		"Opcional: o convite do Discord e um link de música com o volume.",
 	} },
 	{ "p", "A página mostra o progresso dos downloads sozinha. Se o servidor já tinha uma tela de loading própria, ela continua até você salvar esta opção." },
-	{ "h", "Placar (TAB)" },
-	{ "p", "Configurações > Placar: agrupar por cargo, profissão ou nada, o título, informações do DarkRP e música enquanto o TAB está aberto." },
+	{ "tip", "O placar tem um artigo próprio: O TAB." },
 	{ "h", "Chat e em cima da cabeça" },
 	{ "b", {
 		"Configurações > Chat: a caixa de chat do Praetor, avatares, tags de cargo, horário, distância do chat local e imagens no chat.",
 		"Configurações > Tag em cima da cabeça: nome, avatar, cargo, título, tag, profissão, horas, vida e o cartão ao mirar em alguém.",
 		"Cada jogador desliga sons, músicas e a caixa de chat para si em Configurações > Este computador.",
+	} },
+} } },
+
+-- ==================================================================== the TAB
+{ id = "tab", icon = "players",
+en = { title = "The TAB", sub = "Search, views, the player card and the numbers", blocks = {
+	{ "h", "Keeping it open" },
+	{ "p", "The TAB closes when you let go of the key. Click the padlock at the top right to keep it open (a text box also does it); press TAB or ESC, or click the padlock again, to close." },
+	{ "h", "Finding people" },
+	{ "b", {
+		"Search by name, SteamID, rank or job.",
+		"Filters: all, staff, alive, friends on Steam and, on DarkRP, police and wanted.",
+		"Click the title of a column to sort by it: biggest first, smallest first, and back to the groups.",
+		"Three views: list, compact list (it turns on by itself with more than 48 players) and cards.",
+		"The pin on a player's card keeps them at the top of your TAB. Only you see it.",
+	} },
+	{ "h", "The player card" },
+	{ "k", {
+		{ "Profile", "hours, time of this visit, K/D, the ping of the last minute, voice volume, hide their chat, and a note only you read" },
+		{ "Actions", "what your rank can do with the player, split in sections" },
+	} },
+	{ "h", "For the owner" },
+	{ "b", {
+		"Settings > Scoreboard: a notice under the server name, up to 4 buttons with links, the server numbers and the country flags.",
+		"Each player can hide their own flag in Settings > This computer.",
+	} },
+} },
+pt = { title = "O TAB", sub = "Busca, visualizações, cartão do jogador e números", blocks = {
+	{ "h", "Deixando aberto" },
+	{ "p", "O TAB fecha quando você solta a tecla. Clique no cadeado no canto de cima para deixar aberto (usar uma caixa de texto também deixa); aperte TAB ou ESC, ou clique no cadeado de novo, para fechar." },
+	{ "h", "Achando gente" },
+	{ "b", {
+		"Busque por nome, SteamID, cargo ou profissão.",
+		"Filtros: todos, staff, vivos, amigos da Steam e, no DarkRP, polícia e procurados.",
+		"Clique no título de uma coluna para ordenar por ela: do maior, do menor, e de volta aos grupos.",
+		"Três visualizações: lista, lista compacta (liga sozinha com mais de 48 jogadores) e cartões.",
+		"O alfinete no cartão de um jogador deixa ele no topo do seu TAB. Só você vê.",
+	} },
+	{ "h", "O cartão do jogador" },
+	{ "k", {
+		{ "Perfil", "horas, tempo desta visita, K/D, o ping do último minuto, volume da voz, esconder o chat dele e uma anotação que só você lê" },
+		{ "Ações", "o que o seu cargo pode fazer com o jogador, separado por seção" },
+	} },
+	{ "h", "Para o dono" },
+	{ "b", {
+		"Configurações > Placar: um aviso embaixo do nome do servidor, até 4 botões com links, os números do servidor e as bandeiras dos países.",
+		"Cada jogador pode esconder a própria bandeira em Configurações > Este computador.",
+	} },
+} } },
+
+-- ==================================================================== events
+{ id = "events", icon = "gift",
+en = { title = "Seasonal events", sub = "Christmas, Easter and other dates", blocks = {
+	{ "p", "On some dates the loading screen, the TAB and the chat get decorations by themselves, and go back to normal when the date is over." },
+	{ "k", {
+		{ "Christmas", "December 1 to 26" },
+		{ "New Year", "December 27 to January 6" },
+		{ "Carnival", "Saturday to Ash Wednesday" },
+		{ "Easter", "the week before Easter Sunday, until the Monday after" },
+		{ "June festival", "all of June" },
+		{ "Halloween", "October 24 to November 2" },
+	} },
+	{ "b", {
+		"Settings > Seasonal events: turn each place on or off (loading screen, TAB, chat).",
+		"\"Show an event now\" shows one at any date, to see how it looks. Put it back on Automatic after.",
+		"Each player can turn the decorations of the TAB and the chat off in Settings > This computer.",
+	} },
+} },
+pt = { title = "Eventos e datas", sub = "Natal, Páscoa e outras datas", blocks = {
+	{ "p", "Em algumas datas a tela de loading, o TAB e o chat ganham enfeites sozinhos, e voltam ao normal quando a data passa." },
+	{ "k", {
+		{ "Natal", "1º a 26 de dezembro" },
+		{ "Ano Novo", "27 de dezembro a 6 de janeiro" },
+		{ "Carnaval", "de sábado até a Quarta-feira de Cinzas" },
+		{ "Páscoa", "a semana antes do domingo de Páscoa, até a segunda depois" },
+		{ "Festa Junina", "junho inteiro" },
+		{ "Halloween", "24 de outubro a 2 de novembro" },
+	} },
+	{ "b", {
+		"Configurações > Eventos e datas: ligue ou desligue cada lugar (tela de loading, TAB, chat).",
+		"\"Mostrar um evento agora\" mostra um em qualquer data, para ver como fica. Depois volte para Automático.",
+		"Cada jogador pode desligar os enfeites do TAB e do chat em Configurações > Este computador.",
 	} },
 } } },
 
@@ -650,7 +736,7 @@ en = { title = "Common questions", sub = "Quick answers", blocks = {
 		{ "I don't get report alerts", "\"Reports only for staff on duty\" is on: use !staffmode." },
 		{ "The ESP doesn't show", "you must be on duty, have the esp permission and the ESP on (baton)." },
 		{ "Changed a setting, nothing happened", "most changes apply at once; the loading screen applies to the next player who joins." },
-		{ "Webhook test fails", "see Logs and Discord > The test does not arrive?" },
+		{ "The Discord test fails", "see Logs and Discord > The test does not arrive?" },
 	} },
 } },
 pt = { title = "Dúvidas comuns", sub = "Respostas rápidas", blocks = {

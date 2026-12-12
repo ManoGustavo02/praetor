@@ -1,5 +1,5 @@
 Praetor Admin System - Admin Mod, Logs, Scoreboard & AutoMod (ULX / SAM Alternative)
-Versão / Version: 1.7.1
+Versão / Version: 1.8.0
 Autor / Author: Mano Gustavo
 
 Instalação / Install
@@ -15,8 +15,8 @@ Instalação / Install
 Servidores com a versão da Oficina podem adicionar resource.AddWorkshop("<id do addon>") para os jogadores baixarem ícones, sons e fontes mais rápido.
 Servers using the Workshop version can add resource.AddWorkshop("<addon id>") so players download icons, sounds and fonts faster.
 
-Webhook do Discord: se o host bloquear o HTTP do jogo, instale o módulo CHTTP (gmsv_chttp) e o Praetor usa ele sozinho.
-Discord webhook: if your host gets the game HTTP blocked, install the CHTTP module (gmsv_chttp) and Praetor uses it on its own.
+Discord: tudo fica na aba Discord do menu. Se aparecer erro 403, use o relay no fim da aba, ou instale o módulo gmsv_reqwest ou gmsv_chttp (o Praetor usa sozinho).
+Discord: everything is in the Discord tab of the menu. If you get error 403, use the relay at the end of the tab, or install the gmsv_reqwest or gmsv_chttp module (Praetor uses it on its own).
 
 Sons: Openverse, domínio público (CC0). Ver _fontes/CREDITOS_SONS.md.
 Fontes: Bagel Fat One (títulos) e Nunito (texto), SIL Open Font License.

@@ -32,7 +32,7 @@ do
 		surface.SetFont(self.font)
 		local tw = surface.GetTextSize(self.label)
 		local iw = (self.icon and (16 + S(6)) or 0) + ((self.kind == "toggle_on" or self.kind == "toggle_off") and S(34) or 0)
-		self:SetWide(tw + iw + (pad or S(18)) * 2)
+		self:SetWide(tw + iw + math.max(pad or S(18), S(8) + 2) * 2)
 		return self
 	end
 
@@ -95,12 +95,13 @@ do
 			self.tog = UI.Lerp(self.tog or (on and 1 or 0), on and 1 or 0, 14)
 			local t = self.tog
 			UI.Round(0, dy, w, bh, r, P.LerpColor(t, P.LerpColor(self.hov, C.panel2, C.panel3), Color(C.bronzeD.r, C.bronzeD.g, C.bronzeD.b)), P.LerpColor(t, C.line, C.bronzeL))
-			surface.SetFont(self.font)
 			local sw, sh = S(28), S(16)
 			local iw2 = self.icon and (16 + S(6)) or 0
-			local tw = surface.GetTextSize(self.label)
+			local label, lf = UI.FitFont(self.label, self.font, w - sw - S(8) - iw2 - S(18))
+			surface.SetFont(lf)
+			local tw = surface.GetTextSize(label)
 			local total = sw + S(8) + iw2 + tw
-			local x = math.max(S(10), math.floor((w - total) / 2))
+			local x = math.max(S(8), math.floor((w - total) / 2))
 			local sy = math.floor((bh - sh) / 2) + dy
 			UI.Round(x, sy, sw, sh, sh / 2, P.LerpColor(t, C.bg, C.bronze), C.ink)
 			local kn = sh - S(6)
@@ -110,7 +111,7 @@ do
 				UI.Icon(self.icon, x, math.floor((bh - 16) / 2) + dy, 16, on and color_white or Color(255, 255, 255, 150))
 				x = x + iw2
 			end
-			draw.SimpleText(UI.Fit(self.label, self.font, w - x - S(8)), self.font, x, bh / 2 + dy, on and C.ivory or C.text, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+			draw.SimpleText(label, lf, x, bh / 2 + dy, on and C.ivory or C.text, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
 			return true
 		end
 		UI.Round(0, dy, w, bh, r, fill, border)
@@ -118,16 +119,16 @@ do
 		if (k == "primary" or k == "danger") and w > S(30) then
 			UI.Round(math.floor(r * 0.6) + S(2), dy + S(4), w - math.floor(r * 1.2) - S(4), math.max(2, S(3)), S(2), Color(255, 255, 255, 60))
 		end
-		surface.SetFont(self.font)
-		local tw = surface.GetTextSize(self.label)
+		local label, lf = UI.FitFont(self.label, self.font, w - (self.icon and 16 + S(6) or 0) - S(16))
+		surface.SetFont(lf)
+		local tw = surface.GetTextSize(label)
 		local iw = self.icon and (16 + (self.label ~= "" and S(6) or 0)) or 0
 		local x = math.floor((w - tw - iw) / 2)
 		if self.icon then
 			UI.Icon(self.icon, x, math.floor((bh - 16) / 2) + dy, 16, iconCol)
 			x = x + iw
 		end
-		local label = UI.Fit(self.label, self.font, w - iw - S(14))
-		draw.SimpleText(label, self.font, x, bh / 2 + dy, txt, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+		draw.SimpleText(label, lf, x, bh / 2 + dy, txt, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
 		-- small dot on toggles that are on
 		if k == "action_on" then UI.Round(w - S(13), dy + S(6), S(6), S(6), S(3), C.amber, C.ink, 1) end
 		return true
@@ -182,7 +183,7 @@ do
 		-- keepPlaceholder: the hint stays while the box is focused and empty (the chat)
 		if self:GetText() == "" and self:GetPlaceholderText() and self:GetPlaceholderText() ~= "" and (self.keepPlaceholder or not self:HasFocus()) then
 			local x = self.phX or S(10)
-			draw.SimpleText(self:GetPlaceholderText(), self:GetFont(), x, self:IsMultiline() and S(6) or h / 2, C.dim, TEXT_ALIGN_LEFT, self:IsMultiline() and TEXT_ALIGN_TOP or TEXT_ALIGN_CENTER)
+			draw.SimpleText(UI.Fit(self:GetPlaceholderText(), self:GetFont(), w - x - S(8)), self:GetFont(), x, self:IsMultiline() and S(6) or h / 2, C.dim, TEXT_ALIGN_LEFT, self:IsMultiline() and TEXT_ALIGN_TOP or TEXT_ALIGN_CENTER)
 		end
 	end
 
@@ -215,10 +216,18 @@ end
 do
 	local PANEL = {}
 	function PANEL:Init() self.text = "" self.sub = nil self:SetTall(S(34)) end
-	function PANEL:Setup(text, sub) self.text = text self.sub = sub self:SetTall(sub and S(48) or S(34)) return self end
+	function PANEL:Setup(text, sub) if sub == "" then sub = nil end self.text = text self.sub = sub self:SetTall(sub and S(48) or S(34)) return self end
+	-- the line under the title goes to more lines when it is long, and the header grows
+	function PANEL:PerformLayout(w)
+		if not self.sub or self.sub == "" then self.lines = nil return end
+		self.lines = UI.Wrap(self.sub, "Praetor.Small", math.max(S(60), w))
+		local h = S(23) + #self.lines * UI.FontH("Praetor.Small") + S(11)
+		if #self.lines > 1 and self:GetTall() < h then self:SetTall(h) end
+	end
 	function PANEL:Paint(w, h)
 		UI.Text(UI.Fit(self.text, "Praetor.H2", w), "Praetor.H2", 0, 0, C.ivory)
-		if self.sub then UI.Text(UI.Fit(self.sub, "Praetor.Small", w), "Praetor.Small", 0, S(23), C.muted) end
+		local lh = UI.FontH("Praetor.Small")
+		for i, l in ipairs(self.lines or {}) do UI.Text(l, "Praetor.Small", 0, S(23) + (i - 1) * lh, C.muted) end
 		UI.Rect(0, h - S(5), w, 1, Color(C.line.r, C.line.g, C.line.b, 140))
 		UI.Round(0, h - S(7), S(34), S(4), S(2), C.bronze)
 	end
@@ -372,8 +381,28 @@ function UI.PinOrder(pnl)
 end
 
 -- ==================================================================== scroll
-function UI.Scroll(parent)
+-- a list that scrolls. What continues past the edge fades into the background (colour
+-- `back`, the window's by default) instead of being cut in a straight line
+local FADE_UP, FADE_DOWN = Material("vgui/gradient-u"), Material("vgui/gradient-d")
+function UI.Scroll(parent, back)
 	local s = vgui.Create("DScrollPanel", parent)
+	s.back = back or C.bg
+	s.PaintOver = function(p, w, h)
+		local bar = p:GetVBar()
+		local pos, rest = bar:GetScroll(), p:GetCanvas():GetTall() - h
+		if rest <= 1 then return end
+		local c = p.back
+		local fw = w - bar:GetWide() - S(2)
+		local f = math.min(S(26), h * 0.2)
+		for _, e in ipairs({ { FADE_UP, 0, pos }, { FADE_DOWN, h - f, rest - pos } }) do
+			local k = math.Clamp(e[3] / S(24), 0, 1)
+			if k > 0 then
+				surface.SetMaterial(e[1])
+				surface.SetDrawColor(c.r, c.g, c.b, 255 * k)
+				surface.DrawTexturedRect(0, e[2], fw, f)
+			end
+		end
+	end
 	UI.PinOrder(s:GetCanvas())
 	local bar = s:GetVBar()
 	bar:SetWide(S(8))
@@ -573,8 +602,8 @@ function UI.Modal(title, w, h)
 	close:SetPos(w - S(48), S(10))
 	close.OnCursorEntered = function() UI.Sound("hover") end
 	close.Paint = function(s, cw, ch)
-		s.h = UI.Lerp(s.h or 0, s:IsHovered() and 1 or 0, 16)
-		UI.Round(0, 0, cw, ch, ch / 2, P.LerpColor(s.h, C.panel2, C.crimson), P.LerpColor(s.h, C.line, C.ink))
+		s.hov = UI.Lerp(s.hov or 0, s:IsHovered() and 1 or 0, 16)
+		UI.Round(0, 0, cw, ch, ch / 2, P.LerpColor(s.hov, C.panel2, C.crimson), P.LerpColor(s.hov, C.line, C.ink))
 		local col = s:IsHovered() and color_white or C.muted
 		draw.NoTexture()
 		surface.SetDrawColor(col)

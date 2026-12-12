@@ -121,6 +121,10 @@ local function queuePos(id)
 end
 
 -- the reporter's little card: status, queue position, who is on it, new messages
+function P.OpenReportCount()
+	return tonumber(P.DB.Value("SELECT COUNT(*) FROM praetor_reports WHERE status = 'open'")) or 0
+end
+
 function P.ReportPushState(row)
 	if not row then return end
 	local ply = P.BySID(row.sid)

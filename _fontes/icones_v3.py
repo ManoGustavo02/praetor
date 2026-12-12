@@ -65,6 +65,13 @@ DARKRP = {
     "calendar": (["calendar-stats", "calendar"], "violet"),
 }
 BASE.update(DARKRP)
+# 1.8.0: TAB, aba Discord e eventos
+NOVOS = {
+    "search": (["search"], "white"), "rows": (["list-details"], "white"), "compact": (["menu-2"], "white"), "grid": (["layout-grid"], "white"),
+    "gift": (["gift"], "red"), "confetti": (["confetti"], "gold"), "egg": (["egg"], "pink"), "link": (["link"], "blue"),
+    "discord": (["brand-discord"], "violet"),
+}
+BASE.update(NOVOS)
 
 # selos: sufixo -> (cor do selo, ícone branco dentro)
 SELO = {"ok": ("green", "check"), "no": ("red", "x"), "plus": ("green", "plus"), "minus": ("red", "minus"),
@@ -93,7 +100,7 @@ def job(key, svg):
     return os.path.join(TMP, key + ".png")
 
 files = sorted(f[:-4] for f in os.listdir(SAIDA) if f.endswith(".png"))
-files = sorted(set(files) | set(DARKRP))
+files = sorted(set(NOVOS) if len(sys.argv) > 2 and sys.argv[2] == "novos" else set(files) | set(DARKRP) | set(NOVOS))
 plan = {}
 for name in files:
     base, _, suf = name.partition("_")

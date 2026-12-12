@@ -6,6 +6,15 @@ local UI = P.UI
 local C = UI.C
 local S = P.S
 
+-- the list on the left, by subject
+local GROUPS = {
+	{ "wiki_g_start", { "start", "ranks", "commands", "faq" } },
+	{ "wiki_g_staff", { "duty", "baton", "esp", "reports", "punish" } },
+	{ "wiki_g_server", { "webhook", "protect", "automod", "announce" } },
+	{ "wiki_g_look", { "tab", "looks", "tags", "events" } },
+	{ "wiki_g_modes", { "extra", "ttt" } },
+}
+
 local function article(a)
 	return a[P.CurrentLang() == "pt" and "pt" or "en"] or a.en
 end
@@ -159,7 +168,7 @@ P.AddTab("wiki", {
 		-- ---------------------------------------------------------- left: articles
 		local left = vgui.Create("DPanel", panel)
 		left:Dock(LEFT)
-		left:SetWide(math.Clamp(math.floor(panel:GetParent():GetWide() * 0.28), S(200), S(260)))
+		left:SetWide(math.Clamp(math.floor(panel:GetParent():GetWide() * 0.28), S(220), S(270)))
 		left:DockMargin(0, 0, S(12), 0)
 		left.Paint = nil
 		local search = UI.Entry(left, P.L("wiki_search"))
@@ -173,7 +182,7 @@ P.AddTab("wiki", {
 		local right = vgui.Create("DPanel", panel)
 		right:Dock(FILL)
 		right.Paint = function(_, w, h) UI.Round(0, 0, w, h, S(10), C.panel, C.line) end
-		local rsc = UI.Scroll(right)
+		local rsc = UI.Scroll(right, C.panel)
 		rsc:Dock(FILL)
 		rsc:DockMargin(S(20), S(16), S(8), S(8))
 		local page = vgui.Create("DPanel", rsc)
@@ -187,7 +196,10 @@ P.AddTab("wiki", {
 		end
 		page.Paint = function(s) paintOps(s.ops) end
 
+		local curBtn
 		local function open(a)
+			rsc:SetAlpha(0)
+			rsc:AlphaTo(255, 0.16)
 			cur = a
 			page:InvalidateLayout(true)
 			if rsc.GetVBar then rsc:GetVBar():SetScroll(0) end
@@ -197,25 +209,46 @@ P.AddTab("wiki", {
 			lsc:Clear()
 			local q = P.Trim(search:GetValue() or ""):lower()
 			local n = 0
-			for _, a in ipairs(list) do
-				if q == "" or plain(a):find(q, 1, true) then
+			local byId, used = {}, {}
+			for _, a in ipairs(list) do byId[a.id] = a end
+			local function head(key, first)
+				local h = vgui.Create("DPanel", lsc)
+				h:Dock(TOP)
+				h:SetTall(S(24))
+				h:DockMargin(0, first and 0 or S(8), S(4), S(2))
+				h.Paint = function(_, _, hh) UI.Text(P.Upper(P.L(key)), "Praetor.Tiny", S(8), hh / 2, C.dim, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER) end
+			end
+			local groups = table.Copy(GROUPS)
+			-- an article of nobody's group still shows, at the end
+			for _, g in ipairs(groups) do for _, id in ipairs(g[2]) do used[id] = true end end
+			for _, a in ipairs(list) do if not used[a.id] then table.insert(groups[#groups][2], a.id) end end
+			for _, g in ipairs(groups) do
+			local titled = false
+			for _, id in ipairs(g[2]) do
+				local a = byId[id]
+				if a and (q == "" or plain(a):find(q, 1, true)) then
+					if not titled then titled = true head(g[1], n == 0) end
 					n = n + 1
 					local t = article(a)
 					local b = vgui.Create("DButton", lsc)
 					b:Dock(TOP)
-					b:SetTall(S(46))
-					b:DockMargin(0, 0, S(4), S(4))
+					b:SetTall(S(34))
+					b:DockMargin(0, 0, S(4), S(3))
 					b:SetText("")
+					b:SetTooltip(t.sub)
 					b.Paint = function(s, w, h)
 						local sel = cur == a
-						local hov = s:IsHovered()
-						UI.Round(0, 0, w, h, S(8), sel and Color(C.bronze.r, C.bronze.g, C.bronze.b, 55) or (hov and C.panel2 or C.panel), sel and C.bronze or C.line, 1)
+						s.hov = UI.Lerp(s.hov or 0, s:IsHovered() and 1 or 0, 14)
+						s.sel = UI.Lerp(s.sel or (sel and 1 or 0), sel and 1 or 0, 14)
+						UI.Round(0, 0, w, h, S(8), P.LerpColor(s.sel, P.LerpColor(s.hov, C.panel, C.hover), P.LerpColor(0.25, C.panel, C.bronze)), P.LerpColor(s.sel, C.line, C.bronze), 1)
 						UI.Icon(a.icon or "info", S(10), (h - 18) / 2, 18)
-						UI.Text(UI.Fit(t.title, "Praetor.SmallB", w - S(44)), "Praetor.SmallB", S(36), S(15), sel and C.ivory or C.text, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
-						UI.Text(UI.Fit(t.sub or "", "Praetor.Tiny", w - S(44)), "Praetor.Tiny", S(36), S(32), C.dim, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+						local tt, tf = UI.FitFont(t.title, "Praetor.SmallB", w - S(46))
+						UI.Text(tt, tf, S(38), h / 2, sel and C.ivory or C.text, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
 					end
-					b.DoClick = function() UI.Sound("click") open(a) end
+					b.DoClick = function() if cur ~= a then UI.Sound("tab") open(a) end end
+					if cur == a then curBtn = b end
 				end
+			end
 			end
 			if n == 0 then
 				local e = vgui.Create("DPanel", lsc)
@@ -229,5 +262,11 @@ P.AddTab("wiki", {
 		search.OnChange = function() fill() end
 		fill()
 		open(cur)
+		-- opened from a link: the list goes to the article
+		timer.Simple(0.05, function()
+			if not (IsValid(curBtn) and IsValid(lsc)) then return end
+			local _, by = curBtn:GetPos()
+			if by + curBtn:GetTall() > lsc:GetTall() - S(60) then lsc:GetVBar():AnimateTo(by - lsc:GetTall() / 2, 0.25) end
+		end)
 	end,
 })

@@ -922,6 +922,16 @@ local function build()
 		UI.Round(cx + S(10) - S(3) * pulse, S(20) - d / 2 - S(3) * pulse, d + S(6) * pulse, d + S(6) * pulse, (d + S(6) * pulse) / 2, Color(C.laurel.r, C.laurel.g, C.laurel.b, 70 * (1 - pulse) * k))
 		UI.Round(cx + S(10), S(20) - d / 2, d, d, d / 2, Color(C.laurel.r, C.laurel.g, C.laurel.b, 255 * k))
 		UI.Text(txt, "Praetor.Tiny", cx + S(22), S(20), Color(C.text.r, C.text.g, C.text.b, 255 * k), TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+		-- seasonal event: things falling behind the messages and a string on the top edge
+		local ev = UI.Event and UI.Event("chat")
+		if ev then
+			s.sky, s.deco = s.sky or {}, s.deco or {}
+			if s.deco.open ~= CB.openAt then s.deco.open, s.deco.ev = CB.openAt, nil end
+			UI.EventSky(s.sky, ev, bw * 2, S(44), w - bw * 4, h - S(44) - bw * 2, ev == "halloween" and 2 or 14, 0.5 * k)
+			local old = DisableClipping(true)
+			UI.EventString(s.deco, ev, S(14), 0, w - S(28), 0.66, k)
+			DisableClipping(old)
+		end
 	end
 
 	-- channel tabs: All / Team / Nearby / Staff (the last two only when they can be used)

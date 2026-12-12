@@ -5,7 +5,12 @@ local P = Praetor
 P.OwnerSettings = { rank_lock = true, rank_lock_max = true, equal_target = true, webhook_url = true, family_ban = true, family_block = true, loading_base = true }
 
 -- settings that never leave the server (players only learn if they are set)
-P.PrivateSettings = { webhook_url = true }
+P.PrivateSettings = { webhook_url = true, webhook_relay = true }
+P.OwnerSettings.webhook_relay = true
+for _, ch in ipairs(P.DiscordChannels) do
+	P.OwnerSettings["webhook_url_" .. ch.id] = true
+	P.PrivateSettings["webhook_url_" .. ch.id] = true
+end
 
 -- longer text limits
 P.SettingMax = { automod_words = 8000, automod_allow = 4000, automod_image_words = 4000, chat_image_hosts = 2000 }
@@ -24,6 +29,7 @@ P.SettingChoices = {
 	perm_announce = { all = true, staff = true, none = true },
 	ban_announce = { all = true, staff = true, none = true },
 	ban_try_announce = { all = true, staff = true, none = true },
+	event_force = { auto = true, christmas = true, newyear = true, carnival = true, easter = true, halloween = true, junina = true },
 }
 
 function P.LoadSettings()
@@ -51,9 +57,16 @@ local function cleanValue(k, v)
 	if isstring(def) then
 		v = P.Str(v, P.SettingMax[k] or 1200)
 		if P.SettingChoices[k] and not P.SettingChoices[k][v] then return nil end
-		if k == "webhook_url" then
+		if k == "webhook_relay" then
 			v = P.Trim(v)
-			if v ~= "" and not (P.ValidWebhook and P.ValidWebhook(v)) then return nil end
+			if v ~= "" then return P.CleanRelay and P.CleanRelay(v) or nil end
+		end
+		if k:find("^webhook_url") then
+			v = P.Trim(v)
+			if v ~= "" then
+				v = P.NormalizeWebhook and P.NormalizeWebhook(v)
+				if not v then return nil end
+			end
 		end
 		return v
 	end
@@ -82,7 +95,8 @@ P.Receive("settings_set", { perm = "settings", rate = 6 }, function(ply, data)
 				P.Notify(ply, "err_owner_only")
 			else
 				local val = cleanValue(k, v)
-				if val == nil and k == "webhook_url" then P.Notify(ply, "err_webhook_url") end
+				if val == nil and k == "webhook_relay" then P.Notify(ply, "err_wh_relay")
+				elseif val == nil and k:find("^webhook_url") then P.Notify(ply, "err_webhook_url") end
 				if val ~= nil then
 					P.Settings[k] = val
 					changed[#changed + 1] = k

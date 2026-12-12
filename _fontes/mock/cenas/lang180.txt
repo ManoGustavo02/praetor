@@ -1,0 +1,168 @@
+jail_left|Time left|Tempo restante
+jail_out|Out at {V}|Sai às {V}
+err_target_dead|That player is dead.|Esse jogador está morto.
+err_wh_badurl|The webhook link is not valid. Copy it again in Discord (Channel settings > Integrations > Webhooks).|O link do webhook não é válido. Copie de novo no Discord (Configurações do canal > Integrações > Webhooks).
+err_wh_internal|Something went wrong on the server while making the message. The server console has the details.|Algo deu errado no servidor ao montar a mensagem. O console do servidor tem os detalhes.
+err_wh_noconn|The server could not reach Discord ({V}). Check the server's internet or firewall.|O servidor não conseguiu falar com o Discord ({V}). Confira a internet ou o firewall do servidor.
+err_wh_blocked|Discord's protection refuses this server ({V}); the link itself is fine. Use the relay at the end of the Discord tab, or install the gmsv_reqwest or gmsv_chttp module.|A proteção do Discord recusa este servidor ({V}); o link em si está certo. Use o relay no fim da aba Discord, ou instale o módulo gmsv_reqwest ou gmsv_chttp.
+err_wh_gone|This webhook no longer exists in Discord ({V}). Create another one and paste the new link.|Esse webhook não existe mais no Discord ({V}). Crie outro e cole o link novo.
+err_wh_rate|Discord asked to slow down. Wait a few seconds and try again.|O Discord pediu para ir mais devagar. Espere alguns segundos e tente de novo.
+err_wh_wait|A status update is already on its way. Try again in a moment.|Uma atualização do status já está a caminho. Tente de novo em instantes.
+err_wh_forum|This webhook belongs to a forum channel. Open a post, copy its ID and add ?thread_id=ID to the end of the link.|Esse webhook é de um canal de fórum. Abra uma postagem, copie o ID dela e ponha ?thread_id=ID no fim do link.
+err_wh_refused|Discord refused the message ({V}): {S}|O Discord recusou a mensagem ({V}): {S}
+ok_status|Status sent. Look at the Discord channel.|Status enviado. Olhe o canal do Discord.
+wh_test_list|What arrives here:|O que chega aqui:
+tab_discord|Discord|Discord
+tabsub_discord|Logs, reports and the live status of the server in your Discord channels.|Logs, denúncias e o status ao vivo do servidor nos canais do seu Discord.
+dc_main|Main link|Link principal
+dc_main_d|Used by every subject below that has no link of its own. In Discord: Channel settings > Integrations > Webhooks > Copy URL.|Usado por todo assunto abaixo que não tem link próprio. No Discord: Configurações do canal > Integrações > Webhooks > Copiar URL.
+dc_status|Live server status|Status ao vivo do servidor
+dc_status_d|One message that updates by itself: players, staff, map, FPS, ping and who is online.|Uma mensagem que se atualiza sozinha: jogadores, staff, mapa, FPS, ping e quem está online.
+dc_punish|Punishments|Punições
+dc_punish_d|Bans, kicks, warnings, mutes, jail and what the AutoMod did.|Bans, kicks, advertências, mutes, prisão e o que o AutoMod fez.
+dc_report|Reports|Denúncias
+dc_report_d|New reports, who took each one and how it ended.|Denúncias novas, quem pegou cada uma e como terminou.
+dc_cmd|Commands used|Comandos usados
+dc_cmd_d|Every command the staff uses, on whom and with what.|Todo comando que a staff usa, em quem e com o quê.
+dc_staff|Ranks and settings|Cargos e configurações
+dc_staff_d|Who got a rank and who changed a setting.|Quem ganhou cargo e quem mudou uma configuração.
+dc_security|Security|Segurança
+dc_security_d|Exploit attempts, anti-crash and linked accounts.|Tentativas de exploit, anti-crash e contas ligadas.
+dc_chat|Chat|Chat
+dc_chat_d|What the players write.|O que os jogadores escrevem.
+dc_conn|Joins and leaves|Entradas e saídas
+dc_conn_d|Who came in and who left.|Quem entrou e quem saiu.
+dc_game|Game|Jogo
+dc_game_d|Kills, DarkRP, money, players and TTT rounds.|Mortes, DarkRP, dinheiro, jogadores e rodadas do TTT.
+dc_weekly|Weekly report|Relatório semanal
+dc_weekly_d|Once a week, a summary of the last 7 days.|Uma vez por semana, um resumo dos últimos 7 dias.
+dc_own|Own link|Link próprio
+dc_uses_main|Uses the main link|Usa o principal
+dc_none|No link|Sem link
+dc_off|Off|Desligado
+dc_paste|Paste the webhook link here|Cole o link do webhook aqui
+dc_paste_own|Another link, only for this (optional)|Outro link, só para isto (opcional)
+dc_saved|Link saved. Paste another one to change it.|Link salvo. Cole outro para trocar.
+dc_test|Test|Testar
+dc_test_all|Test every link|Testar todos os links
+dc_remove|Remove link|Tirar o link
+dc_remove_q|Remove this link? What used it goes to the main one, if there is one.|Tirar este link? O que usava ele passa para o principal, se houver.
+dc_name|Name of the bot|Nome do bot
+dc_lang|Language of the messages|Idioma das mensagens
+dc_owner|Only the server owners can see and change the links.|Só os donos do servidor podem ver e mudar os links.
+dc_preview|How it looks in Discord|Como fica no Discord
+dc_every|Update every (seconds)|Atualizar a cada (segundos)
+dc_list|Show who is online|Mostrar quem está online
+dc_ip|Show the address to connect|Mostrar o endereço para entrar
+dc_day|Day|Dia
+dc_hour|Hour (0 - 23)|Hora (0 - 23)
+dc_send_now|Send it now|Enviar agora
+dc_on|On|Ligado
+dc_open|Open the Discord tab|Abrir a aba Discord
+dc_moved|The Discord webhooks have their own tab now, with a link for each subject and the live status of the server.|Os webhooks do Discord agora têm aba própria, com um link para cada assunto e o status ao vivo do servidor.
+ws_ok|Online, running smoothly|Online, rodando liso
+ws_slow|Online, a little slow|Online, um pouco lento
+ws_bad|Online, with lag|Online, com lag
+ws_offline|Server offline|Servidor offline
+ws_since|Stopped {V}|Parou {V}
+ws_updated|Updated {V}|Atualizado {V}
+ws_players|Players|Jogadores
+ws_staff|Staff|Staff
+ws_online|online|online
+ws_map|Map|Mapa
+ws_fps|Server FPS|FPS do servidor
+ws_ping|Average ping|Ping médio
+ws_q0|Great|Ótimo
+ws_q1|So-so|Regular
+ws_q2|Bad|Ruim
+ws_up|Running for|Ligado há
+ws_maptime|this map: {V}|neste mapa: {V}
+ws_today|Today|Hoje
+ws_today_v|peak of **{V}**\n**{V2}** different players|pico de **{V}**\n**{V2}** jogadores diferentes
+ws_reports|Open reports|Denúncias abertas
+ws_connect|Join|Entrar
+ws_staffnow|Staff online|Staff online
+ws_list|Who is online|Quem está online
+ws_footer|Praetor, live status|Praetor, status ao vivo
+set_webhook_status|Live server status|Status ao vivo do servidor
+set_webhook_status_secs|Seconds between status updates|Segundos entre as atualizações do status
+set_webhook_status_list|Names in the status|Nomes no status
+set_webhook_status_ip|Server address in the status|Endereço do servidor no status
+ev_christmas|Merry Christmas!|Feliz Natal!
+ev_newyear|Happy New Year!|Feliz Ano Novo!
+ev_carnival|Happy Carnival!|Bom Carnaval!
+ev_easter|Happy Easter!|Feliz Páscoa!
+ev_halloween|Happy Halloween!|Feliz Halloween!
+ev_junina|June Festival!|Arraiá!
+setsec_events|Seasonal events|Eventos e datas
+setsecd_events|Christmas, New Year, Carnival, Easter, Halloween and the June festival decorate the screens by themselves on their dates. Outside them everything looks as always.|Natal, Ano Novo, Carnaval, Páscoa, Halloween e Festa Junina enfeitam as telas sozinhos nas datas. Fora delas tudo fica como sempre.
+set_loading_events|On the loading screen|Na tela de loading
+setd_loading_events|Snow, fireworks, eggs, bats... while the player joins.|Neve, fogos, ovos, morcegos... enquanto o jogador entra.
+set_scoreboard_events|On the TAB|No TAB
+setd_scoreboard_events|Decorations on the TAB. Each player can also turn them off for themself (Settings > This computer).|Enfeites no TAB. Cada jogador também pode desligar só para si (Configurações > Este computador).
+set_chat_events|In the chat|No chat
+setd_chat_events|Decorations on the top of the chat box while it is open.|Enfeites no topo da caixa de chat enquanto ela está aberta.
+set_event_force|Show an event now|Mostrar um evento agora
+setd_event_force|To see how each one looks at any date. Leave on Automatic to follow the calendar.|Para ver como cada um fica em qualquer data. Deixe em Automático para seguir o calendário.
+opt_christmas|Christmas|Natal
+opt_newyear|New Year|Ano Novo
+opt_carnival|Carnival|Carnaval
+opt_easter|Easter|Páscoa
+opt_halloween|Halloween|Halloween
+opt_junina|June festival|Festa Junina
+cl_events|Seasonal decorations in the TAB and the chat|Enfeites de datas no TAB e no chat
+cl_tab_flag|Show my country's flag in the TAB|Mostrar a bandeira do meu país no TAB
+set_scoreboard_notice|Notice on the TAB|Aviso no TAB
+setd_scoreboard_notice|A line under the server name, for everyone. Empty = no notice.|Uma linha embaixo do nome do servidor, para todos. Vazio = sem aviso.
+set_scoreboard_links|Links on the TAB|Links no TAB
+setd_scoreboard_links|Up to 4 buttons at the bottom, one per line: Name \| https://...|Até 4 botões embaixo, um por linha: Nome \| https://...
+set_scoreboard_stats|Server numbers on the TAB|Números do servidor no TAB
+setd_scoreboard_stats|Average ping, FPS, time of the map, uptime, peak and players of the day.|Ping médio, FPS, tempo do mapa, tempo ligado, pico e jogadores do dia.
+set_scoreboard_flags|Country flags on the TAB|Bandeiras dos países no TAB
+setd_scoreboard_flags|The flag of each player's country next to the name. Players can hide their own.|A bandeira do país de cada jogador do lado do nome. Cada um pode esconder a sua.
+sb_search|Name, SteamID, rank or job|Nome, SteamID, cargo, profissão
+sb_nobody|Nobody here matches.|Ninguém aqui combina com isso.
+sb_pinned|Pinned|Fixados
+sb_pin_d|Pin to the top of your TAB (only you see it)|Fixar no topo do seu TAB (só você vê)
+sb_keep_d|Keep the TAB open. Press TAB, ESC or click again to close.|Deixar o TAB aberto. Aperte TAB, ESC ou clique de novo para fechar.
+sb_view_list|List|Lista
+sb_view_compact|Compact list|Lista compacta
+sb_view_cards|Cards|Cartões
+sb_f_all|All|Todos
+sb_f_staff|Staff|Staff
+sb_f_alive|Alive|Vivos
+sb_f_friends|Friends|Amigos
+sb_f_police|Police|Polícia
+sb_f_wanted|Wanted|Procurados
+sb_page_profile|Profile|Perfil
+sb_page_actions|Actions|Ações
+sb_session|This visit|Nesta visita
+sb_latency|Ping|Ping
+sb_loss|{V}% loss|{V}% de perda
+sb_friend|Steam friend|Amigo da Steam
+sb_pts|pts|pts
+sb_volume|Volume of this player's voice, only for you|Volume da voz deste jogador, só para você
+sb_hide_chat|Hide this player's messages from your chat|Esconder as mensagens deste jogador do seu chat
+sb_note_hint|Your note about this player|Sua anotação sobre este jogador
+sb_note_d|Only you can read it. It stays saved on this computer.|Só você lê. Fica salva neste computador.
+sb_st_ping|Average ping|Ping médio
+sb_st_fps|Server FPS|FPS do servidor
+sb_st_map|This map|Neste mapa
+sb_st_up|Server up|Servidor ligado
+sb_st_peak|Peak today|Pico de hoje
+sb_st_unique|Players today|Jogadores hoje
+sb_feed_join|{S} joined|{S} entrou
+sb_feed_leave|{S} left|{S} saiu
+sb_feed_lead|{S} took the lead|{S} assumiu a liderança
+sb_hint|Click a column to sort. Right click a player for more.|Clique numa coluna para ordenar. Botão direito num jogador mostra mais.
+err_wh_relay|That is not a relay address. It looks like https://name.workers.dev|Isso não é um endereço de relay. Ele é parecido com https://nome.workers.dev
+dc_relay|Relay|Relay
+dc_relay_d|Only if a test says that Discord's protection refuses the server (error 403, common in GMod hosts). It is free and yours: 1. Make an account at cloudflare.com and create a Worker. 2. Copy the code here, paste it in the Worker in place of what is there, and deploy. 3. Paste the address of the Worker in the box and press Test.|Só se um teste disser que a proteção do Discord recusa o servidor (erro 403, comum em hospedagem de GMod). É grátis e seu: 1. Crie uma conta em cloudflare.com e crie um Worker. 2. Copie o código aqui, cole no Worker no lugar do que estiver lá e publique. 3. Cole o endereço do Worker na caixa e aperte Testar.
+dc_relay_copy|Copy the code|Copiar o código
+dc_relay_copied|Now paste it in your Worker.|Agora cole no seu Worker.
+dc_relay_paste|https://name.workers.dev|https://nome.workers.dev
+wiki_g_start|Getting started|Para começar
+wiki_g_staff|For the staff|Para a staff
+wiki_g_server|The server|O servidor
+wiki_g_look|What everyone sees|O que todos veem
+wiki_g_modes|Gamemodes and extras|Modos de jogo e extras

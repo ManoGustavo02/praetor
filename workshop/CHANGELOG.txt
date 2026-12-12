@@ -1,3 +1,36 @@
+[h2]1.8.0[/h2]
+[b]English[/b]
+New TAB, a Discord tab with live server status, a real prison cell for !jail, seasonal events, and the menu and the Wiki reorganised.
+[list]
+[*][b]New TAB[/b]: search, filters (staff, alive, friends, police, wanted), click a column to sort, and three views: list, compact and cards. Country flags, ping bars, the server numbers and the last things that happened at the bottom. The padlock keeps it open.
+[*][b]Player card in the TAB[/b]: hours, time of this visit, K/D, the ping of the last minute, voice volume, hide their chat and a note only you read. The actions are split in sections, so no button is cut anymore.
+[*][b]For the owner[/b]: a notice and up to 4 link buttons in the TAB.
+[*][b]Discord tab[/b]: one link per subject (punishments, reports, commands, staff, security, chat, joins, game and weekly report), each with its own test. The same link can be used in more than one, and what has no link goes to the main one.
+[*][b]Live server status[/b]: one message in a Discord channel that updates itself with players, staff, map, server FPS, average ping, uptime and the peak of the day, and says if the server is doing well.
+[*][b]Discord errors[/b]: the link is checked when you paste it and every error says what to do. For hosts Discord refuses (error 403) there is a free relay, set up in 3 steps in the same tab.
+[*][b]!jail is a prison cell[/b]: bars, walls, bed, toilet and a door that opens on release. If the player is in a wall, in the air or in a tight place, it looks for free room nearby. The prisoner sees the time left, who jailed them and the whole reason.
+[*][b]Seasonal events[/b]: Christmas, New Year, Carnival, Easter, June festival and Halloween decorate the loading screen, the TAB and the chat on their dates. On by default; each place has its own switch in Settings > Seasonal events, and players can turn them off for themselves.
+[*][b]Menu[/b]: Settings opens one section at a time, the player actions are in sections, texts that were cut now fit and changing tabs is smoother.
+[*][b]Wiki[/b]: articles grouped by subject, with new ones about the TAB, the events and Discord.
+[*][b]Commands[/b]: !bring and !send only announce who really moved and say when there is no room, !goto works from a vehicle, !respawn brings a dead player back in TTT, and !rcon checks every command in the line.
+[/list]
+
+[b]Português[/b]
+TAB novo, uma aba Discord com status do servidor ao vivo, uma cela de prisão de verdade no !jail, eventos de datas, e o menu e a Wiki reorganizados.
+[list]
+[*][b]TAB novo[/b]: busca, filtros (staff, vivos, amigos, polícia, procurados), clique numa coluna para ordenar, e três visualizações: lista, compacta e cartões. Bandeira do país, barras de ping, os números do servidor e o que aconteceu por último embaixo. O cadeado deixa ele aberto.
+[*][b]Cartão do jogador no TAB[/b]: horas, tempo desta visita, K/D, o ping do último minuto, volume da voz, esconder o chat dele e uma anotação que só você lê. As ações ficam separadas por seção, então nenhum botão aparece cortado.
+[*][b]Para o dono[/b]: um aviso e até 4 botões com links no TAB.
+[*][b]Aba Discord[/b]: um link por assunto (punições, denúncias, comandos, staff, segurança, chat, entradas, jogo e relatório semanal), cada um com o seu teste. O mesmo link pode ser usado em mais de um, e o que não tem link vai para o principal.
+[*][b]Status ao vivo do servidor[/b]: uma mensagem num canal do Discord que se atualiza sozinha com jogadores, staff, mapa, FPS do servidor, ping médio, tempo ligado e pico do dia, e diz se o servidor está bem.
+[*][b]Erros do Discord[/b]: o link é conferido quando você cola e cada erro diz o que fazer. Para hospedagens que o Discord recusa (erro 403) tem um relay grátis, montado em 3 passos na mesma aba.
+[*][b]!jail é uma cela de prisão[/b]: grades, paredes, cama, privada e uma porta que abre quando solta. Se o jogador estiver numa parede, no ar ou num lugar apertado, ela procura espaço livre por perto. O preso vê o tempo que falta, quem prendeu e o motivo inteiro.
+[*][b]Eventos de datas[/b]: Natal, Ano Novo, Carnaval, Páscoa, Festa Junina e Halloween enfeitam a tela de loading, o TAB e o chat nas datas. Vem ligado; cada lugar tem a sua chave em Configurações > Eventos e datas, e cada jogador pode desligar só para si.
+[*][b]Menu[/b]: Configurações abre uma seção por vez, as ações do jogador ficam em seções, os textos que cortavam agora cabem e a troca de abas ficou mais suave.
+[*][b]Wiki[/b]: artigos agrupados por assunto, com novos sobre o TAB, os eventos e o Discord.
+[*][b]Comandos[/b]: !bring e !send só anunciam quem foi movido de verdade e avisam quando falta espaço, !goto funciona de dentro de um veículo, !respawn traz um morto de volta no TTT, e !rcon confere todos os comandos da linha.
+[/list]
+
 [h2]1.7.1[/h2]
 [b]English[/b]
 Full TTT support, a more complete job whitelist for DarkRP (jobs limited to chosen ranks like VIP and VIP+) and fixes for the menu.

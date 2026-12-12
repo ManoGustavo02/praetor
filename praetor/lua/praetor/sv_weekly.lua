@@ -171,11 +171,18 @@ local function build(fromT, toT)
 end
 
 function P.WeeklyReport(fromT, toT, done)
-	if not P.WebhookPost then if done then done(0) end return end
-	local embed = build(fromT, toT)
+	if not P.WebhookPost then if done then done(-2, "no webhook module") end return end
+	-- a problem while counting (an old database, a missing table) must not stop
+	-- the request half way: it is reported like any other failure
+	local ok, embed = pcall(build, fromT, toT)
+	if not ok then
+		MsgC(Color(220, 80, 80), "[Praetor] weekly report: ", tostring(embed), "\n")
+		if done then done(-3, tostring(embed)) end
+		return
+	end
 	embed.timestamp = os.date("!%Y-%m-%dT%H:%M:%SZ")
-	embed.footer = { text = P.Str(GetHostName(), 120) }
-	P.WebhookPost({ embed }, done)
+	embed.footer = P.WebhookFooter and P.WebhookFooter() or nil
+	P.WebhookPost({ embed }, done, { url = P.WebhookURL("weekly") })
 end
 
 -- ------------------------------------------------------------------ schedule
@@ -193,17 +200,33 @@ local function lastSlot(now)
 	return slot
 end
 
+-- the report only counts as sent when Discord takes it; if not, it is tried
+-- again at the next check (every 5 minutes) for an hour
+local sending, tries = false, 0
 local function check()
-	if not P.Setting("webhook_weekly") or P.Setting("webhook_url") == "" then return end
+	if sending or not P.Setting("webhook_weekly") or not P.WebhookURL("weekly") then return end
 	local now = os.time()
 	local sent = tonumber((P.DB.Get("weekly_sent", {}) or {}).t) or 0
 	-- the first time: start counting now, the first report goes at the next slot
 	if sent == 0 then P.DB.Set("weekly_sent", { t = now }) return end
 	local slot = lastSlot(now)
 	if sent >= slot then return end
-	P.DB.Set("weekly_sent", { t = now })
 	local toT = midnight(slot)
-	P.WeeklyReport(toT - 7 * DAY, toT)
+	sending = true
+	P.WeeklyReport(toT - 7 * DAY, toT, function(code, resp)
+		sending = false
+		if code >= 200 and code < 300 then
+			tries = 0
+			P.DB.Set("weekly_sent", { t = os.time() })
+			return
+		end
+		tries = tries + 1
+		if P.WebhookAnswer then P.WebhookAnswer(nil, nil, code, resp) end
+		if tries >= 12 then
+			tries = 0
+			P.DB.Set("weekly_sent", { t = os.time() })
+		end
+	end)
 end
 timer.Create("Praetor.WeeklyCheck", 300, 0, function()
 	local ok, err = pcall(check)
@@ -213,11 +236,7 @@ hook.Add("InitPostEntity", "Praetor.Weekly", function() timer.Simple(90, functio
 
 -- "send now" in Settings: the last 7 days, today included
 P.Receive("webhook_weekly_now", { perm = "settings", owner = true, rate = 0.1 }, function(ply)
-	if P.Setting("webhook_url") == "" then P.Notify(ply, "err_webhook_none") return end
+	if not P.WebhookURL("weekly") then P.Notify(ply, "err_webhook_none") return end
 	local toT = midnight(os.time()) + DAY
-	P.WeeklyReport(toT - 7 * DAY, toT, function(code)
-		if not IsValid(ply) then return end
-		if code >= 200 and code < 300 then P.Notify(ply, "ok_weekly", nil, "ok")
-		else P.Notify(ply, "err_webhook", { V = code == 0 and "-" or code }) end
-	end)
+	P.WeeklyReport(toT - 7 * DAY, toT, function(code, resp) P.WebhookAnswer(ply, "ok_weekly", code, resp) end)
 end)

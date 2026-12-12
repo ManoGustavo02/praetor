@@ -121,7 +121,7 @@ C({ id = "jailtp", cat = "moderation", def = "admin", aliases = { "tpjail" },
 		right.z = 0
 		right:Normalize()
 		for i, p in ipairs(t) do
-			local off = (i - 1 - (#t - 1) / 2) * 120
+			local off = (i - 1 - (#t - 1) / 2) * 140
 			P.SaveReturn(p)
 			P.Jail(p, minutes, caller, base + right * off, reason)
 		end
@@ -196,6 +196,8 @@ C({ id = "goto", cat = "teleport", def = "moderator", preset = true,
 		local pos = P.FindSpot(t[1])
 		if not pos then return "err_no_room" end
 		P.SaveReturn(caller)
+		-- a player sitting in a vehicle can't be moved
+		if caller:InVehicle() then caller:ExitVehicle() end
 		caller:SetPos(pos)
 		caller:SetEyeAngles((t[1]:GetPos() - pos):Angle())
 		P.Echo(caller, "e_goto", { T = t })
@@ -205,18 +207,22 @@ C({ id = "bring", cat = "teleport", def = "moderator", preset = true,
 	args = { { type = "player", notself = true } },
 	run = function(caller, t)
 		if not IsValid(caller) then return "err_console" end
+		-- only who really moved is in the chat line (dead players and no room are skipped)
+		local moved = {}
 		for _, p in ipairs(t) do
-			if p ~= caller then
+			if p ~= caller and p:Alive() then
 				local pos = P.FindSpot(caller, p)
 				if pos then
 					P.SaveReturn(p)
 					if p:InVehicle() then p:ExitVehicle() end
 					p:SetPos(pos)
 					p:SetEyeAngles((caller:GetPos() - pos):Angle())
+					moved[#moved + 1] = p
 				end
 			end
 		end
-		P.Echo(caller, "e_bring", { T = t })
+		if #moved == 0 then return #t == 1 and not t[1]:Alive() and "err_target_dead" or "err_no_room" end
+		P.Echo(caller, "e_bring", { T = moved })
 	end })
 
 C({ id = "return", cat = "teleport", def = "moderator", preset = true,
@@ -246,15 +252,18 @@ C({ id = "tp", cat = "teleport", def = "admin", aliases = { "teleport" },
 C({ id = "send", cat = "teleport", def = "admin",
 	args = { { type = "player" }, { type = "player", single = true, higher = true, hint = "destination" } },
 	run = function(caller, t, dest)
+		local moved = {}
 		for _, p in ipairs(t) do
-			if p ~= dest[1] then
+			if p ~= dest[1] and p:Alive() then
 				local pos = P.FindSpot(dest[1], p)
 				if pos then
 					P.SaveReturn(p)
 					if p:InVehicle() then p:ExitVehicle() end
 					p:SetPos(pos)
+					moved[#moved + 1] = p
 				end
 			end
 		end
-		P.Echo(caller, "e_send", { T = t, V = dest[1]:Nick() })
+		if #moved == 0 then return "err_no_room" end
+		P.Echo(caller, "e_send", { T = moved, V = dest[1]:Nick() })
 	end })

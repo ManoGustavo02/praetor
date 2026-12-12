@@ -41,6 +41,10 @@ P.Defaults = {
 	scoreboard        = true,
 	scoreboard_group  = "group",    -- group / rank / job / none
 	scoreboard_title  = "",
+	scoreboard_notice = "",         -- a line under the server name
+	scoreboard_links  = "",         -- buttons at the bottom, one per line: Name | https://...
+	scoreboard_stats  = true,       -- ping, FPS, uptime, peak of the day...
+	scoreboard_flags  = true,       -- country flags
 	scoreboard_darkrp = true,       -- DarkRP: the TAB groups by job and shows police / wanted / salary
 	-- DarkRP HUD and F4 menu (each one can be turned off to keep another addon's)
 	hud               = true,
@@ -169,6 +173,11 @@ P.Defaults = {
 	loading_music     = true,
 	loading_music_url = "",         -- empty = Praetor's music; or a link to an .mp3 / .ogg
 	loading_vol       = 40,         -- 0 - 100
+	-- seasonal events (sh_events.lua)
+	loading_events    = true,
+	scoreboard_events = true,
+	chat_events       = true,
+	event_force       = "auto",     -- auto = by date; or one event, to see how it looks
 	-- scoreboard music
 	tab_music         = true,       -- music while the TAB is open (each player can turn it off)
 	menu_music        = true,       -- the same music while the Praetor menu is open
@@ -224,6 +233,11 @@ P.Defaults = {
 	webhook_weekly      = true,     -- weekly summary (sv_weekly)
 	webhook_weekly_day  = "mon",
 	webhook_weekly_hour = 12,
+	webhook_relay       = "",       -- the owner's relay, for servers that Discord refuses
+	webhook_status      = false,    -- live status message, edited in place (sv_status)
+	webhook_status_secs = 60,       -- seconds between updates (30 at least)
+	webhook_status_list = true,     -- names of who is online
+	webhook_status_ip   = true,     -- "connect 1.2.3.4:27015"
 }
 
 function P.Setting(k)

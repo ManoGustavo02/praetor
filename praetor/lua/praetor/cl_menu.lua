@@ -301,7 +301,7 @@ function P.BuildMenu()
 		end
 	end
 
-	local nav = UI.Scroll(f)
+	local nav = UI.Scroll(f, C.panel)
 	nav:SetPos(S(8), S(80))
 	nav:SetSize(side - S(16), h - OFF - S(80) - S(76))
 
@@ -349,8 +349,8 @@ function P.BuildMenu()
 	close:SetPos(w - OFF - S(48), S(14))
 	close.OnCursorEntered = function() UI.Sound("hover") end
 	close.Paint = function(s, cw, ch)
-		s.h = UI.Lerp(s.h or 0, s:IsHovered() and 1 or 0, 16)
-		UI.Round(0, 0, cw, ch, ch / 2, P.LerpColor(s.h, C.panel2, C.crimson), P.LerpColor(s.h, C.line, C.ink))
+		s.hov = UI.Lerp(s.hov or 0, s:IsHovered() and 1 or 0, 16)
+		UI.Round(0, 0, cw, ch, ch / 2, P.LerpColor(s.hov, C.panel2, C.crimson), P.LerpColor(s.hov, C.line, C.ink))
 		local col = s:IsHovered() and color_white or C.muted
 		draw.NoTexture()
 		surface.SetDrawColor(col)
@@ -361,6 +361,7 @@ function P.BuildMenu()
 
 	function f:BuildNav()
 		nav:Clear()
+		f.navBtns = {}
 		for _, cat in ipairs(P.TabCats) do
 			local tabs = visibleTabs(cat.id)
 			if #tabs > 0 then
@@ -375,9 +376,10 @@ function P.BuildMenu()
 					local b = vgui.Create("DButton", nav)
 					b:SetText("")
 					b:Dock(TOP)
-					b:SetTall(S(40))
+					b:SetTall(S(37))
 					b:DockMargin(0, 0, 0, S(2))
 					b.anim, b.sel = 0, 0
+					f.navBtns[t.id] = b
 					b.OnCursorEntered = function() UI.Sound("hover") end
 					b.Paint = function(s, bw, bh)
 						local on = f.current == t.id
@@ -419,7 +421,18 @@ function P.BuildMenu()
 		local t = P.Tabs[id]
 		if not t then return end
 		if self.current == "logs" and id ~= "logs" then P.Request("logs_watch", { on = false }) end
-		if self.current ~= id then self.tabAt = RealTime() end
+		if self.current ~= id then
+			self.tabAt = RealTime()
+			-- opened from somewhere else: its button comes into view in the sidebar
+			timer.Simple(0.05, function()
+				local b = IsValid(self) and self.navBtns and self.navBtns[id]
+				if not IsValid(b) then return end
+				local _, by = b:GetPos()
+				local bar = nav:GetVBar()
+				local top, bottom = bar:GetScroll() + S(30), bar:GetScroll() + nav:GetTall() - b:GetTall() - S(30)
+				if by < top or by > bottom then bar:AnimateTo(math.max(0, by - nav:GetTall() / 2), 0.25) end
+			end)
+		end
 		self.current = id
 		content:Clear()
 		local panel = vgui.Create("DPanel", content)
@@ -430,15 +443,25 @@ function P.BuildMenu()
 		-- the new tab slides in from the right and fades in. Runs on its own hook
 		-- (tabs may set panel.Think) and never overshoots: a negative margin left the
 		-- left edge of some tabs cut under the sidebar.
+		-- Laid out once at its final size and only moved: moving the dock margin instead
+		-- made the whole tab lay itself out again every frame.
 		panel:SetAlpha(0)
-		panel:DockMargin(S(24), 0, 0, 0)
+		content:InvalidateLayout(true)
+		local px, py = panel:GetPos()
+		local pw2, ph2 = panel:GetSize()
+		local slide = pw2 > S(100) and ph2 > S(100)
+		if slide then
+			panel:Dock(NODOCK)
+			panel:SetSize(pw2, ph2)
+			panel:SetPos(px + S(24), py)
+		end
 		UI.Tween(panel, 0.22, function(p2, k)
 			local e = 1 - (1 - k) ^ 3
 			p2:SetAlpha(255 * math.min(1, k * 1.6))
-			p2:DockMargin(math.max(0, math.floor((1 - e) * S(24))), 0, 0, 0)
+			if slide then p2:SetPos(px + math.Round((1 - e) * S(24)), py) end
 		end, function(p2)
 			p2:SetAlpha(255)
-			p2:DockMargin(0, 0, 0, 0)
+			p2:Dock(FILL)
 			if IsValid(content) then content:InvalidateLayout(true) end
 		end)
 		if not ok then

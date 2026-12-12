@@ -1,5 +1,5 @@
--- Praetor: what a jailed player sees. A card at the bottom of the screen with the
--- time left (live) or "Permanent", who jailed them and the reason; and the sign
+-- Praetor: what a jailed player sees: a prison record at the bottom of the screen with
+-- the time left (live) or "Permanent", who jailed them and the reason; and the sign
 -- that floats over the cell (drawn by the praetor_jail entity) for everyone else.
 local P = Praetor
 local UI = P.UI
@@ -16,6 +16,7 @@ function P.JailInfo(ply)
 		left = perm and 0 or math.max(0, endT - CurTime()),
 		len = ply:GetNW2Float("pr_jaillen", 0),
 		by = by ~= "" and by or "?",
+		bySid = ply:GetNW2String("pr_jailbysid", ""),
 		reason = reason ~= "" and reason or P.L("jail_no_reason"),
 	}
 end
@@ -33,140 +34,216 @@ local function clock(sec)
 end
 P.JailClock = clock
 
--- ------------------------------------------------------------------ sign over the cell
--- drawn in 3D2D (big fonts, small scale); centred on x = 0, bottom at y = 0.
--- Every line is placed from the real height of its font and the sign grows with
--- what it holds: a long name is shortened, a long reason wraps in up to 3 lines.
+-- text in at most `max` lines of `w` pixels. Tries each font in turn and keeps the
+-- first where everything fits; if not even the smallest does, the last line ends in
+-- "...". So a long reason (or one giant word) never leaves its box.
+local function fitLines(text, fonts, w, max)
+	local lines, font
+	for _, f in ipairs(fonts) do
+		lines, font = UI.Wrap(text, f, w), f
+		if #lines <= max then return lines, f end
+	end
+	local out = {}
+	for i = 1, max - 1 do out[i] = lines[i] end
+	out[max] = UI.Fit(table.concat(lines, " ", max), font, w)
+	return out, font
+end
+
 local function fontH(f)
 	surface.SetFont(f)
 	local _, h = surface.GetTextSize("ÁgjM")
 	return h
 end
 
-local SIGN_MAXW = 900
+-- ------------------------------------------------------------------ sign over the cell
+-- drawn in 3D2D (big fonts, small scale); centred on x = 0, bottom at y = 0:
+-- a red band with PRESO and the time, then the name, who jailed them and the reason.
+-- Every line is placed from the real height of its font, and nothing is wider than the sign.
+local SIGN_MAXW = 860
 function P.DrawJailSign(ply, info)
-	local pad, maxW = 36, SIGN_MAXW
-	local name = ply:Nick()
+	local pad, maxW = 34, SIGN_MAXW
+	local name = UI.PlainName and UI.PlainName(ply:Nick()) or ply:Nick()
 	local time = info.perm and P.L("jail_perm") or clock(info.left)
 	local tag = P.L("jail_sign")
+	local by = P.L("jail_by") .. " " .. info.by
 
 	surface.SetFont("Praetor.OH.Tag")
-	local tagW = surface.GetTextSize(tag) + 72 + 40
+	local tagW, timeW = surface.GetTextSize(tag), surface.GetTextSize(time)
 	local nameFont = UI.FontFor and UI.FontFor(name, "Praetor.OH.Name") or "Praetor.OH.Name"
 	surface.SetFont(nameFont)
-	local nameW = math.min(maxW, surface.GetTextSize(name))
-	surface.SetFont("Praetor.OH.Rank")
-	local timeW = surface.GetTextSize(time)
-
-	local lines = UI.Wrap(info.reason, "Praetor.OH.Small", maxW)
-	if #lines > 3 then
-		lines = { lines[1], lines[2], UI.Fit(table.concat(lines, " ", 3), "Praetor.OH.Small", maxW) }
-	end
+	local nameW = surface.GetTextSize(name)
+	surface.SetFont("Praetor.OH.Small")
+	local byW = surface.GetTextSize(by)
+	local lines = fitLines(info.reason, { "Praetor.OH.Small" }, maxW - 60, 3)
 	surface.SetFont("Praetor.OH.Small")
 	local reasonW = 0
-	for _, l in ipairs(lines) do reasonW = math.max(reasonW, surface.GetTextSize(l)) end
+	for _, l in ipairs(lines) do reasonW = math.max(reasonW, (surface.GetTextSize(l))) end
 
-	local nameH, timeH, lineH = fontH(nameFont), fontH("Praetor.OH.Rank"), fontH("Praetor.OH.Small")
-	local pillH = 60
-	local w = math.max(tagW, nameW, timeW, reasonW) + pad * 2
-	local h = pad + pillH + 14 + nameH + timeH + 12 + #lines * lineH + pad
+	local inner = math.Clamp(math.max(tagW + timeW + 48 + 14 + 60, nameW, byW, reasonW + 60), 420, maxW)
+	local bandH, nameH, lineH = 76, fontH(nameFont), fontH("Praetor.OH.Small")
+	local boxH = #lines * lineH + 28
+	local w = inner + pad * 2
+	local h = bandH + 14 + nameH + lineH + 16 + boxH + pad
 	local x, y = -w / 2, -h
 
 	UI.Round(x + 10, y + 12, w, h, 26, Color(C.ink.r, C.ink.g, C.ink.b, 200))
 	UI.Round(x, y, w, h, 26, Color(C.panel.r, C.panel.g, C.panel.b, 252), C.ink, 6)
-	UI.Round(x + 6, y + 6, w - 12, 8, 4, C.crimson)
+	draw.RoundedBoxEx(20, x + 6, y + 6, w - 12, bandH - 6, C.crimson, true, true, false, false)
+	UI.Icon("jail", x + pad, y + (bandH - 48) / 2 + 3, 48)
+	draw.SimpleText(tag, "Praetor.OH.Tag", x + pad + 62, y + bandH / 2 + 3, color_white, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+	UI.Round(x + w - pad - timeW - 34, y + 15, timeW + 40, bandH - 26, 25, Color(C.ink.r, C.ink.g, C.ink.b, 150))
+	draw.SimpleText(time, "Praetor.OH.Tag", x + w - pad - 14, y + bandH / 2 + 3, info.perm and C.amber or color_white, TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
 
-	-- red pill with the cuffs: PRESO / JAILED
-	local cy = y + pad
-	UI.Round(-tagW / 2, cy, tagW, pillH, pillH / 2, C.crimson, C.ink, 4)
-	UI.Icon("jail", -tagW / 2 + 22, cy + (pillH - 48) / 2, 48)
-	draw.SimpleText(tag, "Praetor.OH.Tag", -tagW / 2 + 22 + 48 + 14, cy + pillH / 2, color_white, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
-	cy = cy + pillH + 14
-
-	UI.Name(name, "Praetor.OH.Name", 0, cy, C.ivory, TEXT_ALIGN_CENTER, TEXT_ALIGN_TOP, maxW)
+	local cy = y + bandH + 14
+	UI.Name(name, "Praetor.OH.Name", 0, cy, C.ivory, TEXT_ALIGN_CENTER, TEXT_ALIGN_TOP, inner)
 	cy = cy + nameH
-	draw.SimpleText(time, "Praetor.OH.Rank", 0, cy, info.perm and C.amber or C.ivory, TEXT_ALIGN_CENTER, TEXT_ALIGN_TOP)
-	cy = cy + timeH + 12
-	for _, l in ipairs(lines) do
-		draw.SimpleText(l, "Praetor.OH.Small", 0, cy, C.muted, TEXT_ALIGN_CENTER, TEXT_ALIGN_TOP)
-		cy = cy + lineH
+	UI.Name(by, "Praetor.OH.Small", 0, cy, C.bronzeL, TEXT_ALIGN_CENTER, TEXT_ALIGN_TOP, inner)
+	cy = cy + lineH + 16
+	UI.Round(x + pad, cy, inner, boxH, 16, C.bg, C.line, 3)
+	for i, l in ipairs(lines) do
+		draw.SimpleText(l, "Praetor.OH.Small", 0, cy + 14 + (i - 1) * lineH, C.text, TEXT_ALIGN_CENTER, TEXT_ALIGN_TOP)
 	end
 end
 
 -- ------------------------------------------------------------------ card for the prisoner
-local fade = 0
+-- A prison record: the mug shot (the Steam picture in front of a height chart, behind
+-- bars), the time left in big numbers with how much already passed and the time of the
+-- day you get out, the staff member who jailed you, and the reason in its own box.
+local fade, slam = 0, 0
+
+local function mugshot(x, y, w, h, ply, a, A)
+	UI.Round(x, y, w, h, P.S(10), A(C.bg), A(C.ink), P.S(2))
+	-- height chart
+	local rows = 7
+	for i = 1, rows - 1 do
+		local ly = y + h * i / rows
+		UI.Rect(x + P.S(4), ly, w - P.S(8), 1, A(C.line, 0.9))
+		UI.Rect(x + P.S(4), ly, P.S(i % 2 == 0 and 10 or 6), 2, A(C.lineL, 0.8))
+	end
+	local size = math.floor(math.min(w, h) * 0.72)
+	UI.DrawAvatar(ply:SteamID64(), ply, x + (w - size) / 2, y + (h - size) / 2, size, 255 * a, C.ink)
+	-- the bars drop when you are jailed
+	local n, drop = 5, UI.EaseBack(slam)
+	local bh = (h - P.S(6)) * math.Clamp(drop, 0, 1)
+	for i = 1, n do
+		local bx = x + w * i / (n + 1) - P.S(2)
+		UI.Round(bx + P.S(1), y + P.S(3), P.S(4), bh, P.S(2), A(C.ink, 0.7))
+		UI.Round(bx, y + P.S(3), P.S(4), bh, P.S(2), A(Color(128, 122, 152)))
+		UI.Rect(bx + P.S(1), y + P.S(4), math.max(1, P.S(1)), math.max(0, bh - P.S(2)), A(Color(190, 186, 212)))
+	end
+	for _, f in ipairs({ 0.22, 0.78 }) do
+		if bh > h * f then UI.Round(x + P.S(3), y + h * f - P.S(2), w - P.S(6), P.S(5), P.S(2), A(Color(104, 98, 130)), A(C.ink, 0.8), 1) end
+	end
+end
+
 hook.Add("HUDPaint", "Praetor.JailHUD", function()
 	local me = LocalPlayer()
 	if not IsValid(me) then return end
 	local jailed = me:GetNW2Bool("pr_jailed")
 	fade = math.Approach(fade, jailed and 1 or 0, FrameTime() * 4)
+	slam = jailed and fade >= 1 and math.Approach(slam, 1, FrameTime() * 2.5) or (jailed and slam or 0)
 	if fade <= 0 then return end
-	local a = fade
-	local S = P.S
+	local a, S = fade, P.S
 	local info = P.JailInfo(me)
-
-	local w = math.min(ScrW() - S(40), S(440))
-	local pad = S(14)
-	local inner = w - pad * 2
-	local reasonLines = UI.Wrap(info.reason, "Praetor.Body", inner)
-	if #reasonLines > 3 then
-		reasonLines = { reasonLines[1], reasonLines[2], UI.Fit(table.concat(reasonLines, " ", 3), "Praetor.Body", inner) }
-	end
-	-- heights from the fonts, so the text never runs out of the card
-	local tinyH, boldH, lineH = fontH("Praetor.Tiny"), fontH("Praetor.BodyB"), fontH("Praetor.Body")
-	local headH, barH = S(36), S(26)
-	local infoH = S(8) + tinyH + S(2) + boldH + S(8)
-	local reasonH = tinyH + S(2) + #reasonLines * lineH
-	local h = pad + headH + barH + infoH + reasonH + pad
-	local x = math.floor((ScrW() - w) / 2)
-	local y = math.floor(ScrH() - h - S(96) + (1 - a) * S(24))
 	local function A(c, k) return Color(c.r, c.g, c.b, (c.a or 255) * a * (k or 1)) end
 
-	UI.Comic(x, y, w, h, S(12), A(C.panel, 0.92), A(C.edge), S(4), 190 * a)
-	UI.Round(x + S(3), y + S(3), w - S(6), S(4), S(2), A(C.crimson))
+	-- sizes first, from the real height of the fonts
+	local w = math.min(ScrW() - S(40), S(560))
+	local pad, gap = S(14), S(14)
+	local headH, mugW = S(38), S(118)
+	local inner = w - pad * 2
+	local rw = inner - mugW - gap -- the column beside the picture
+	local tinyH, smallH, boldH = fontH("Praetor.Tiny"), fontH("Praetor.Small"), fontH("Praetor.BodyB")
+	local timeFont = info.perm and "Praetor.Num" or "Praetor.Hero"
+	local timeH = fontH(timeFont)
+	local staffH = S(46)
+	local colH = tinyH + timeH + S(4) + S(12) + S(4) + smallH + S(10) + staffH
+	local reason, rFont = fitLines(info.reason, { "Praetor.Body", "Praetor.Small" }, inner - S(28), 4)
+	local rLineH = fontH(rFont)
+	local boxH = S(8) + tinyH + S(3) + #reason * rLineH + S(10)
+	local h = headH + pad + colH + gap + boxH + pad
+	local x = math.floor((ScrW() - w) / 2)
+	local y = math.floor(ScrH() - h - S(84) + (1 - a) * S(30))
 
-	-- title and the time left on the right
-	local ty = y + pad
-	UI.Icon("jail", x + pad, ty + (headH - 32) / 2, 32, Color(255, 255, 255, 255 * a))
-	local timeTxt, timeFont, timeCol
-	if info.perm then
-		timeTxt, timeFont, timeCol = P.L("jail_perm"), "Praetor.H2", C.amber
-	else
-		timeTxt, timeFont, timeCol = clock(info.left), "Praetor.Num", C.ivory
+	UI.Comic(x, y, w, h, S(16), A(C.panel, 0.97), A(C.edge), S(5), 200 * a)
+	-- header: JAILED, and the record number on the right
+	local bw = UI.BW()
+	draw.RoundedBoxEx(S(13), x + bw, y + bw, w - bw * 2, headH - bw, A(C.crimson), true, true, false, false)
+	for i = 0, 5 do -- hazard stripes fading to the right
+		local sx = x + w - S(150) + i * S(26)
+		draw.NoTexture()
+		surface.SetDrawColor(A(C.ink, 0.1))
+		surface.DrawPoly({ { x = sx + S(12), y = y + bw }, { x = sx + S(25), y = y + bw }, { x = sx + S(13), y = y + headH }, { x = sx, y = y + headH } })
 	end
-	surface.SetFont(timeFont)
-	local timeW = surface.GetTextSize(timeTxt)
-	UI.Text(timeTxt, timeFont, x + w - pad, ty + headH / 2, A(timeCol), TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
-	local titleW = inner - S(42) - timeW - S(12)
-	UI.Text(UI.Fit(P.L("jail_hud_title"), "Praetor.H2", titleW), "Praetor.H2", x + pad + S(42), ty + headH / 2, A(C.crimsonL), TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+	UI.Icon("jail", x + pad, y + (headH - 24) / 2, 24, Color(255, 255, 255, 255 * a))
+	local num = "Nº " .. string.format("%05d", (tonumber(util.CRC(me:SteamID64() or "0")) or 0) % 100000)
+	surface.SetFont("Praetor.Tag")
+	local numW = surface.GetTextSize(num) + S(18)
+	UI.Round(x + w - pad - numW, y + (headH - S(22)) / 2 + 1, numW, S(22), S(11), A(C.ink, 0.65))
+	UI.Text(num, "Praetor.Tag", x + w - pad - numW / 2, y + headH / 2 + 1, A(color_white), TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+	UI.Text(UI.Fit(P.L("jail_hud_title"), "Praetor.H2", inner - S(34) - numW - S(10)), "Praetor.H2", x + pad + S(34), y + headH / 2 + 1, A(color_white), TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
 
-	-- how much of the time has passed, or a line saying only the staff can let you out
-	local by = ty + headH + S(6)
+	-- picture
+	local cy = y + headH + pad
+	mugshot(x + pad, cy, mugW, colH, me, a, A)
+
+	-- time left
+	local rx = x + pad + mugW + gap
+	UI.Text(UI.Fit(P.Upper(P.L("jail_left")), "Praetor.Tiny", rw), "Praetor.Tiny", rx, cy, A(C.muted))
+	local ty = cy + tinyH
+	local timeTxt = info.perm and P.L("jail_perm") or clock(info.left)
+	local timeCol = info.perm and C.amber or C.ivory
+	if not info.perm and info.left <= 10 then
+		timeCol = P.LerpColor(math.abs(math.sin(RealTime() * 5)), C.ivory, C.laurel)
+	end
+	UI.Text(UI.Fit(timeTxt, timeFont, rw), timeFont, rx + S(2), ty + S(2), A(C.ink))
+	UI.Text(UI.Fit(timeTxt, timeFont, rw), timeFont, rx, ty, A(timeCol))
+	local by = ty + timeH + S(4)
+	local frac = info.perm and 1 or (info.len > 0 and math.Clamp(1 - info.left / info.len, 0, 1) or 0)
+	UI.Round(rx, by, rw, S(12), S(6), A(C.bg), A(C.ink), 2)
+	if frac > 0 then UI.Round(rx + 2, by + 2, math.max(S(8), (rw - 4) * frac), S(12) - 4, S(5), A(info.perm and C.amber or C.bronze)) end
+	by = by + S(12) + S(4)
 	if info.perm then
-		UI.Text(UI.Fit(P.L("jail_perm_sub"), "Praetor.Small", inner), "Praetor.Small", x + pad, by + S(6), A(C.muted), TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+		UI.Text(UI.Fit(P.L("jail_perm_sub"), "Praetor.Small", rw), "Praetor.Small", rx, by, A(C.muted))
 	else
-		local frac = info.len > 0 and math.Clamp(1 - info.left / info.len, 0, 1) or 0
-		local bh = S(10)
-		UI.Round(x + pad, by, inner, bh, bh / 2, A(C.bg), A(C.ink), 2)
-		if frac > 0 then UI.Round(x + pad + 2, by + 2, math.max(bh - 4, (inner - 4) * frac), bh - 4, (bh - 4) / 2, A(C.bronze)) end
+		local total = P.L("jail_total") .. ": " .. P.FormatDuration(math.max(1, math.ceil(info.len / 60)), P.L("jail_perm"))
+		local out = P.L("jail_out", { V = os.date("%H:%M", os.time() + math.ceil(info.left)) })
+		surface.SetFont("Praetor.Small")
+		local ow = surface.GetTextSize(out)
+		UI.Text(out, "Praetor.Small", rx + rw, by, A(C.laurel), TEXT_ALIGN_RIGHT)
+		UI.Text(UI.Fit(total, "Praetor.Small", rw - ow - S(10)), "Praetor.Small", rx, by, A(C.muted))
 	end
 
-	-- who jailed you | total time
-	local iy = ty + headH + barH
-	UI.Rect(x + pad, iy, inner, 1, A(C.line))
-	local colW = math.floor((inner - S(12)) / 2)
-	local vy = iy + S(8) + tinyH + S(2)
-	UI.Text(UI.Fit(P.L("jail_by"):upper(), "Praetor.Tiny", colW), "Praetor.Tiny", x + pad, iy + S(8), A(C.dim))
-	UI.Name(info.by, "Praetor.BodyB", x + pad, vy, A(C.ivory), TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP, colW)
-	local cx = x + pad + colW + S(12)
-	UI.Text(UI.Fit(P.L("jail_total"):upper(), "Praetor.Tiny", colW), "Praetor.Tiny", cx, iy + S(8), A(C.dim))
-	local total = info.perm and P.L("jail_perm") or P.FormatDuration(math.max(1, math.ceil(info.len / 60)), P.L("jail_perm"))
-	UI.Text(UI.Fit(total, "Praetor.BodyB", colW), "Praetor.BodyB", cx, vy, A(C.ivory))
+	-- who jailed you
+	local sy = by + smallH + S(10)
+	UI.Round(rx, sy, rw, staffH, S(10), A(C.panel2), A(C.line))
+	local staff = info.bySid ~= "" and player.GetBySteamID64(info.bySid) or nil
+	local av = staffH - S(12)
+	if info.bySid ~= "" then
+		UI.DrawAvatar(info.bySid, IsValid(staff) and staff or nil, rx + S(7), sy + S(6), av, 255 * a, IsValid(staff) and UI.AvatarFrame(staff) or C.lineL, info.by)
+	else
+		UI.Icon("gavel", rx + S(7) + (av - 24) / 2, sy + (staffH - 24) / 2, 24, Color(255, 255, 255, 255 * a))
+	end
+	local nx = rx + S(7) + av + S(10)
+	local nw = rx + rw - nx - S(8)
+	if IsValid(staff) then
+		local style, icon = UI.PlayerRankStyle(staff)
+		local bwid = UI.BadgeWidth(style, icon, "Praetor.Tiny", S(18))
+		if bwid < nw * 0.5 then
+			UI.Badge(style, icon, "Praetor.Tiny", rx + rw - S(8) - bwid, sy + (staffH - S(18)) / 2, S(18))
+			nw = nw - bwid - S(8)
+		end
+	end
+	local ny = sy + (staffH - tinyH - boldH) / 2
+	UI.Text(UI.Fit(P.Upper(P.L("jail_by")), "Praetor.Tiny", nw), "Praetor.Tiny", nx, ny, A(C.muted))
+	UI.Name(info.by, "Praetor.BodyB", nx, ny + tinyH, A(C.ivory), TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP, nw)
 
 	-- reason
-	local ry = iy + infoH
-	UI.Text(P.L("jail_reason"):upper(), "Praetor.Tiny", x + pad, ry, A(C.dim))
-	for i, l in ipairs(reasonLines) do
-		UI.Text(l, "Praetor.Body", x + pad, ry + tinyH + S(2) + (i - 1) * lineH, A(C.text))
+	local bx, oy = x + pad, cy + colH + gap
+	UI.Round(bx, oy, inner, boxH, S(10), A(C.bg), A(C.line))
+	UI.Round(bx + S(7), oy + S(8), S(4), boxH - S(16), S(2), A(C.crimson))
+	UI.Text(P.Upper(P.L("jail_reason")), "Praetor.Tiny", bx + S(19), oy + S(8), A(C.muted))
+	for i, l in ipairs(reason) do
+		UI.Text(l, rFont, bx + S(19), oy + S(8) + tinyH + S(3) + (i - 1) * rLineH, A(C.text))
 	end
 end)
