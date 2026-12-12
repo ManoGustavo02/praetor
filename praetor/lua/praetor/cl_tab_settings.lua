@@ -46,7 +46,7 @@ local SECTIONS = {
 		{ "tab_music", "bool" }, { "menu_music", "bool" }, { "f4_music", "bool" }, { "tab_music_url", "text" }, { "tab_music_vol", "number" },
 		{ "scoreboard_group", "choice", { "group", "rank", "job", "none" } },
 		{ "scoreboard_title", "text" },
-		{ "scoreboard_notice", "longtext" }, { "scoreboard_links", "longtext" },
+		{ "scoreboard_notice", "longline" }, { "scoreboard_links", "longtext" },
 		{ "scoreboard_stats", "bool" }, { "scoreboard_flags", "bool" },
 		{ "scoreboard_darkrp", "bool" },
 	} },
@@ -212,10 +212,13 @@ local function settingRow(sc, def)
 	local row = vgui.Create("DPanel", sc)
 	row:Dock(TOP)
 	row:DockMargin(0, 0, 0, S(2))
-	local long = kind == "longtext" or kind == "secret"
+	-- longtext: a box with several lines; longline: one line, as wide as the page
+	local multi = kind == "longtext"
+	local long = multi or kind == "longline" or kind == "secret"
+	local boxH = multi and S(88) or S(34)
 	local lines = desc and UI.Wrap(desc, "Praetor.Small", S(420)) or {}
 	local hgt = math.max(S(44), S(24) + #lines * S(17) + S(8))
-	if long then hgt = hgt + S(40) end
+	if long then hgt = hgt + boxH + S(6) end
 	row:SetTall(hgt)
 	row.Paint = function(s, w, h)
 		if s:IsHovered() or s:IsChildHovered() then UI.Rect(0, 0, w, h, Color(255, 255, 255, 6)) end
@@ -239,6 +242,10 @@ local function settingRow(sc, def)
 	else
 		ctl = UI.Entry(row, "", tostring(P.Setting(k) or ""))
 		if kind == "number" then ctl:SetNumeric(true) end
+		if multi then
+			ctl:SetMultiline(true)
+			ctl:SetFont("Praetor.Small")
+		end
 		local function commit()
 			local v = ctl:GetValue()
 			if kind == "number" then v = tonumber(v) if not v then return end end
@@ -250,8 +257,8 @@ local function settingRow(sc, def)
 	if locked then ctl:SetEnabled(false) end
 	row.PerformLayout = function(_, w, h)
 		if long then
-			ctl:SetPos(S(4), h - S(38))
-			ctl:SetSize(w - S(8), S(34))
+			ctl:SetPos(S(4), h - boxH - S(4))
+			ctl:SetSize(w - S(8), boxH)
 		else
 			local cw = kind == "number" and S(120) or S(220)
 			ctl:SetPos(w - cw - S(6), (h - S(34)) / 2)
@@ -366,67 +373,100 @@ local function importSection(sc)
 	return head
 end
 
+local ICONS = { client = "user", general = "gear", protection = "key", chat = "bubble", loading = "image", events = "gift", scoreboard = "bars", darkrpui = "license",
+	overhead = "tag", moderation = "hammer", duty = "shield", chips = "terminal", logs = "scroll", pvotes = "ballot", staffsec = "headset", webhook = "discord",
+	spawning = "box", propprotect = "lock", banscreen = "hammer_id", anticrash = "snow", darkrp = "brief", ttt = "crosshair", import = "reload" }
+
+-- one section at a time: the list of sections on the left, its options on the right
 P.AddTab("settings", {
 	cat = "server", icon = "gear", order = 2,
 	can = function() return true end,
-	build = function(panel)
+	build = function(panel, data)
 		local nav = vgui.Create("DPanel", panel)
 		nav:Dock(LEFT)
-		nav:SetWide(S(180))
-		nav:DockMargin(0, 0, S(12), 0)
+		nav:SetWide(S(216))
+		nav:DockMargin(0, 0, S(16), 0)
 		nav.Paint = nil
+		if P.MyHas("settings") then
+			local reload = UI.Button(nav, P.L("set_reload"), "ghost", "reload", function()
+				P.Request("sync_req")
+				timer.Simple(0.5, function() if IsValid(P.Menu) and P.Menu.current == "settings" then P.Menu:SelectTab("settings") end end)
+			end)
+			reload:SetFont("Praetor.SmallB")
+			reload:Dock(BOTTOM)
+			reload:SetTall(S(34))
+			reload:DockMargin(0, S(8), 0, 0)
+		end
+		local nsc = UI.Scroll(nav)
+		nsc:Dock(FILL)
 		local sc = UI.Scroll(panel)
 		sc:Dock(FILL)
-		local anchors = {}
-		local function jump(name)
-			local a = anchors[name]
-			if IsValid(a) then sc:ScrollToChild(a) end
-		end
-		local function navBtn(name, label)
-			local b = UI.Button(nav, label, "ghost", nil, function() jump(name) end)
-			b:SetFont("Praetor.Small")
-			b:Dock(TOP)
-			b:SetTall(S(30))
-			b:DockMargin(0, 0, 0, S(2))
-		end
 
-		anchors.client = clientSection(sc)
-		navBtn("client", P.L("setsec_client"))
-
+		local pages, order = {}, {}
+		local function page(id, fn) pages[id] = fn order[#order + 1] = id end
+		page("client", function() clientSection(sc) end)
 		if P.MyHas("settings") then
 			for _, sec in ipairs(SECTIONS) do
-				if (sec[1] ~= "darkrp" or P.IsDarkRP()) and (sec[1] ~= "ttt" or P.IsTTT()) then
-					anchors[sec[1]] = UI.Section(sc, P.L("setsec_" .. sec[1]), P.L("setsecd_" .. sec[1], nil, ""))
-					navBtn(sec[1], P.L("setsec_" .. sec[1]))
-					if sec[1] == "anticrash" then
-						local warn = UI.Label(sc, P.L("set_ac_note"), "Praetor.Small", C.amber)
-						warn:SetWrap(true)
-						warn:SetAutoStretchVertical(true)
-						warn:Dock(TOP)
-						warn:DockMargin(0, 0, 0, S(6))
-					end
-					if sec[1] == "propprotect" then
-						-- another prop protection (FPP from DarkRP...) in charge: say so
-						local note = UI.Label(sc, "", "Praetor.Small", C.amber)
-						note:SetWrap(true)
-						note:SetAutoStretchVertical(true)
-						note:Dock(TOP)
-						note:DockMargin(0, 0, 0, S(6))
-						note:SetVisible(false)
-						P.PPNote = note
-						P.Request("pp_state")
-					end
-					for _, def in ipairs(sec[2]) do settingRow(sc, def) end
-					if sec[1] == "webhook" then webhookButtons(sc) end
+				local id = sec[1]
+				if (id ~= "darkrp" or P.IsDarkRP()) and (id ~= "ttt" or P.IsTTT()) then
+					page(id, function()
+						UI.Section(sc, P.L("setsec_" .. id), P.L("setsecd_" .. id, nil, ""))
+						if id == "anticrash" then
+							local warn = UI.Label(sc, P.L("set_ac_note"), "Praetor.Small", C.amber)
+							warn:SetWrap(true)
+							warn:SetAutoStretchVertical(true)
+							warn:Dock(TOP)
+							warn:DockMargin(0, 0, 0, S(6))
+						end
+						if id == "propprotect" then
+							-- another prop protection (FPP from DarkRP...) in charge: say so
+							local note = UI.Label(sc, "", "Praetor.Small", C.amber)
+							note:SetWrap(true)
+							note:SetAutoStretchVertical(true)
+							note:Dock(TOP)
+							note:DockMargin(0, 0, 0, S(6))
+							note:SetVisible(false)
+							P.PPNote = note
+							P.Request("pp_state")
+						end
+						for _, def in ipairs(sec[2]) do settingRow(sc, def) end
+						if id == "webhook" then webhookButtons(sc) end
+					end)
 				end
 			end
-			local reset = UI.Button(nav, P.L("set_reload"), "subtle", "gear", function() P.Request("sync_req") timer.Simple(0.5, function() if IsValid(P.Menu) then P.Menu:SelectTab("settings") end end) end)
-			reset:Dock(BOTTOM)
-			reset:SetTall(S(32))
 		end
-		if P.IsOwner(LocalPlayer()) then
-			anchors.import = importSection(sc)
-			navBtn("import", P.L("setsec_import"))
+		if P.IsOwner(LocalPlayer()) then page("import", function() importSection(sc) end) end
+
+		local current
+		local function show(id)
+			current = id
+			P.SettingsPage = id
+			sc:Clear()
+			sc:GetVBar():SetScroll(0)
+			pages[id]()
+			sc:SetAlpha(0)
+			sc:AlphaTo(255, 0.16)
 		end
+		for _, id in ipairs(order) do
+			local b = vgui.Create("DButton", nsc)
+			b:SetText("")
+			b:Dock(TOP)
+			b:SetTall(S(33))
+			b:DockMargin(0, 0, S(4), S(2))
+			b.hov, b.sel = 0, 0
+			b.OnCursorEntered = function() UI.Sound("hover") end
+			b.Paint = function(s, w, h)
+				local on = current == id
+				s.hov = UI.Lerp(s.hov, s:IsHovered() and 1 or 0, 14)
+				s.sel = UI.Lerp(s.sel, on and 1 or 0, 14)
+				if s.sel > 0.02 then UI.Round(0, 0, w, h, S(10), Color(C.bronze.r, C.bronze.g, C.bronze.b, 60 * s.sel), Color(C.bronze.r, C.bronze.g, C.bronze.b, 255 * s.sel))
+				elseif s.hov > 0.02 then UI.Round(0, 0, w, h, S(10), Color(C.hover.r, C.hover.g, C.hover.b, 255 * s.hov)) end
+				UI.Icon(ICONS[id] or "gear", S(10), (h - 18) / 2, 18)
+				UI.Text(UI.Fit(P.L("setsec_" .. id), "Praetor.SmallB", w - S(46)), "Praetor.SmallB", S(38), h / 2, on and C.ivory or C.text, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+			end
+			b.DoClick = function() if current ~= id then UI.Sound("tab") show(id) end end
+		end
+		local want = data and data.section or P.SettingsPage
+		show(pages[want or ""] and want or "client")
 	end,
 })

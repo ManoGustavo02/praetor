@@ -11,7 +11,7 @@ local function send(k, v)
 	P.Settings[k] = v -- shown at once; the server confirms with a sync
 	P.Request("settings_set", { v = { [k] = v } })
 end
-local function urlKey(id) return id == "main" and "webhook_url" or ("webhook_url_" .. id) end
+local function urlKey(id) return id == "main" and "webhook_url" or id == "relay" and "webhook_relay" or ("webhook_url_" .. id) end
 local function isSet(id) return (P.Setting(urlKey(id)) or "") ~= "" end
 
 -- ------------------------------------------------------------------ pieces
@@ -56,7 +56,7 @@ local function linkRow(parent, id, hint, owner)
 	e.OnLoseFocus = function(s) commit() hook.Call("OnTextEntryLoseFocus", nil, s) end
 	local test = UI.Button(row, P.L(id == "main" and "dc_test_all" or "dc_test"), id == "main" and "primary" or "ghost", "send", function()
 		commit()
-		timer.Simple(0.4, function() P.Request("webhook_test", id ~= "main" and { ch = id } or {}) end)
+		timer.Simple(0.4, function() P.Request("webhook_test", (id ~= "main" and id ~= "relay") and { ch = id } or {}) end)
 	end)
 	test:SetFont("Praetor.SmallB")
 	test:SizeToLabel(S(12))
@@ -180,6 +180,62 @@ local function numberCtl(parent, label, key, lo, hi)
 	return p
 end
 
+-- ------------------------------------------------------------------ relay
+
+-- what the owner pastes in a free Cloudflare Worker: it only passes webhook messages on
+local RELAY_CODE = [[
+// Praetor relay: passes webhook messages from your GMod server on to Discord.
+export default {
+  async fetch(request) {
+    const url = new URL(request.url);
+    if (request.method === "GET") return new Response("Praetor relay is running.");
+    if (!["POST", "PATCH"].includes(request.method) || !/^\/api\/webhooks\/\d+\/[\w-]+(\/messages\/\d+)?$/.test(url.pathname)) {
+      return new Response("Not found", { status: 404 });
+    }
+    const query = new URLSearchParams();
+    for (const key of ["thread_id", "wait"]) if (url.searchParams.has(key)) query.set(key, url.searchParams.get(key));
+    const tail = query.toString() ? "?" + query.toString() : "";
+    const answer = await fetch("https://discord.com" + url.pathname + tail, {
+      method: request.method,
+      headers: { "Content-Type": "application/json", "User-Agent": "Praetor-Relay/1.0" },
+      body: await request.text(),
+    });
+    const headers = new Headers({ "Content-Type": answer.headers.get("Content-Type") || "text/plain" });
+    return new Response(answer.status === 204 ? null : await answer.text(), { status: answer.status, headers });
+  },
+};
+]]
+
+local function relayCard(parent, owner)
+	local c = vgui.Create("DPanel", parent)
+	local copy = UI.Button(c, P.L("dc_relay_copy"), "ghost", "copy", function()
+		SetClipboardText(RELAY_CODE)
+		P.Toast(P.L("copied"), P.L("dc_relay_copied"), "ok", 4)
+	end)
+	copy:SetFont("Praetor.SmallB")
+	copy:SizeToLabel(S(12))
+	local row = linkRow(c, "relay", "dc_relay_paste", owner)
+	c.Paint = function(s, w, h)
+		UI.Comic(0, 0, w - S(4), h - S(4), S(14), C.panel, C.line, S(4))
+		UI.Round(S(14), S(14), S(40), S(40), S(12), C.panel3, C.line)
+		UI.Icon("broadcast", S(14) + (S(40) - 24) / 2, S(14) + (S(40) - 24) / 2, 24)
+		UI.Text(UI.Fit(P.L("dc_relay"), "Praetor.H3", w - S(100)), "Praetor.H3", S(66), S(13), C.ivory)
+		local lh = UI.FontH("Praetor.Small")
+		for i, l in ipairs(s.lines or {}) do UI.Text(l, "Praetor.Small", S(66), S(35) + (i - 1) * lh, C.muted) end
+	end
+	c.PerformLayout = function(s, w, h)
+		s.lines = UI.Wrap(P.L("dc_relay_d"), "Praetor.Small", w - S(84))
+		local y = math.max(S(64), S(35) + #s.lines * UI.FontH("Praetor.Small") + S(10))
+		copy:SetPos(S(14), y)
+		copy:SetTall(S(34))
+		row:SetPos(S(14) + copy:GetWide() + S(8), y)
+		row:SetSize(w - S(4) - S(28) - copy:GetWide() - S(8), S(34))
+		local need = y + S(34) + S(18)
+		if h ~= need then s:SetTall(need) end
+	end
+	return c
+end
+
 -- ------------------------------------------------------------------ preview of the status message
 
 local function preview(parent)
@@ -299,7 +355,7 @@ P.AddTab("discord", {
 				numberCtl(c, P.L("dc_every"), "webhook_status_secs", 30, 3600),
 			}
 		end, owner, {
-			side = sideW, min = S(250),
+			side = sideW, min = S(292),
 			on = function() return P.Setting("webhook_status") == true end,
 			layout = function(_, w, h)
 				local sw = sideW(w)
@@ -369,5 +425,9 @@ P.AddTab("discord", {
 			end
 			if s:GetTall() ~= y then s:SetTall(y) end
 		end
+
+		local relay = relayCard(sc, owner)
+		relay:Dock(TOP)
+		relay:DockMargin(0, 0, S(6), S(10))
 	end,
 })

@@ -233,6 +233,7 @@ P.Defaults = {
 	webhook_weekly      = true,     -- weekly summary (sv_weekly)
 	webhook_weekly_day  = "mon",
 	webhook_weekly_hour = 12,
+	webhook_relay       = "",       -- the owner's relay, for servers that Discord refuses
 	webhook_status      = false,    -- live status message, edited in place (sv_status)
 	webhook_status_secs = 60,       -- seconds between updates (30 at least)
 	webhook_status_list = true,     -- names of who is online

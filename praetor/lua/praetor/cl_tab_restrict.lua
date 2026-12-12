@@ -215,7 +215,7 @@ P.AddTab("restrict", {
 		add:SetWide(S(160))
 		local only = UI.Toggle(bar, P.L("rs_only"), "lock", false, function(v) state.only = v refresh() end)
 		only:SetFont("Praetor.Small")
-		only:SizeToLabel(S(8))
+		only:SizeToLabel(S(18))
 		only:Dock(RIGHT)
 		only:DockMargin(S(8), 0, S(8), 0)
 		local search = UI.Entry(bar, P.L("rs_search"))

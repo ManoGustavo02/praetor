@@ -6,6 +6,7 @@ from PIL import Image, ImageDraw, ImageFont, ImageChops
 from lupa.luajit21 import LuaRuntime
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, "..", "..", "praetor")
+CUT = os.environ.get("GMOCK_CUT")
 W, H = (int(sys.argv[3]), int(sys.argv[4])) if len(sys.argv) > 4 else (1920, 1080)
 FONTS = {}
 for f in glob.glob(os.path.join(ROOT, "resource", "fonts") + "/*.ttf"):
@@ -70,7 +71,7 @@ class B:
         s.blit(Image.new("L", (min(x2 - x, 4000), min(y2 - y, 4000)), 255), x + s.ox, y + s.oy, (r, g, b), a)
 
     def rbox(s, rad, x, y, w, h, r, g, b, a, c="1111"):
-        w, h = int(w), int(h)
+        w, h = int(round(w)), int(round(h))
         if w <= 0 or h <= 0 or w > 5000 or h > 5000: return
         rad = max(0, int(min(rad, w / 2, h / 2)))
         k = (rad, w, h, c)
@@ -114,10 +115,15 @@ class B:
         return s.tex[p] is not None
 
     def texrect(s, p, x, y, w, h, r, g, b, a, ang=0):
+        g_ = g
         im = s.tex.get(p)
-        w, h = int(w), int(h)
+        w, h = int(round(w)), int(round(h))
         if w < 1 or h < 1: return
         if im is None:
+            if "gradient-" in p:
+                g = Image.linear_gradient("L").resize((w, h))
+                s.blit(g if p.endswith("-d") else g.transpose(Image.Transpose.FLIP_TOP_BOTTOM), x + s.ox, y + s.oy, (r, g_, b), a)
+                return
             if p != "#white": return
             if not ang: s.rect(x, y, w, h, r, g, b, a); return
             c, n = math.cos(math.radians(-ang)), math.sin(math.radians(-ang))
@@ -141,6 +147,7 @@ class B:
                 seen.add(m)
                 print("  !", name, m)
         for t, x, y, w, h, o, pr, cl in T:
+            if CUT and t.endswith("..."): say("CORTADO COM ... %r em %s" % (t[:60], o))
             if x + w < cl[0] or x > cl[2] or y + h < cl[1] or y > cl[3]: continue
             if x < pr[0] - 2 or x + w > pr[2] + 2: say("SAI PELOS LADOS %r em %s  texto %d..%d painel %d..%d" % (t[:50], o, x, x + w, pr[0], pr[2]))
             elif x + w > cl[2] + 2 or x < cl[0] - 2: say("CORTADO NOS LADOS %r em %s" % (t[:50], o))

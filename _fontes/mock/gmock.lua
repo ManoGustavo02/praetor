@@ -400,8 +400,9 @@ function vgui.Create(name, parent)
 	if inf and tostring(inf.source):find("cl_widgets") then inf = debug.getinfo(3, "Sl") or inf end
 	local p = { x = 0, y = 0, w = 64, h = 24, kids = {}, vis = true, alpha = 255, dock = 0, m = { 0, 0, 0, 0 }, pd = { 0, 0, 0, 0 }, cls = name }
 	p.where = inf and (tostring(inf.source):match("([%w_]+)%.lua") or "?") .. ":" .. inf.currentline or "?"
-	CLS[c] = CLS[c] or { __index = c }
+	CLS[c] = CLS[c] or { __index = function(_, k) if k ~= "Paint" then return c[k] end end }
 	setmetatable(p, CLS[c])
+	p.Paint = c.Paint
 	parent = parent or WORLD
 	if parent then p:SetParent(parent) end
 	init(p, c)
@@ -535,7 +536,7 @@ reg("DLabel", "Panel", {
 		draw.SimpleText(s.text or "", f, ax == 0 and (s.ins or 0) or ax == 1 and w / 2 or w, ay == 1 and h / 2 or ay == 0 and h or 0, c, ax, ay == 1 and 1 or ay == 0 and 4 or 3)
 	end,
 })
-reg("DButton", "DLabel", { Init = function(s) s.text, s.al, s.h = "Label", 5, 22 end })
+reg("DButton", "DLabel", { isbtn = true, Init = function(s) s.text, s.al, s.h = "Label", 5, 22 end })
 local function letter(s) return s:match(utf8.charpattern) or "?" end
 reg("AvatarImage", "Panel", {
 	Paint = function(s, w, h)
@@ -679,7 +680,10 @@ local function paint(p, ox, oy, x1, y1, x2, y2, mul)
 	mul = mul * M.min(255, p.alpha) / 255
 	local function st() PY:state(ox, oy, x1, y1, x2, y2, mul, p.cls .. "@" .. p.where, p.w, p.h) end
 	st()
-	if p.Paint then p:Paint(p.w, p.h) end
+	local drawn
+	if p.Paint then drawn = p:Paint(p.w, p.h) end
+	-- o motor escreve o texto dos botões quando o Paint não devolve true
+	if p.isbtn and drawn ~= true and p.Paint and p.Paint ~= CTRL.DLabel.Paint and (p.text or "") ~= "" then CTRL.DLabel.Paint(p, p.w, p.h) end
 	for _, e in ipairs(ordered(p)) do paint(e[1], ox, oy, x1, y1, x2, y2, mul) end
 	if p.PaintOver then st() p:PaintOver(p.w, p.h) end
 end

@@ -154,6 +154,7 @@ if SERVER then
 		for _, f in ipairs(files or {}) do resource.AddSingleFile(folder .. f) end
 	end
 	send("materials/praetor/icons/", "*.png")
+	send("materials/praetor/events/", "*.png")
 	send("materials/praetor/", "*.png")
 	send("sound/praetor/", "*.ogg")
 	send("sound/praetor/music/", "*.mp3")

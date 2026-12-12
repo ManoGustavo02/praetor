@@ -5,7 +5,8 @@ local P = Praetor
 P.OwnerSettings = { rank_lock = true, rank_lock_max = true, equal_target = true, webhook_url = true, family_ban = true, family_block = true, loading_base = true }
 
 -- settings that never leave the server (players only learn if they are set)
-P.PrivateSettings = { webhook_url = true }
+P.PrivateSettings = { webhook_url = true, webhook_relay = true }
+P.OwnerSettings.webhook_relay = true
 for _, ch in ipairs(P.DiscordChannels) do
 	P.OwnerSettings["webhook_url_" .. ch.id] = true
 	P.PrivateSettings["webhook_url_" .. ch.id] = true
@@ -56,6 +57,10 @@ local function cleanValue(k, v)
 	if isstring(def) then
 		v = P.Str(v, P.SettingMax[k] or 1200)
 		if P.SettingChoices[k] and not P.SettingChoices[k][v] then return nil end
+		if k == "webhook_relay" then
+			v = P.Trim(v)
+			if v ~= "" then return P.CleanRelay and P.CleanRelay(v) or nil end
+		end
 		if k:find("^webhook_url") then
 			v = P.Trim(v)
 			if v ~= "" then
@@ -90,7 +95,8 @@ P.Receive("settings_set", { perm = "settings", rate = 6 }, function(ply, data)
 				P.Notify(ply, "err_owner_only")
 			else
 				local val = cleanValue(k, v)
-				if val == nil and k:find("^webhook_url") then P.Notify(ply, "err_webhook_url") end
+				if val == nil and k == "webhook_relay" then P.Notify(ply, "err_wh_relay")
+				elseif val == nil and k:find("^webhook_url") then P.Notify(ply, "err_webhook_url") end
 				if val ~= nil then
 					P.Settings[k] = val
 					changed[#changed + 1] = k

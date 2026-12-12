@@ -297,6 +297,19 @@ function UI.Fit(text, font, w)
 	return table.concat(chars, "", 1, lo) .. "..."
 end
 
+-- The same, but tries smaller fonts before cutting: returns the text and the font.
+local SMALLER = { ["Praetor.H2"] = "Praetor.H3", ["Praetor.H3"] = "Praetor.SmallB", ["Praetor.BodyB"] = "Praetor.SmallB", ["Praetor.Body"] = "Praetor.Small", ["Praetor.SmallB"] = "Praetor.Tiny", ["Praetor.Small"] = "Praetor.Tiny" }
+function UI.FitFont(text, font, w)
+	text = tostring(text or "")
+	local f = font
+	while f do
+		surface.SetFont(f)
+		if surface.GetTextSize(text) <= w then return text, f end
+		font, f = f, SMALLER[f]
+	end
+	return UI.Fit(text, font, w), font
+end
+
 -- Player names: cut with "..." to fit `maxW` and drawn with a font that has the
 -- letters (names in Russian, Japanese, Arabic... don't turn into boxes).
 -- height of one line of a font (the Praetor fonts are taller than their size, so
@@ -420,7 +433,8 @@ end
 -- RealFrameTime: FrameTime stops while the game is paused or slowed down, and
 -- hover highlights stayed lit on the menu buttons
 function UI.Lerp(cur, target, speed)
-	local v = Lerp(math.min(1, RealFrameTime() * (speed or 12)), cur or 0, target)
+	-- the same curve at any frame rate
+	local v = Lerp(1 - math.exp(-math.min(RealFrameTime(), 0.1) * (speed or 12)), cur or 0, target)
 	if math.abs(v - target) < 0.004 then return target end
 	return v
 end

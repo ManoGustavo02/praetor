@@ -4,7 +4,7 @@ err_target_dead|That player is dead.|Esse jogador está morto.
 err_wh_badurl|The webhook link is not valid. Copy it again in Discord (Channel settings > Integrations > Webhooks).|O link do webhook não é válido. Copie de novo no Discord (Configurações do canal > Integrações > Webhooks).
 err_wh_internal|Something went wrong on the server while making the message. The server console has the details.|Algo deu errado no servidor ao montar a mensagem. O console do servidor tem os detalhes.
 err_wh_noconn|The server could not reach Discord ({V}). Check the server's internet or firewall.|O servidor não conseguiu falar com o Discord ({V}). Confira a internet ou o firewall do servidor.
-err_wh_blocked|Discord is blocking the address of this server ({V}). It is common on shared hosts: the CHTTP module solves it.|O Discord está bloqueando o endereço deste servidor ({V}). É comum em hospedagem compartilhada: o módulo CHTTP resolve.
+err_wh_blocked|Discord's protection refuses this server ({V}); the link itself is fine. Use the relay at the end of the Discord tab, or install the gmsv_reqwest or gmsv_chttp module.|A proteção do Discord recusa este servidor ({V}); o link em si está certo. Use o relay no fim da aba Discord, ou instale o módulo gmsv_reqwest ou gmsv_chttp.
 err_wh_gone|This webhook no longer exists in Discord ({V}). Create another one and paste the new link.|Esse webhook não existe mais no Discord ({V}). Crie outro e cole o link novo.
 err_wh_rate|Discord asked to slow down. Wait a few seconds and try again.|O Discord pediu para ir mais devagar. Espere alguns segundos e tente de novo.
 err_wh_wait|A status update is already on its way. Try again in a moment.|Uma atualização do status já está a caminho. Tente de novo em instantes.
@@ -155,3 +155,14 @@ sb_feed_join|{S} joined|{S} entrou
 sb_feed_leave|{S} left|{S} saiu
 sb_feed_lead|{S} took the lead|{S} assumiu a liderança
 sb_hint|Click a column to sort. Right click a player for more.|Clique numa coluna para ordenar. Botão direito num jogador mostra mais.
+err_wh_relay|That is not a relay address. It looks like https://name.workers.dev|Isso não é um endereço de relay. Ele é parecido com https://nome.workers.dev
+dc_relay|Relay|Relay
+dc_relay_d|Only if a test says that Discord's protection refuses the server (error 403, common in GMod hosts). It is free and yours: 1. Make an account at cloudflare.com and create a Worker. 2. Copy the code here, paste it in the Worker in place of what is there, and deploy. 3. Paste the address of the Worker in the box and press Test.|Só se um teste disser que a proteção do Discord recusa o servidor (erro 403, comum em hospedagem de GMod). É grátis e seu: 1. Crie uma conta em cloudflare.com e crie um Worker. 2. Copie o código aqui, cole no Worker no lugar do que estiver lá e publique. 3. Cole o endereço do Worker na caixa e aperte Testar.
+dc_relay_copy|Copy the code|Copiar o código
+dc_relay_copied|Now paste it in your Worker.|Agora cole no seu Worker.
+dc_relay_paste|https://name.workers.dev|https://nome.workers.dev
+wiki_g_start|Getting started|Para começar
+wiki_g_staff|For the staff|Para a staff
+wiki_g_server|The server|O servidor
+wiki_g_look|What everyone sees|O que todos veem
+wiki_g_modes|Gamemodes and extras|Modos de jogo e extras

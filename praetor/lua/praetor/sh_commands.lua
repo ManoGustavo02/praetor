@@ -43,6 +43,8 @@ P.CmdIcons = {
 	setjob = "brief", jobban = "brief_no", unjobban = "brief_ok", whitelist = "brief_plus", unwhitelist = "brief_minus",
 	rpdemote = "chevdown", setmoney = "coin", addmoney = "coin_plus", rpname = "pen", arrest = "cuffs",
 	unarrest = "cuffs_ok", wanted = "target", unwanted = "target_no", license = "license", unlicense = "license_no",
+	jailtp = "jail", sprayban = "pen", unsprayban = "pen", unspectate = "eye_no", buddha = "halo", unbuddha = "halo_no", giveammo = "gun_ok",
+	exitvehicle = "car", setfrags = "target", setdeaths = "skull", steamid = "copy", cleardecals = "broom",
 	slaynr = "skull", unslaynr = "undo", forcerole = "badge", karma = "scale", revive = "heart_plus",
 	forcespec = "eye", unforcespec = "eye_ok", credits = "coin_plus", roundrestart = "reload",
 }

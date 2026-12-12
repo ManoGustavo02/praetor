@@ -103,8 +103,17 @@ P.AddTab("commands", {
 						if isz > box then isz = 16 end
 						UI.Icon(icon, S(7) + math.floor((box - isz) / 2), S(7) + math.floor((box - isz) / 2), isz)
 						local x = S(7) + box + S(10)
-						UI.Text(UI.Fit(u, "Praetor.BodyB", w - x - S(8)), "Praetor.BodyB", x, S(10), C.ivory)
-						UI.Text(UI.Fit(help ~= "" and help or "-", "Praetor.Tiny", w - x - S(8)), "Praetor.Tiny", x, S(35), C.muted)
+						if s.lw ~= w then
+							-- the help in up to two lines
+							s.lw = w
+							s.lines = UI.Wrap(help ~= "" and help or "-", "Praetor.Tiny", w - x - S(8))
+							if #s.lines > 2 then s.lines = { s.lines[1], UI.Fit(table.concat(s.lines, " ", 2), "Praetor.Tiny", w - x - S(8)) } end
+							s.u, s.uf = UI.FitFont(u, "Praetor.BodyB", w - x - S(8))
+						end
+						local uh, lh = UI.FontH(s.uf), UI.FontH("Praetor.Tiny")
+						local y = math.floor((h - uh - S(2) - #s.lines * lh) / 2)
+						UI.Text(s.u, s.uf, x, y, C.ivory)
+						for i, l in ipairs(s.lines) do UI.Text(l, "Praetor.Tiny", x, y + uh + S(2) + (i - 1) * lh, C.muted) end
 					end
 					b.DoClick = function() UI.Sound("click") P.RunDialog(c.id) end
 					b.DoRightClick = function()

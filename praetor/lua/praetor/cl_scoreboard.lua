@@ -28,6 +28,14 @@ function SB.Mode()
 	return "standard"
 end
 
+-- a colour that can be read as text on the dark panels (jobs may be almost black)
+local function readable(c)
+	local l = c.r * 0.299 + c.g * 0.587 + c.b * 0.114
+	if l >= 120 then return Color(c.r, c.g, c.b) end
+	local k = (120 - l) / (255 - l)
+	return Color(c.r + (255 - c.r) * k, c.g + (255 - c.g) * k, c.b + (255 - c.b) * k)
+end
+
 -- dark text on light colours, white on dark ones
 local function inkOn(c)
 	return (c.r * 0.299 + c.g * 0.587 + c.b * 0.114) > 150 and C.ink or color_white
@@ -166,9 +174,9 @@ local FILTERS = {
 	{ "all", function() return true end },
 	{ "staff", function(p) return P.IsStaff(p) end },
 	{ "alive", aliveHere },
-	{ "friends", function(p) return p ~= LocalPlayer() and p:GetFriendStatus() == "friend" end, hide = true },
 	{ "police", function(p) return isCP(p) end, mode = "darkrp" },
 	{ "wanted", function(p) return rp(p, "wanted") and true or false end, mode = "darkrp", hide = true },
+	{ "friends", function(p) return p ~= LocalPlayer() and p:GetFriendStatus() == "friend" end, hide = true },
 }
 local function filterOf(id)
 	for _, f in ipairs(FILTERS) do if f[1] == id then return f end end
@@ -454,7 +462,7 @@ local function makeRow(parent, ply, onSelect, compact)
 				x = x + S(12) + tw + S(10)
 			end
 			if rankBelow and style then
-				local iw = icon and S(18) or 0
+				local iw = icon and 14 + S(4) or 0
 				local rw = UI.StyleWidth(style, "Praetor.Tiny")
 				if x + iw + rw <= right then
 					if icon then UI.Icon(icon, x, sy - 7, 14) end
@@ -538,7 +546,7 @@ local function makeTile(parent, ply, onSelect)
 		local style, icon = UI.PlayerRankStyle(ply)
 		local bw = UI.BadgeWidth(style, icon, "Praetor.Tiny", S(18))
 		if mode == "darkrp" then
-			UI.Text(UI.Fit(rp(ply, "job") or team.GetName(ply:Team()), "Praetor.Small", w - S(20)), "Praetor.Small", w / 2, y + S(9), team.GetColor(ply:Team()), TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+			UI.Text(UI.Fit(rp(ply, "job") or team.GetName(ply:Team()), "Praetor.Small", w - S(20)), "Praetor.Small", w / 2, y + S(9), readable(team.GetColor(ply:Team())), TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
 		elseif bw <= w - S(16) then
 			UI.Badge(style, icon, "Praetor.Tiny", math.floor((w - bw) / 2), y, S(18))
 		end
@@ -587,7 +595,7 @@ local function cardTiles(ply)
 		local mine = ply == LocalPlayer() or P.MyHas("view_sheet")
 		local m = rp(ply, "money")
 		return {
-			{ P.L("sb_job"), rp(ply, "job") or team.GetName(ply:Team()), team.GetColor(ply:Team()) },
+			{ P.L("sb_job"), rp(ply, "job") or team.GetName(ply:Team()), readable(team.GetColor(ply:Team())) },
 			{ P.L("sb_salary"), money(rp(ply, "salary") or 0), C.laurel },
 			mine and m and { P.L("sb_money"), money(m), C.bronzeL } or { P.L("sb_hours"), P.FormatHours(P.PlayTime(ply)) },
 			here,
@@ -748,13 +756,13 @@ local function buildCard(card, ply)
 	card:SetAlpha(0)
 	card:AlphaTo(255, 0.16)
 
-	local self = ply == LocalPlayer()
+	local isMe = ply == LocalPlayer()
 	local cw, ch = card:GetWide() - S(4), card:GetTall() - S(4)
 	local pad = S(12)
 	local iw = cw - pad * 2
 
 	-- model with a soft floor; flag and time of the visit on it, and the pin
-	local mdlH = math.Clamp(math.floor(ch * 0.28), S(130), S(220))
+	local mdlH = math.Clamp(math.floor(ch * 0.26), S(130), S(210))
 	local stage = vgui.Create("DPanel", card)
 	stage:SetPos(pad, pad)
 	stage:SetSize(iw, mdlH)
@@ -813,7 +821,7 @@ local function buildCard(card, ply)
 			UI.Text(code, "Praetor.Tiny", S(17) + 16 + S(6), S(19), C.text, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
 		end
 	end
-	if not self and not ply:IsBot() then
+	if not isMe and not ply:IsBot() then
 		local pin = vgui.Create("DButton", stage)
 		pin:SetText("")
 		pin:SetSize(S(30), S(30))
@@ -871,7 +879,13 @@ local function buildCard(card, ply)
 		local seg = vgui.Create("DPanel", card)
 		seg:SetPos(pad, y)
 		seg:SetSize(iw, S(32))
-		seg.Paint = function(_, w, h) UI.Round(0, 0, w, h, h / 2, C.bg, C.line) end
+		local half = math.floor(iw / 2)
+		seg.Paint = function(s, w, h)
+			UI.Round(0, 0, w, h, h / 2, C.bg, C.line)
+			-- the pill slides to the open page
+			s.at = UI.Lerp(s.at or (SB.page == "actions" and 1 or 0), SB.page == "actions" and 1 or 0, 16)
+			UI.Round(S(3) + math.Round(half * s.at), S(3), half - S(6), S(26), S(13), C.bronze, C.ink)
+		end
 		for i, id in ipairs(pages) do
 			local b = vgui.Create("DButton", seg)
 			b:SetText("")
@@ -879,7 +893,8 @@ local function buildCard(card, ply)
 			b:SetSize(math.floor(iw / 2) - S(6), S(26))
 			b.Paint = function(s, w, h)
 				local on = SB.page == id
-				if on or s:IsHovered() then UI.Round(0, 0, w, h, h / 2, on and C.bronze or C.panel3, on and C.ink or nil) end
+				s.hov = UI.Lerp(s.hov or 0, s:IsHovered() and not on and 1 or 0, 14)
+				if s.hov > 0.02 then UI.Round(0, 0, w, h, h / 2, Color(C.panel3.r, C.panel3.g, C.panel3.b, 255 * s.hov)) end
 				local label = P.L("sb_page_" .. id)
 				surface.SetFont("Praetor.SmallB")
 				local tw = surface.GetTextSize(label)
@@ -935,7 +950,7 @@ local function buildCard(card, ply)
 				for i, t in ipairs(cardTiles(ply)) do
 					local tx, ty = ((i - 1) % 2) * (tw + S(6)), math.floor((i - 1) / 2) * (TH + S(6))
 					UI.Round(tx, ty, tw, TH, S(10), C.panel2, C.line)
-					UI.Text(UI.Fit(P.Upper(t[1]), "Praetor.Tiny", tw - S(20)), "Praetor.Tiny", tx + S(10), ty + S(6), C.dim)
+					UI.Text(UI.Fit(P.Upper((t[1]:gsub(":$", ""))), "Praetor.Tiny", tw - S(20)), "Praetor.Tiny", tx + S(10), ty + S(6), C.dim)
 					UI.Text(UI.Fit(tostring(t[2]), "Praetor.BodyB", tw - S(20)), "Praetor.BodyB", tx + S(10), ty + S(19), t[3] or C.ivory)
 				end
 			end
@@ -976,7 +991,7 @@ local function buildCard(card, ply)
 					local x = 0
 					for _, c in ipairs(cardChips(ply)) do
 						surface.SetFont("Praetor.Tiny")
-						local ic = c[3] and S(18) or 0
+						local ic = c[3] and 16 + S(3) or 0
 						local tw = surface.GetTextSize(c[1]) + S(14) + ic
 						if x + tw > w then break end
 						UI.Round(x, 0, tw, h, h / 2, c[2], C.ink)
@@ -988,7 +1003,7 @@ local function buildCard(card, ply)
 			end)
 		end
 		-- TTT: tag this player (friend, suspect, avoid, kill, missing), like TTT's own TAB
-		if SB.Mode() == "ttt" and P.Setting("ttt_tags") ~= false and not self then
+		if SB.Mode() == "ttt" and P.Setting("ttt_tags") ~= false and not isMe then
 			block(S(30), function(p)
 				local tb = vgui.Create("DButton", p)
 				tb:SetText("")
@@ -1035,7 +1050,7 @@ local function buildCard(card, ply)
 				end
 			end)
 		end
-		if not self and not ply:IsBot() then
+		if not isMe and not ply:IsBot() then
 			block(S(30), function(p)
 				-- voice volume, and buttons to silence the voice and to hide the chat
 				local sl = slider(p, "mic", function() return IsValid(ply) and not ply:IsMuted() and SB.Volume(ply) or 0 end, function(v)
@@ -1062,7 +1077,8 @@ local function buildCard(card, ply)
 					b.DoClick = function() if IsValid(ply) then d[4]() UI.Sound("toggle") end end
 				end
 			end)
-			block(S(54), function(p)
+			-- the note takes the room that is left
+			block(math.Clamp(bh - by, S(34), S(64)), function(p)
 				local e = UI.Entry(p, P.L("sb_note_hint"), SB.Note(ply), function(v) SB.SetNote(ply, v) end)
 				e:SetMultiline(true)
 				e:SetFont("Praetor.Small")
@@ -1120,7 +1136,7 @@ function SB.Open()
 	local f = vgui.Create("EditablePanel")
 	SB.frame = f
 	f:SetSize(w, h)
-	f:SetPos(math.floor((ScrW() - w) / 2), math.floor((ScrH() - h) / 2) + (ev and S(8) or 0))
+	f:SetPos(math.floor((ScrW() - w) / 2), math.floor((ScrH() - h) / 2) + (ev and S(14) or 0))
 	f:MakePopup()
 	f:SetKeyboardInputEnabled(false)
 	UI.PopIn(f, 0.3)
@@ -1147,12 +1163,12 @@ function SB.Open()
 	local listH = ph - FOOT - y
 
 	local thumb = P.MapThumb and P.MapThumb(game.GetMap())
-	local sky = {}
+	local sky, deco = {}, {}
 	f.Paint = function()
 		local mode = SB.Mode()
 		UI.Window(0, 0, pw, ph, Color(C.bg.r, C.bg.g, C.bg.b, 214))
 		local bw = UI.BW()
-		if ev then UI.EventSky(sky, ev, bw * 2, bw * 2, pw - bw * 4, ph - bw * 4, ev == "halloween" and 7 or ev == "easter" and 14 or 44, 0.75) end
+		if ev then UI.EventSky(sky, ev, bw * 2, bw * 2, pw - bw * 4, ph - bw * 4, ev == "halloween" and 6 or 40, 0.7) end
 		draw.RoundedBoxEx(S(14), bw, bw, pw - bw * 2, HEAD - bw, Color(C.panel.r, C.panel.g, C.panel.b, 200), true, true, false, false)
 		UI.Rect(bw, HEAD, pw - bw * 2, bw, C.line)
 
@@ -1169,7 +1185,7 @@ function SB.Open()
 			UI.Round(tx, ty, ts, ts, S(8), C.panel3)
 			UI.Icon("map", tx + (ts - 32) / 2, ty + (ts - 32) / 2, 32)
 		end
-		if ev then UI.EventHat(ev, tx, ty, ts) end
+		if ev then UI.EventPic(ev, tx, ty, ts) end
 
 		-- right: counters (the padlock has its own place at the end)
 		local all = everyone()
@@ -1281,10 +1297,10 @@ function SB.Open()
 			UI.Text(UI.Fit(P.L("sb_hint"), "Praetor.Small", (f.linksX or pw) - pad - S(20)), "Praetor.Small", pad, fy, C.dim, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
 		end
 
-		-- lights, flags... on the top edge, half outside of the window
+		-- lights, flags... standing on the top edge
 		if ev then
 			local old = DisableClipping(true)
-			UI.EventString(ev, S(14), -S(15), pw - S(28), 1)
+			UI.EventString(deco, ev, S(16), 0, pw - S(32), 1)
 			DisableClipping(old)
 		end
 	end
@@ -1326,7 +1342,13 @@ function SB.Open()
 	local seg = vgui.Create("DPanel", tools)
 	seg:SetPos(listW - segW, 0)
 	seg:SetSize(segW, S(32))
-	seg.Paint = function(_, sw, sh) UI.Round(0, 0, sw, sh, S(12), C.bg, C.line) end
+	seg.Paint = function(s, sw, sh)
+		UI.Round(0, 0, sw, sh, S(12), C.bg, C.line)
+		local to = 0
+		for i, v in ipairs(VIEWS) do if view() == v[1] then to = i - 1 end end
+		s.at = UI.Lerp(s.at or to, to, 16)
+		UI.Round(S(4) + math.Round(S(34) * s.at), S(3), S(32), S(26), S(9), C.bronze, C.ink)
+	end
 	for i, v in ipairs(VIEWS) do
 		local b = vgui.Create("DButton", seg)
 		b:SetText("")
@@ -1335,10 +1357,12 @@ function SB.Open()
 		b:SetSize(S(34), S(26))
 		b.Paint = function(s, bw, bh)
 			local on = view() == v[1]
-			if on or s:IsHovered() then UI.Round(S(1), 0, bw - S(2), bh, S(9), on and C.bronze or C.panel3, on and C.ink or nil) end
-			UI.Icon(v[2], (bw - 16) / 2, (bh - 16) / 2, 16, on and color_white or Color(255, 255, 255, 150))
+			s.hov = UI.Lerp(s.hov or 0, s:IsHovered() and not on and 1 or 0, 14)
+			s.sel = UI.Lerp(s.sel or (on and 1 or 0), on and 1 or 0, 16)
+			if s.hov > 0.02 then UI.Round(S(1), 0, bw - S(2), bh, S(9), Color(C.panel3.r, C.panel3.g, C.panel3.b, 255 * s.hov)) end
+			UI.Icon(v[2], (bw - 16) / 2, (bh - 16) / 2, 16, Color(255, 255, 255, 150 + 105 * math.max(s.sel, s.hov * 0.6)))
 		end
-		b.DoClick = function() if view() ~= v[1] then UI.Sound("tab") RunConsoleCommand("praetor_tab_view", v[1]) viewVar:SetString(v[1]) SB.dirty = true end end
+		b.DoClick = function() if view() ~= v[1] then UI.Sound("tab") RunConsoleCommand("praetor_tab_view", v[1]) viewVar:SetString(v[1]) SB.dirty, SB.fresh = true, true end end
 	end
 
 	-- one button for all the filters: it draws the chips that fit and knows which was clicked
@@ -1347,7 +1371,7 @@ function SB.Open()
 	chipBar:SetText("")
 	chipBar:SetPos(chipsX, 0)
 	chipBar:SetSize(listW - segW - S(10) - chipsX, S(32))
-	local hits = {}
+	local hits, lit = {}, {}
 	chipBar.Paint = function(s, bw, bh)
 		hits = {}
 		local x = 0
@@ -1368,9 +1392,12 @@ function SB.Open()
 					if x + total > bw then break end
 					local hov = s:IsHovered() and mx >= x and mx < x + total
 					local ch = bh - S(2)
-					UI.Round(x, S(1), total, ch, ch / 2, on and C.bronze or (hov and C.hover or C.panel2), on and C.ink or C.line)
-					UI.Text(label, "Praetor.SmallB", x + S(12), bh / 2, on and color_white or C.text, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
-					UI.Round(x + total - S(7) - nw, bh / 2 - S(9), nw, S(18), S(9), on and C.ink or C.bg)
+					local l = lit[flt[1]] or { on and 1 or 0, 0 }
+					lit[flt[1]] = l
+					l[1], l[2] = UI.Lerp(l[1], on and 1 or 0, 14), UI.Lerp(l[2], hov and 1 or 0, 14)
+					UI.Round(x, S(1), total, ch, ch / 2, P.LerpColor(l[1], P.LerpColor(l[2], C.panel2, C.hover), C.bronze), P.LerpColor(l[1], C.line, C.ink))
+					UI.Text(label, "Praetor.SmallB", x + S(12), bh / 2, P.LerpColor(l[1], C.text, color_white), TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+					UI.Round(x + total - S(7) - nw, bh / 2 - S(9), nw, S(18), S(9), P.LerpColor(l[1], C.bg, C.ink))
 					UI.Text(num, "Praetor.Tiny", x + total - S(7) - nw / 2, bh / 2, on and color_white or C.muted, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
 					hits[#hits + 1] = { x, x + total, flt[1] }
 					x = x + total + S(6)
@@ -1384,7 +1411,7 @@ function SB.Open()
 			if mx >= r[1] and mx < r[2] then
 				UI.Sound("click")
 				SB.filter = (SB.filter == r[3] and r[3] ~= "all") and "all" or r[3]
-				SB.dirty = true
+				SB.dirty, SB.fresh = true, true
 				return
 			end
 		end
@@ -1434,7 +1461,7 @@ function SB.Open()
 				if not SB.sort or SB.sort.id ~= z[3] then SB.sort = { id = z[3] }
 				elseif not SB.sort.up then SB.sort.up = true
 				else SB.sort = nil end
-				SB.dirty = true
+				SB.dirty, SB.fresh = true, true
 				return
 			end
 		end
@@ -1452,7 +1479,7 @@ function SB.Open()
 
 	local card = vgui.Create("DPanel", f)
 	card:SetPos(pw - cardW - pad, top)
-	card:SetSize(cardW, ph - FOOT - top)
+	card:SetSize(cardW + S(4), ph - FOOT - top)
 
 	local function pick(ply)
 		SB.selected = ply
@@ -1554,11 +1581,12 @@ function SB.Open()
 				local r
 				if grid then r = makeTile(grid, ply, pick) grid.tiles[#grid.tiles + 1] = r
 				else r = makeRow(list, ply, pick, compact) end
-				-- the first time the TAB opens, the rows drop in one after another
+				-- the rows come in one after another when the TAB opens, and faster when the
+				-- player changes the view, the filter or the order (never when someone joins)
 				n = n + 1
-				if first and n <= 18 then
+				if (first or SB.fresh) and n <= 18 then
 					r:SetAlpha(0)
-					r:AlphaTo(255, 0.16, n * 0.02)
+					r:AlphaTo(255, first and 0.16 or 0.12, n * (first and 0.02 or 0.008))
 				end
 			end
 		end
@@ -1571,8 +1599,8 @@ function SB.Open()
 				UI.Text(UI.Fit(P.L("sb_nobody"), "Praetor.BodyB", ew - S(40)), "Praetor.BodyB", ew / 2, eh / 2 + S(24), C.muted, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
 			end
 		end
-		if not first then list:GetVBar():SetScroll(keep) end
-		first = false
+		if not first and not SB.fresh then list:GetVBar():SetScroll(keep) end
+		first, SB.fresh = false, nil
 	end
 
 	-- the list is rebuilt when someone joins, leaves, or the order or the groups change

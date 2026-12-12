@@ -5,6 +5,15 @@ CVARS.praetor_lang = CVARS.praetor_lang or CreateClientConVar("praetor_lang", "p
 P.Settings = P.Settings or {}
 P.Settings.lang = LANG_FORCE or "pt"
 P.Owners = { ["76561198000001001"] = true }
+local function rank(n, d, im, inh, ic, c, g) return { name = n, display = d, immunity = im, inherit = inh, icon = ic, group = g, perms = {}, style = { text = d, c1 = c, fx = "none" } } end
+P.Ranks = {
+	user = rank("user", "Jogador", 0, nil, "leaf", { r = 190, g = 190, b = 205 }),
+	vip = rank("vip", "VIP", 10, "user", "gem", { r = 255, g = 206, b = 84 }, "vip"),
+	moderator = rank("moderator", "Moderador", 40, "vip", "shield", { r = 90, g = 190, b = 255 }, "staff"),
+	admin = rank("admin", "Administrador", 70, "moderator", "hammer", { r = 255, g = 110, b = 120 }, "staff"),
+	superadmin = rank("superadmin", "Superadmin", 100, "admin", "crown", { r = 190, g = 130, b = 255 }, "staff"),
+}
+P.RankGroups = { staff = { id = "staff", name = "Staff", col = { r = 142, g = 98, b = 255 }, icon = "shield", order = 1, staff = true }, vip = { id = "vip", name = "VIP", col = { r = 255, g = 206, b = 84 }, icon = "gem", order = 2 } }
 P.ServerCmds = {}
 for id, c in pairs(P.Commands or {}) do
 	local args = {}

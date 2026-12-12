@@ -58,9 +58,14 @@ local function tile(parent, icon, label, valueFn, extra)
 		UI.Round(S(12), S(12), S(34), S(34), S(8), Color(col.r, col.g, col.b, 28))
 		UI.Icon(icon, S(12) + (S(34) - 16) / 2, S(12) + (S(34) - 16) / 2, 16, col)
 		local x = S(56)
-		UI.Text(UI.Fit(P.Upper(label), "Praetor.Tiny", w - x - S(8)), "Praetor.Tiny", x, S(12), C.dim)
+		local ll = UI.Wrap(P.Upper(label), "Praetor.Tiny", w - x - S(6))
+		UI.Text(#ll > 1 and UI.Fit(ll[1], "Praetor.Tiny", w - x - S(6)) or ll[1], "Praetor.Tiny", x, S(12), C.dim)
 		UI.Text(UI.Fit(value, "Praetor.BodyB", w - x - S(8)), "Praetor.BodyB", x, S(27), col)
-		if sub then UI.Text(UI.Fit(sub, "Praetor.Tiny", w - S(24)), "Praetor.Tiny", S(12), h - S(16), C.muted) end
+		if sub then
+			local sl, lh = UI.Wrap(sub, "Praetor.Tiny", w - S(22)), UI.FontH("Praetor.Tiny")
+			if #sl > 2 then sl = { sl[1], UI.Fit(table.concat(sl, " ", 2), "Praetor.Tiny", w - S(22)) } end
+			for i, l in ipairs(sl) do UI.Text(l, "Praetor.Tiny", S(12), S(51) + (i - 1) * lh, C.muted) end
+		end
 		if extra then extra(w, h, col) end
 	end
 	return p
@@ -226,7 +231,8 @@ P.AddTab("security", {
 		hint:DockMargin(0, 0, S(8), S(10))
 		hint.Paint = function(_, w, h)
 			UI.Round(0, 0, w, h, S(5), C.bg, C.line)
-			UI.Text(UI.Fit(P.L("sec_console_hint"), "Praetor.Mono", w - S(16)), "Praetor.Mono", S(8), h / 2, C.muted, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+			local t, tf = UI.FitFont(P.L("sec_console_hint"), "Praetor.Small", w - S(16))
+			UI.Text(t, tf, S(8), h / 2, C.muted, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
 		end
 
 		section(right, P.L("sec_scan"), P.L("sec_scan_sub"))

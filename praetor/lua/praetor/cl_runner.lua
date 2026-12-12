@@ -498,7 +498,7 @@ function P.ActionPages(parent, ply)
 
 	local function tint(g) return C[(P.QuickGroupStyle[g] or {}).col or "bronze"] or C.bronze end
 
-	local function show(g)
+	local function show(g, anim)
 		current = g
 		P.ActionPage = g
 		for _, t in ipairs(tiles) do t:Remove() end
@@ -507,6 +507,10 @@ function P.ActionPages(parent, ply)
 			local t = vgui.Create("PraetorActionTile", box)
 			t:Setup(a, tint(g))
 			tiles[i] = t
+			if anim then
+				t:SetAlpha(0)
+				t:AlphaTo(255, 0.14, (i - 1) * 0.015)
+			end
 		end
 		box:InvalidateLayout()
 	end
@@ -526,20 +530,22 @@ function P.ActionPages(parent, ply)
 			b:SetTooltip(P.L("qa_g_" .. g))
 			b.hov = 0
 			b.OnCursorEntered = function() UI.Sound("hover") end
-			b.DoClick = function() if current ~= g then UI.Sound("tab") show(g) end end
+			b.DoClick = function() if current ~= g then UI.Sound("tab") show(g, true) end end
 			b.Paint = function(s, w, h)
 				s.hov = UI.Lerp(s.hov, s:IsHovered() and 1 or 0, 14)
 				local on = current == g
-				local t = tint(g)
+				s.sel = UI.Lerp(s.sel or (on and 1 or 0), on and 1 or 0, 16)
+				local t, k = tint(g), s.sel
 				local ph = h - S(3)
-				if on then UI.Round(S(2), S(3), w - S(2), ph, ph / 2, C.ink) end
-				UI.Round(0, 0, w - S(2), ph, ph / 2, on and Color(t.r * 0.62, t.g * 0.62, t.b * 0.62) or P.LerpColor(s.hov, C.panel2, C.hover), on and C.ink or P.LerpColor(s.hov, C.line, t))
+				if k > 0.02 then UI.Round(S(2), S(3), w - S(2), ph, ph / 2, Color(C.ink.r, C.ink.g, C.ink.b, 255 * k)) end
+				UI.Round(0, 0, w - S(2), ph, ph / 2, P.LerpColor(k, P.LerpColor(s.hov, C.panel2, C.hover), Color(t.r * 0.62, t.g * 0.62, t.b * 0.62)), P.LerpColor(k, P.LerpColor(s.hov, C.line, t), C.ink))
 				local icon = (P.QuickGroupStyle[g] or {}).icon or "bolt"
-				if on and w > S(70) then
-					UI.Icon(icon, S(10), (ph - 18) / 2, 18)
-					UI.Text(UI.Fit(P.L("qa_g_" .. g), "Praetor.SmallB", w - S(44)), "Praetor.SmallB", S(34), ph / 2, color_white, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
-				else
-					UI.Icon(icon, (w - S(2) - 18) / 2, (ph - 18) / 2, 18, Color(255, 255, 255, 190 + 65 * s.hov))
+				-- the icon goes from the middle to the left while the pill opens, and the name fades in
+				UI.Icon(icon, Lerp(k, (w - S(2) - 18) / 2, S(10)), (ph - 18) / 2, 18, Color(255, 255, 255, 190 + 65 * math.max(k, s.hov)))
+				local big = b.big or w
+				local ta = math.Clamp((w - big * 0.6) / math.max(1, big * 0.4), 0, 1) * k
+				if big > S(60) and ta > 0.02 then
+					UI.Text(UI.Fit(P.L("qa_g_" .. g), "Praetor.SmallB", big - S(44)), "Praetor.SmallB", S(34), ph / 2, Color(255, 255, 255, 255 * ta), TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
 				end
 			end
 			pills[i] = b
@@ -549,20 +555,39 @@ function P.ActionPages(parent, ply)
 		if keep then show(keep) end
 	end
 
-	box.PerformLayout = function(_, w, h)
+	-- the pills open and close smoothly
+	local function placePills(w, jump)
 		local n = #pills
 		if n == 0 then return end
 		local ph = S(34)
 		-- the open section takes the room its name needs
-		local small = math.min(S(44), math.floor((w - gap * (n - 1)) / n))
+		local small = math.min(S(38), math.floor((w - gap * (n - 1)) / n))
 		local big = w - (small + gap) * (n - 1)
 		local x = 0
 		for _, b in ipairs(pills) do
-			local bw = b.group == current and big or small
-			b:SetPos(x, 0)
-			b:SetSize(bw, ph)
-			x = x + bw + gap
+			local want = b.group == current and big or small
+			b.big = big
+			b.cw = (jump or not b.cw) and want or UI.Lerp(b.cw, want, 16)
+			if math.abs(b.cw - want) < 0.5 then b.cw = want end
+			local x1 = math.Round(x + b.cw)
+			local x0 = math.Round(x)
+			b:SetPos(x0, 0)
+			b:SetSize(x1 - x0, ph)
+			x = x + b.cw + gap
 		end
+	end
+	local lastW
+	box.Think = function(s)
+		local w = s:GetWide()
+		if w < 10 then return end
+		placePills(w, w ~= lastW)
+		lastW = w
+	end
+
+	box.PerformLayout = function(_, w, h)
+		if #pills == 0 then return end
+		local ph = S(34)
+		placePills(w, w ~= lastW)
 		local cols = 2
 		local rows = math.max(1, math.ceil(#tiles / cols))
 		local room = h - ph - S(8)

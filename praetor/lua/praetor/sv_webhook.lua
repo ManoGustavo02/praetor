@@ -4,9 +4,47 @@
 -- is respected. The links never reach players.
 local P = Praetor
 
--- Some hosts get the default HTTP of the game refused by Discord; the CHTTP
--- binary module (if the server has it) sends the same request another way.
-if util.IsBinaryModuleInstalled and util.IsBinaryModuleInstalled("chttp") then pcall(require, "chttp") end
+-- Discord's protection refuses many GMod servers before it even reads the link (403,
+-- code 40333), and the game doesn't let an addon change how it identifies itself. So a
+-- message has three ways to go, tried in order; the one that worked goes first next time:
+--   module  gmsv_reqwest or gmsv_chttp, if the owner installed one
+--   relay   the owner's own relay (Discord tab), a small page that passes messages on
+--   direct  the HTTP of the game
+for _, m in ipairs({ "reqwest", "chttp" }) do
+	if util.IsBinaryModuleInstalled and util.IsBinaryModuleInstalled(m) then pcall(require, m) end
+end
+local AGENT = "Praetor/" .. tostring(P.Version or "1") .. " (Garry's Mod server)"
+local lastRoute
+local function routes(url)
+	local out = {}
+	local mod = isfunction(_G.reqwest) and _G.reqwest or isfunction(_G.CHTTP) and _G.CHTTP or nil
+	if mod then out[#out + 1] = { id = "module", send = mod, url = url, headers = { ["User-Agent"] = AGENT } } end
+	local relay = P.CleanRelay(P.Setting("webhook_relay"))
+	local path = url:match("^https://[%w%.]+(/api/webhooks/.+)$")
+	if relay and path then out[#out + 1] = { id = "relay", send = HTTP, url = relay .. path } end
+	out[#out + 1] = { id = "direct", send = HTTP, url = url }
+	for i, r in ipairs(out) do
+		if r.id == lastRoute then table.insert(out, 1, table.remove(out, i)) break end
+	end
+	return out
+end
+
+-- "https://name.workers.dev/" -> "https://name.workers.dev"; nil if it is not an address
+function P.CleanRelay(s)
+	if not isstring(s) then return nil end
+	s = (P.Trim(s):gsub("/+$", ""))
+	if s == "" or not s:match("^https://[%w%-]+%.[%w%-%.]+$") or s:find("discord", 1, true) then return nil end
+	return s
+end
+
+-- an answer that is not from Discord: its protection, the relay or the network
+local function blocked(code, resp)
+	if code == 0 then return true end
+	local js = isstring(resp) and resp:sub(1, 1) == "{" and util.JSONToTable(resp) or nil
+	local dc = istable(js) and tonumber(js.code) or nil
+	if dc == 40333 then return true end
+	return not istable(js) and (code == 401 or code == 403 or code == 404 or code == 405)
+end
 
 local HOSTS = { ["discord.com"] = true, ["discordapp.com"] = true, ["ptb.discord.com"] = true, ["canary.discord.com"] = true }
 
@@ -77,7 +115,8 @@ function P.WebhookError(code, resp)
 	local info = util.JSONToTable(resp)
 	local msg = istable(info) and isstring(info.message) and info.message or nil
 	local low = resp:lower()
-	-- a Cloudflare page instead of Discord: the server's IP is being blocked
+	-- refused by the protection in front of Discord, not by Discord itself
+	if istable(info) and tonumber(info.code) == 40333 then return "err_wh_blocked", { V = code } end
 	if low:find("<html", 1, true) or low:find("cloudflare", 1, true) then return "err_wh_blocked", { V = code } end
 	if code == 401 or code == 403 or code == 404 then return "err_wh_gone", { V = code } end
 	if code == 429 then return "err_wh_rate" end
@@ -148,12 +187,32 @@ local function post(embeds, done, opts)
 	-- integers must not leave as 123.0, and nobody can be pinged by a log line
 	body = body:gsub('"color":(%d+)%.0+', '"color":%1')
 	body = body:sub(1, -2) .. ',"allowed_mentions":{"parse":[]}}'
-	local ok, res = pcall(CHTTP or HTTP, {
-		url = base, method = opts.edit and "PATCH" or "POST", type = "application/json", body = body,
-		success = function(code, resp) finish(tonumber(code) or 0, resp) end,
-		failed = function(reason) finish(0, reason) end,
-	})
-	if not ok then finish(0, tostring(res)) elseif res == false then finish(0, "HTTP refused") end
+	local list, first = routes(base), nil
+	local function try(i)
+		local r = list[i]
+		local replied = false
+		local function reply(code, resp)
+			if replied then return end
+			replied = true
+			if blocked(code, resp) then
+				if lastRoute == r.id then lastRoute = nil end
+				-- of all the failures, the block is the one the owner can do something about
+				if not first or (first[1] == 0 and code ~= 0) then first = { code, resp } end
+				if list[i + 1] then try(i + 1) return end
+				finish(first[1], first[2])
+				return
+			end
+			lastRoute = r.id
+			finish(code, resp)
+		end
+		local ok, res = pcall(r.send, {
+			url = r.url, method = opts.edit and "PATCH" or "POST", type = "application/json", body = body, headers = r.headers,
+			success = function(code, resp) reply(tonumber(code) or 0, resp) end,
+			failed = function(reason) reply(0, tostring(reason)) end,
+		})
+		if not ok then reply(0, tostring(res)) elseif res == false then reply(0, "HTTP refused") end
+	end
+	try(1)
 end
 
 P.WebhookPost = post

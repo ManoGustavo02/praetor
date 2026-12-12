@@ -163,7 +163,8 @@ function P.StatusUpdate(left, offline, answer)
 	local function done(code, resp)
 		busy = false
 		-- somebody deleted the message: a new one is posted
-		if edit and code == 404 and not offline then
+		-- (Discord says "Unknown Message"; a 404 of anything else is another problem)
+		if edit and code == 404 and tostring(resp):find("10008", 1, true) and not offline then
 			P.DB.Set("status_msg", {})
 			P.StatusUpdate(nil, nil, answer)
 			return
