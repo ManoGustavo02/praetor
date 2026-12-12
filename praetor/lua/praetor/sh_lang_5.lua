@@ -378,7 +378,7 @@ P.AddPhrases("en", {
 	setsecd_cheats = "Watches for signs of cheating and tells the staff, in the game and on Discord. It never punishes anyone: a person looks and decides.",
 	set_cheat_on = "Cheat detector on",
 	set_cheat_aim = "Aimbot",
-	setd_cheat_aim = "The view jumps onto a player with no mouse movement and the shot hits.",
+	setd_cheat_aim = "The view jumps onto a player by itself, stays glued to someone who moves, or almost every far hit is on the head.",
 	set_cheat_trigger = "Triggerbot",
 	setd_cheat_trigger = "Fires in the same instant a player crosses the crosshair, many times in a row.",
 	set_cheat_wall = "Follows through walls",
@@ -569,6 +569,10 @@ P.AddPhrases("en", {
 	sit_board_player = "player",
 	sec_ac_unlock = "Unfreeze what the anti-crash locked",
 	sec_act_remove = "Removed {V} props",
+	sec_cheat_lock = "Aim glued to a player",
+	sec_cheat_head = "Too many headshots from far",
+	cheat_d_lock = "The crosshair stayed on the same point of someone moving, with no tremble at all.",
+	cheat_d_head = "Almost every hit from far away was on the head. May be just a good player: watch before deciding.",
 })
 
 P.AddPhrases("pt", {
@@ -602,7 +606,7 @@ P.AddPhrases("pt", {
 	setsecd_cheats = "Procura sinais de cheat e avisa a staff, no jogo e no Discord. Ele nunca pune ninguém: uma pessoa olha e decide.",
 	set_cheat_on = "Detector de cheats ligado",
 	set_cheat_aim = "Aimbot",
-	setd_cheat_aim = "A mira pula para um jogador sem o mouse se mexer e o tiro acerta.",
+	setd_cheat_aim = "A mira pula sozinha para um jogador, gruda em quem se mexe, ou quase todo acerto de longe é na cabeça.",
 	set_cheat_trigger = "Triggerbot",
 	setd_cheat_trigger = "Atira no mesmo instante em que um jogador passa na mira, muitas vezes seguidas.",
 	set_cheat_wall = "Segue pela parede",
@@ -793,6 +797,10 @@ P.AddPhrases("pt", {
 	sit_board_player = "jogador",
 	sec_ac_unlock = "Descongelar o que o anti-crash travou",
 	sec_act_remove = "Apagou {V} props",
+	sec_cheat_lock = "Mira grudada num jogador",
+	sec_cheat_head = "Headshots demais de longe",
+	cheat_d_lock = "A mira ficou no mesmo ponto de alguém se mexendo, sem tremer nada.",
+	cheat_d_head = "Quase todo acerto de longe foi na cabeça. Pode ser só um jogador bom: assista antes de decidir.",
 })
 
 -- <<< 1.9.0
