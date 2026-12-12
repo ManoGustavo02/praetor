@@ -39,7 +39,7 @@ P.On("sync", function(d)
 	if istable(d.rgroups) then P.RankGroups = d.rgroups end
 	if istable(d.perms) then
 		local perms = {}
-		for _, p in ipairs(d.perms) do perms[p[1]] = { id = p[1], cat = p[2], def = p[3], ext = p[4] == 1 or nil } end
+		for _, p in ipairs(d.perms) do perms[p[1]] = { id = p[1], cat = p[2], def = p[3], ext = p[4] == 1 or nil, name = p[5] or p[1] } end
 		P.Perms = perms
 	end
 	if istable(d.cmds) then

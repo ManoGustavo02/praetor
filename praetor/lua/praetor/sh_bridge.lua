@@ -115,19 +115,19 @@ if not P.Bridge.hasULX then
 	function ucl.query(ply, access, hide)
 		if not IsValid(ply) then return true end
 		if access == nil then return true end
-		access = tostring(access):lower()
-		if not P.Perms[access] then
-			P.RegisterPerm(access, "addons", "superadmin", true)
-		end
-		return P.Has(ply, access)
+		-- asked about before anyone registered it: it shows in the list, and whoever
+		-- registers it later still decides the rank
+		access = tostring(access)
+		if not P.Perms[access:lower()] then P.RegisterPerm(access:lower(), "addons", "superadmin", true, true, access) end
+		return P.Has(ply, access:lower())
 	end
 
 	function ucl.registerAccess(access, groups, comment, category)
 		if not isstring(access) then return end
-		access = access:lower()
-		local min = rankAccessName(groups)
-		P.RegisterPerm(access, "addons", min, true)
-		if SERVER and P.QueuePermSync then P.QueuePermSync() end
+		-- no group given = nobody has it until it is given
+		local min = groups ~= nil and rankAccessName(groups) or "superadmin"
+		local _, changed = P.RegisterPerm(access:lower(), "addons", min, true, nil, access)
+		if changed and SERVER and P.QueuePermSync then P.QueuePermSync() end
 	end
 
 	function ucl.groupInheritsFrom(group)
@@ -324,7 +324,7 @@ if not P.Bridge.hasULX then
 		function obj:defaultAccess(access)
 			def.def = rankAccessName(access)
 			local perm = P.RegisterPerm(def.perm, "addons", def.def, true)
-			if perm then perm.def = def.def end
+			if perm and (perm.ext or perm.cat == "addons") then perm.def = def.def end
 			return self
 		end
 		function obj:help(str) def.helpText = tostring(str) return self end
@@ -409,10 +409,10 @@ if not P.Bridge.hasSAM then
 
 	function sam.permissions.add(perm, category, rank)
 		if not isstring(perm) then return end
-		P.RegisterPerm(perm, "addons", rank or "superadmin", true)
-		if SERVER and P.QueuePermSync then P.QueuePermSync() end
+		local _, changed = P.RegisterPerm(perm, "addons", rank or "superadmin", true)
+		if changed and SERVER and P.QueuePermSync then P.QueuePermSync() end
 	end
-	function sam.permissions.exists(perm) return P.Perms[perm] ~= nil end
+	function sam.permissions.exists(perm) return P.Perms[P.PermKey(perm)] ~= nil end
 	function sam.permissions.remove() end
 	function sam.permissions.get() return P.Perms end
 

@@ -345,7 +345,7 @@ function P.PermLabel(id)
 	local label = P.L("perm_" .. id, nil, "")
 	if label ~= "" then return label end
 	if P.ServerCmds and P.ServerCmds[id] or P.Commands and P.Commands[id] then return "!" .. id end
-	return id
+	return P.PermName(id)
 end
 
 P.On("perm_feed", function(d)

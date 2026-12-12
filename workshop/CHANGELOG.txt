@@ -1,3 +1,22 @@
+[h2]1.9.1[/h2]
+[b]English[/b]
+Fixes permissions of other addons showing twice in the list.
+[list]
+[*][b]Repeated permissions[/b]: the permissions of other addons showed twice, one with capital letters and one without. Now each one shows once, with its proper name.
+[*][b]Blocking really blocks[/b]: the two copies counted as different permissions, so blocking one could leave the other allowed. Now it is the same permission for addons made for ULX, SAM or CAMI.
+[*][b]What you already set is kept[/b]: the copies saved in your ranks and players are joined by themselves. If one was allowed and the other blocked, it stays blocked.
+[*][b]Default rank[/b]: some addon permissions came limited to superadmin instead of the rank the addon asks for. Fixed.
+[/list]
+
+[b]Português[/b]
+Corrige as permissões de outros addons que apareciam duas vezes na lista.
+[list]
+[*][b]Permissões repetidas[/b]: as permissões de outros addons apareciam duas vezes, uma com letras maiúsculas e outra sem. Agora cada uma aparece uma vez só, com o nome certo.
+[*][b]Bloquear bloqueia mesmo[/b]: as duas cópias contavam como permissões diferentes, então bloquear uma podia deixar a outra liberada. Agora é a mesma permissão para addons feitos para ULX, SAM ou CAMI.
+[*][b]O que você já configurou continua[/b]: as cópias salvas nos cargos e nos jogadores são juntadas sozinhas. Se uma estava liberada e a outra bloqueada, fica bloqueada.
+[*][b]Cargo padrão[/b]: algumas permissões de addons vinham só para superadmin, em vez do cargo que o addon pede. Corrigido.
+[/list]
+
 [h2]1.9.0[/h2]
 [b]English[/b]
 Fixes the errors of players joining a server on 1.8.0, and adds a cheat detector, a live chat with Discord, a more interactive chat and a new support room.

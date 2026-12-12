@@ -33,7 +33,7 @@ function P.CleanRank(r, name)
 	if out.inherit == name then out.inherit = nil end
 	if istable(r.perms) then
 		local n = 0
-		for k, v in pairs(r.perms) do
+		for k, v in pairs(P.CleanPermTable(r.perms)) do
 			if isstring(k) and #k <= 64 and isbool(v) then
 				out.perms[k] = v
 				n = n + 1
@@ -136,7 +136,7 @@ end
 function P.SetRankPerm(name, perm, value)
 	local r = P.Ranks[name]
 	if not r then return end
-	r.perms[perm] = value
+	r.perms[P.PermKey(perm)] = value
 	P.SaveRanks()
 	P.QueuePermSync()
 end
@@ -199,6 +199,7 @@ P.Receive("rank_update", { perm = "manage_ranks", rate = 3, max = 262144 }, func
 		-- nobody can hand out (or take away) a permission they do not have themselves
 		for perm, v in pairs(f.perms) do
 			if isstring(perm) and (owner or P.Has(ply, perm)) then
+				perm = P.PermKey(perm)
 				if v == "inherit" or v == nil then new.perms[perm] = nil
 				elseif isbool(v) then new.perms[perm] = v end
 			end

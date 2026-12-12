@@ -126,7 +126,7 @@ function P.LoadUser(ply)
 	-- tag, title and extra permissions
 	ply:SetNW2String("pr_title", (row.title and row.title ~= "NULL") and row.title or "")
 	ply:SetNW2String("pr_tag", (row.tag and row.tag ~= "NULL") and row.tag or "")
-	local perms = decode(row.perms, nil)
+	local perms = P.CleanUserPerms(decode(row.perms, nil))
 	P.UserPerms[sid] = perms
 	P.SendPlayerExtras(ply)
 
@@ -263,7 +263,7 @@ P.Receive("user_sheet", { perm = { "view_sheet", "manage_users" }, rate = 3 }, f
 	local out = {
 		sid = sid, row = row, online = IsValid(online),
 		names = decode(row.names, {}),
-		perms = decode(row.perms, {}),
+		perms = P.CleanUserPerms(decode(row.perms, nil)) or {},
 		owner = P.Owners[sid] == true,
 		bans = P.DB.Query("SELECT * FROM praetor_bans WHERE sid = ? ORDER BY id DESC LIMIT 20", sid) or {},
 		warns = P.DB.Query("SELECT * FROM praetor_warns WHERE sid = ? ORDER BY id DESC LIMIT 30", sid) or {},
@@ -307,7 +307,8 @@ P.Receive("user_perms", { perm = "manage_users", rate = 2 }, function(ply, data)
 	for _, kind in ipairs({ "allow", "deny" }) do
 		if istable(data[kind]) then
 			for _, perm in ipairs(data[kind]) do
-				if isstring(perm) and P.Perms[perm] and (owner or P.Has(ply, perm)) then out[kind][perm] = true end
+				local key = isstring(perm) and P.PermKey(perm)
+				if key and P.Perms[key] and (owner or P.Has(ply, key)) then out[kind][key] = true end
 			end
 		end
 	end
@@ -315,7 +316,7 @@ P.Receive("user_perms", { perm = "manage_users", rate = 2 }, function(ply, data)
 	local prev = P.UserPerms[sid]
 	if not prev then
 		local raw = P.DB.Value("SELECT perms FROM praetor_users WHERE sid = ?", sid)
-		prev = (isstring(raw) and raw ~= "NULL" and util.JSONToTable(raw)) or { allow = {}, deny = {} }
+		prev = P.CleanUserPerms(isstring(raw) and raw ~= "NULL" and util.JSONToTable(raw) or nil) or { allow = {}, deny = {} }
 	end
 	local diff = {}
 	for perm in pairs(out.allow) do if not (prev.allow or {})[perm] then diff[perm] = true end end
