@@ -127,7 +127,7 @@ end)
 
 local function permList()
 	local out = {}
-	for id, p in pairs(P.Perms) do out[#out + 1] = { id, p.cat, p.def, p.ext and 1 or 0 } end
+	for id, p in pairs(P.Perms) do out[#out + 1] = { id, p.cat, p.def, p.ext and 1 or 0, p.name ~= id and p.name or nil } end
 	return out
 end
 

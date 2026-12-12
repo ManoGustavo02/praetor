@@ -18,7 +18,7 @@ hook.Add("InitPostEntity", "Praetor.Start", function()
 	P.CAMIRegisterRanks()
 	if CAMI then
 		for name, priv in pairs(CAMI.GetPrivileges()) do
-			if not P.Perms[name] then P.RegisterPerm(name, "addons", priv.MinAccess or "admin", true) end
+			P.RegisterPerm(name, "addons", priv.MinAccess or "admin", true)
 		end
 	end
 	P.SyncAll()

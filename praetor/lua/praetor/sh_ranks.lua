@@ -39,14 +39,72 @@ P.DefaultRanks = {
 
 -- ------------------------------------------------------------------ permission registry
 
--- cat: group shown in the rank editor; def: lowest rank that gets it by default.
-function P.RegisterPerm(id, cat, def, ext)
+-- Other addons register the same permission more than once and with different letters:
+-- "FSpectate" through SAM and CAMI, "fspectate" through ULib (which always lowers it). It is
+-- one permission: the key is in lower case and `name` keeps the nicest way it was written.
+-- The exception is an addon using the name of one of Praetor's own with other letters
+-- ("Menu" is not our "menu"): it stays apart, so it never gets the ranks ours has.
+local function own(key)
+	local p = P.Perms[key]
+	return p ~= nil and not p.ext and p.cat ~= "addons"
+end
+
+-- the key of a permission, however it is written
+function P.PermKey(id)
+	if not isstring(id) then return id end
+	local low = id:lower()
+	if low == id or not own(low) then return low end
+	return id
+end
+
+-- how it is shown
+function P.PermName(id)
+	local p = P.Perms[P.PermKey(id)]
+	return p and p.name or id
+end
+
+-- cat: group shown in the rank editor; def: lowest rank that gets it by default; ext: from
+-- another addon. guess: somebody only asked about it, so `def` is not from its owner and the
+-- real registration may still come. Returns the permission, and true if something changed.
+function P.RegisterPerm(id, cat, def, ext, guess, name)
 	if not isstring(id) or id == "" then return end
-	local p = P.Perms[id]
-	if p then return p end -- the first registration wins
-	p = { id = id, cat = cat or "other", def = def or "superadmin", ext = ext or nil }
-	P.Perms[id] = p
-	return p
+	local key = P.PermKey(id)
+	name = isstring(name) and name or id
+	local p = P.Perms[key]
+	if not p then
+		p = { id = key, name = name, cat = cat or "other", def = def or "superadmin", ext = ext or nil, guess = guess or nil }
+		P.Perms[key] = p
+		return p, true
+	end
+	-- the first registration wins; a second one only fills what was a guess, and the name
+	local changed = false
+	if p.guess and not guess then
+		p.guess, p.def, p.cat, changed = nil, def or p.def, cat or p.cat, true
+	end
+	if (p.ext or p.cat == "addons") and (p.name or key) == key and name ~= key then p.name, changed = name, true end
+	return p, changed
+end
+
+-- { [perm] = true / false } saved with any letters -> with the keys. When two ways of
+-- writing the same permission disagree, the one that takes it away wins.
+function P.CleanPermTable(t)
+	local out = {}
+	for k, v in pairs(istable(t) and t or {}) do
+		if isstring(k) and isbool(v) then
+			local key = P.PermKey(k)
+			if out[key] == nil then out[key] = v else out[key] = out[key] and v end
+		end
+	end
+	return out
+end
+
+-- the same for the permissions of one player: { allow = { [perm] = true }, deny = { ... } }
+function P.CleanUserPerms(t)
+	if not istable(t) then return nil end
+	local out = { allow = P.CleanPermTable(t.allow), deny = P.CleanPermTable(t.deny) }
+	for k in pairs(out.deny) do out.allow[k] = nil end
+	if next(out.allow) == nil and next(out.deny) == nil then return nil end
+	return out
 end
 
 local base = {
@@ -126,6 +184,7 @@ function P.Inherits(name, ancestor)
 end
 
 function P.RankHas(name, perm)
+	perm = P.PermKey(perm)
 	for _, r in ipairs(P.RankChain(name)) do
 		local v = r.perms and r.perms[perm]
 		if v ~= nil then return v == true end
@@ -212,6 +271,7 @@ P.UserPerms = P.UserPerms or {} -- [sid64] = { allow = {}, deny = {} }
 function P.Has(ply, perm)
 	if not IsValid(ply) then return true end -- server console
 	if P.IsOwner(ply) then return true end
+	perm = P.PermKey(perm)
 	local up = P.UserPerms[ply:SteamID64() or ""]
 	if up then
 		if up.deny and up.deny[perm] then return false end
@@ -224,6 +284,7 @@ end
 -- one it inherits): then it is a "no" even where the gamemode itself would allow it
 function P.Denied(ply, perm)
 	if not IsValid(ply) or P.IsOwner(ply) then return false end
+	perm = P.PermKey(perm)
 	local up = P.UserPerms[ply:SteamID64() or ""]
 	if up then
 		if up.deny and up.deny[perm] then return true end
@@ -348,15 +409,14 @@ hook.Add("CAMI.PlayerHasAccess", "Praetor", function(actor, priv, callback, targ
 end)
 
 hook.Add("CAMI.OnPrivilegeRegistered", "Praetor", function(priv)
-	if not priv or not priv.Name or P.Perms[priv.Name] then return end
-	local def = priv.MinAccess or "admin"
-	P.RegisterPerm(priv.Name, "addons", def, true)
-	if SERVER and P.QueuePermSync then P.QueuePermSync() end
+	if not priv or not priv.Name then return end
+	local _, changed = P.RegisterPerm(priv.Name, "addons", priv.MinAccess or "admin", true)
+	if changed and SERVER and P.QueuePermSync then P.QueuePermSync() end
 end)
 
 hook.Add("Initialize", "Praetor.CAMI", function()
 	if not CAMI then return end
 	for name, priv in pairs(CAMI.GetPrivileges()) do
-		if not P.Perms[name] then P.RegisterPerm(name, "addons", priv.MinAccess or "admin", true) end
+		P.RegisterPerm(name, "addons", priv.MinAccess or "admin", true)
 	end
 end)

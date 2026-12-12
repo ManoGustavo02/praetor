@@ -33,7 +33,7 @@ local function permEditor(sid, name, current, rank)
 		local label = P.L("perm_" .. id, nil, "")
 		if label == "" then
 			local help = P.L("h_" .. id, nil, "")
-			label = help ~= "" and ("!" .. id .. "  -  " .. help) or id
+			label = help ~= "" and ("!" .. id .. "  -  " .. help) or P.PermName(id)
 		end
 		return label
 	end

@@ -26,7 +26,7 @@ local function report()
 		if i and i.what ~= "C" then d.f[#d.f + 1] = n[1] end
 	end
 	-- console commands whose own name says what they are
-	for name in pairs(concommand.GetTable()) do
+	for name in pairs(concommand.GetTable() or {}) do
 		local low = tostring(name):lower()
 		for _, w in ipairs({ "aimbot", "silentaim", "triggerbot", "wallhack", "spinbot", "norecoil", "nospread", "cheatmenu", "hackmenu" }) do
 			if low:find(w, 1, true) then d.k = P.Str(tostring(name), 60) end

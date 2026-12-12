@@ -188,7 +188,7 @@ local function editor(right, name)
 		local label = P.L("perm_" .. id, nil, "")
 		if label == "" then
 			local help = P.L("h_" .. id, nil, "")
-			label = help ~= "" and ("!" .. id .. "  -  " .. help) or id
+			label = help ~= "" and ("!" .. id .. "  -  " .. help) or P.PermName(id)
 		end
 		return label
 	end
@@ -261,7 +261,8 @@ local function editor(right, name)
 			end
 			surface.SetFont("Praetor.Tiny")
 			local iw = surface.GetTextSize(id)
-			local showId = w - x - right - iw > S(180)
+			-- addon permissions have no other text than their own name: once is enough
+			local showId = label:lower() ~= id and w - x - right - iw > S(180)
 			if showId then UI.Text(id, "Praetor.Tiny", w - right, h / 2, C.dim, TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER) right = right + iw + S(10) end
 			UI.Text(UI.Fit(label, "Praetor.Small", w - x - right), "Praetor.Small", x, h / 2, editable and (eff and C.ivory or C.muted) or C.dim, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
 		end
