@@ -111,13 +111,15 @@ end
 
 -- ------------------------------------------------------------------ the embed
 
+local ICONS = { wk_players = "👥  ", wk_staff = "🛡️  ", wk_mod = "🔨  ", wk_reports = "🚩  ", wk_server = "🖥️  ", wk_top = "🏆  " }
+
 local function build(fromT, toT)
 	local L = P.Setting("webhook_lang")
 	local function T(k, a) return P.LText(L, k, a) end
 	local r = collect(fromT, toT)
 	local fields = {}
 	local function field(name, lines)
-		fields[#fields + 1] = { name = T(name), value = P.Str(table.concat(lines, "\n"), 1000), inline = name ~= "wk_top" }
+		fields[#fields + 1] = { name = (ICONS[name] or "") .. T(name), value = P.Str(table.concat(lines, "\n"), 1000), inline = name ~= "wk_top" }
 	end
 
 	local pl = { T("wk_players_v", { V = r.players, V2 = r.new .. delta(r.new, r.newPrev) }) }
@@ -163,7 +165,7 @@ local function build(fromT, toT)
 	field("wk_top", top)
 
 	return {
-		title = T("wk_title"),
+		title = "📅  " .. T("wk_title"),
 		description = T("wk_period", { S = os.date("%d/%m", fromT), S2 = os.date("%d/%m", toT - 1) }) .. "\n" .. T("wk_head", { V = r.players, V2 = r.new }),
 		color = 9331455,
 		fields = fields,

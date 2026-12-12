@@ -112,6 +112,7 @@ SEC_CATS = {
 	accounts = { "family%", "alt%" },
 	anticrash = { "ac%", "dupe%" },
 	backdoor = { "backdoor%" },
+	cheats = { "cheat%" },
 }
 
 P.Receive("security_list", { perm = "security", rate = 2 }, function(ply, data)

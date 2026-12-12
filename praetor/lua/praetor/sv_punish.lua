@@ -17,7 +17,7 @@ function P.SetMute(ply, minutes, actor)
 	ply.PraetorMute = u
 	ply:SetNW2Bool("pr_muted", active(u))
 	if not ply:IsBot() then P.DB.Query("UPDATE praetor_users SET mute_until = ? WHERE sid = ?", u, ply:SteamID64()) end
-	P.Log("punish", u == 0 and "l_unmute" or "l_mute", { A = P.LogPly(actor), T = P.LogPly(ply), V = minutes and minutes > 0 and P.FormatDuration(minutes) or nil }, { actor, ply })
+	P.Log("punish", u == 0 and "l_unmute" or "l_mute", { A = P.LogPly(actor), T = P.LogPly(ply), V = minutes and minutes > 0 and P.FormatDuration(minutes) or nil, M = minutes }, { actor, ply })
 end
 
 function P.SetGag(ply, minutes, actor)
@@ -25,7 +25,7 @@ function P.SetGag(ply, minutes, actor)
 	ply.PraetorGag = u
 	ply:SetNW2Bool("pr_gagged", active(u))
 	if not ply:IsBot() then P.DB.Query("UPDATE praetor_users SET gag_until = ? WHERE sid = ?", u, ply:SteamID64()) end
-	P.Log("punish", u == 0 and "l_ungag" or "l_gag", { A = P.LogPly(actor), T = P.LogPly(ply), V = minutes and minutes > 0 and P.FormatDuration(minutes) or nil }, { actor, ply })
+	P.Log("punish", u == 0 and "l_ungag" or "l_gag", { A = P.LogPly(actor), T = P.LogPly(ply), V = minutes and minutes > 0 and P.FormatDuration(minutes) or nil, M = minutes }, { actor, ply })
 end
 
 function P.IsMuted(ply) return active(ply.PraetorMute) end
@@ -158,7 +158,7 @@ function P.Jail(ply, minutes, actor, pos, reason)
 	buildCell(ply)
 	if not ply:IsBot() then P.DB.Query("UPDATE praetor_users SET jail_until = ? WHERE sid = ?", u, ply:SteamID64()) end
 	if not restoring then
-		P.Log("punish", "l_jail", { A = P.LogPly(actor), T = P.LogPly(ply), V = minutes and minutes > 0 and P.FormatDuration(minutes) or nil }, { actor, ply })
+		P.Log("punish", "l_jail", { A = P.LogPly(actor), T = P.LogPly(ply), V = minutes and minutes > 0 and P.FormatDuration(minutes) or nil, V2 = info.r ~= "" and info.r or nil, M = minutes }, { actor, ply })
 		P.Notify(ply, u > 0 and "n_jailed_t" or "n_jailed", { S = info.by ~= "" and info.by or "?", V = minutes and minutes > 0 and P.FormatDuration(minutes) or "", V2 = info.r ~= "" and info.r or "@jail_no_reason" }, "warn")
 	end
 end
@@ -513,7 +513,11 @@ end)
 
 hook.Add("PhysgunPickup", "Praetor.Physgun", function(ply, ent)
 	if not IsValid(ent) or not ent:IsPlayer() then return end
-	if not P.Setting("physgun_players") or not P.Has(ply, "physgun_players") then return end
+	if not P.Setting("physgun_players") then return end
+	if not P.Has(ply, "physgun_players") then
+		if P.Denied(ply, "physgun_players") then return false end
+		return
+	end
 	if not P.CanTarget(ply, ent) then return false end -- lower ranks can't hold higher ranks
 	ent.PraetorHeldBy = ply
 	ent.PraetorPickAt, ent.PraetorPickPos = CurTime(), ent:GetPos()
@@ -576,6 +580,9 @@ end)
 
 hook.Add("PlayerNoClip", "Praetor.NoclipKey", function(ply, desired)
 	if ply.PraetorJail or ply:GetNW2Bool("pr_frozen") then return false end
-	if desired and P.Has(ply, "noclip_key") then return true end
+	if not desired then return end
+	-- taken away = no noclip at all, even where the gamemode lets everyone fly
+	if P.Denied(ply, "noclip_key") or (P.Denied(ply, "noclip") and not P.Has(ply, "noclip_key")) then return false end
+	if P.Has(ply, "noclip_key") then return true end
 end)
 

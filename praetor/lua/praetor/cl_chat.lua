@@ -120,6 +120,15 @@ hook.Add("OnPlayerChat", "Praetor.Chat", function(ply, text, teamChat, dead, pre
 	return P.ChatPlayerLine(ply, text, teamChat, dead, prefixText, col1, col2)
 end)
 
+-- someone wrote in the Discord channel of the live chat
+P.On("chat_discord", function(d)
+	if not isstring(d.n) or P.ChatMode() == "off" then return end
+	local text = isstring(d.m) and d.m or ""
+	P.ChatMeta = { discord = true, name = d.n, text = text, nameCol = Color(148, 160, 255), textCol = color_white, pic = isstring(d.p) and d.p or nil, face = isstring(d.f) and d.f or nil }
+	chat.AddText(Color(110, 125, 255), "{Discord} ", Color(148, 160, 255), d.n, color_white, ": " .. (text ~= "" and text or d.p or ""))
+	P.ChatMeta = nil
+end)
+
 -- messages only the players close by get
 P.On("chat_local", function(d)
 	local ply = isstring(d.sid) and player.GetBySteamID64(d.sid)

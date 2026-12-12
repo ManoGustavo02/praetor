@@ -1,11 +1,13 @@
 -- Praetor: anti-crash. On by default. Every module only acts on things that are
 -- certainly wrong, to avoid false positives:
---  * lag guard: measures how long each server tick really takes. When the
---    average over a second is far above normal (default 120 ms; a 66 tick
---    server runs at ~15 ms) it acts in steps: 1) freezes props stuck inside each
---    other (the usual cause of physics crashes), 2) freezes the props of the
---    player that owns most of the moving ones, 3) every moving player prop,
---    4) optionally removes the stuck ones. Staff see who caused it.
+--  * lag guard: measures how long each server tick really takes and how much of it is
+--    the physics. It only acts when the lag is steady AND the physics is the cause:
+--      1) finds who owns the props that are doing it. The same player has to come out on
+--         top in several checks in a row; then their props are removed (setting ac_action);
+--      2) with no clear owner, the props stuck in each other are frozen;
+--      3) if the lag goes on, every player prop is frozen or removed (setting ac_last).
+--    What it freezes is locked: it can be removed, but not unfrozen (staff can, in the
+--    Security tab).
 --  * spawn guard: props spawned inside other props start frozen.
 --  * broken physics: NaN positions / speeds, props flung out of the world.
 --  * physics budget: limits collision checks per tick so a pile of props slows
@@ -63,17 +65,68 @@ local function remember(kind, n, who)
 	while #state.actions > 8 do table.remove(state.actions) end
 end
 
+-- ------------------------------------------------------------------ locked props
+-- What the anti-crash froze stays frozen: unfreezing it would bring the lag back. It can be
+-- removed (undo, remover, Q menu) by its owner, and only the staff can unfreeze it.
+
+local locked = setmetatable({}, { __mode = "k" })
+
+local function lock(e, phys)
+	phys:EnableMotion(false)
+	phys:Sleep()
+	locked[e] = true
+	e.PraetorACLock = true
+end
+
+local function denyLocked(ply, e)
+	if not IsValid(e) or not e.PraetorACLock then return end
+	if IsValid(ply) and (ply.PraetorLockMsg or 0) < CurTime() then
+		ply.PraetorLockMsg = CurTime() + 3
+		P.Notify(ply, "n_ac_locked", nil, "warn")
+	end
+	return false
+end
+hook.Add("CanPlayerUnfreeze", "Praetor.ACLock", function(ply, e) return denyLocked(ply, e) end)
+hook.Add("PhysgunPickup", "Praetor.ACLock", function(ply, e) return denyLocked(ply, e) end)
+hook.Add("GravGunPickupAllowed", "Praetor.ACLock", function(ply, e) if IsValid(e) and e.PraetorACLock then return false end end)
+hook.Add("CanTool", "Praetor.ACLock", function(ply, tr, tool)
+	if tr and IsValid(tr.Entity) and tr.Entity.PraetorACLock and tool ~= "remover" then return denyLocked(ply, tr.Entity) end
+end)
+hook.Add("CanProperty", "Praetor.ACLock", function(ply, prop, e)
+	if IsValid(e) and e.PraetorACLock and prop ~= "remover" then return denyLocked(ply, e) end
+end)
+-- a chip or another addon woke one up: back to frozen
+timer.Create("Praetor.ACLock", 1, 0, function()
+	for e in pairs(locked) do
+		if IsValid(e) and e.PraetorACLock then
+			local phys = e:GetPhysicsObject()
+			if IsValid(phys) and phys:IsMotionEnabled() then phys:EnableMotion(false) phys:Sleep() end
+		end
+	end
+end)
+
 -- ------------------------------------------------------------------ lag guard
 
 local lagSince, cooldown = nil, 0
 local mapStart = SysTime()
+local suspect, strikes = nil, 0
+local banned = {}           -- [sid64] = until when this player can't spawn (their props lagged the server)
 
--- Is the physics what is slow? A hitch of the game itself (the host of a local
--- server loading a texture, alt-tab, a map change) also makes the server late,
--- and freezing props then does nothing but scare everyone. The guard only acts
--- when most frames of the last second were slow (not one long hitch) AND there
--- are props awake or stuck in each other to blame.
-local function physicsBusy()
+-- how long the physics took in the last second, on average per tick (seconds), or nil when
+-- the game can't tell
+local simT, simSum = {}, 0
+local lastSim = 0
+local simTime = physenv and physenv.GetLastSimulationTime
+local function physicsTime()
+	if not simTime or #simT == 0 then return nil end
+	return simSum / #simT
+end
+
+-- Is the physics what is slow? A hitch of the game itself (the host of a local server
+-- loading a texture, alt-tab, a map change) or a heavy script also makes the server late,
+-- and touching props then does nothing but hurt whoever was building.
+-- Returns whether to blame it, and how many props are awake / stuck in each other.
+local function physicsBusy(avg)
 	local awake, stuck = 0, 0
 	for _, e in ipairs(ents.GetAll()) do
 		local phys = physOf(e)
@@ -82,67 +135,92 @@ local function physicsBusy()
 			if phys:IsPenetrating() then stuck = stuck + 1 end
 		end
 	end
-	return awake >= (tonumber(P.Setting("ac_min_awake")) or 25) or stuck >= 4, awake, stuck
+	local enough = awake >= (tonumber(P.Setting("ac_min_awake")) or 25) or stuck >= 6
+	local pt = physicsTime()
+	-- measured: the physics has to be at least 45% of the time of the tick
+	if pt and avg then return enough and pt >= avg * 0.45, awake, stuck end
+	return enough, awake, stuck
 end
-local frozenByUs = setmetatable({}, { __mode = "k" })
 
-local function freezePenetrating()
+-- how much each player weighs on the physics right now: a prop stuck in another costs far
+-- more than one that only moves, and one that is asleep or frozen costs nothing
+local function blame()
+	local owners, total = {}, 0
+	for _, e in ipairs(ents.GetAll()) do
+		local phys = physOf(e)
+		if phys and phys:IsMotionEnabled() and not phys:IsAsleep() then
+			local o = ownerOf(e)
+			local pts = phys:IsPenetrating() and 6 or 1
+			total = total + pts
+			if o then
+				local r = owners[o] or { pts = 0, n = 0, stuck = 0 }
+				owners[o] = r
+				r.pts, r.n = r.pts + pts, r.n + 1
+				if pts > 1 then r.stuck = r.stuck + 1 end
+			end
+		end
+	end
+	local best, br
+	for p, r in pairs(owners) do if not br or r.pts > br.pts then best, br = p, r end end
+	-- clearly one player: more than half of everything, and not just a couple of props
+	if br and total > 0 and br.pts >= total * 0.55 and (br.n >= 20 or br.stuck >= 6) then return best, br, total end
+	return nil, nil, total
+end
+
+-- what was spawned by a player and can go: never doors, money, shipments or other things
+-- of the gamemode, a vehicle with someone in it, or the support rooms
+local function removable(e)
+	if not IsValid(e) or e:IsPlayer() or e:IsWorld() or e:IsWeapon() or e.PraetorSitProp then return false end
+	if e:IsVehicle() and IsValid(e:GetDriver()) then return false end
+	if e.PraetorOwner or e.PraetorOwnerSID then return true end
+	local c = e:GetClass()
+	return c:find("^prop_physics") ~= nil or c == "prop_ragdoll" or c:find("^gmod_") ~= nil
+end
+
+local function cleanOwner(ply, freeze)
+	local n = 0
+	for _, e in ipairs(ents.GetAll()) do
+		if ownerOf(e) == ply then
+			if freeze then
+				local phys = physOf(e)
+				if phys and phys:IsMotionEnabled() then lock(e, phys) n = n + 1 end
+			elseif removable(e) then
+				e:Remove()
+				n = n + 1
+			end
+		end
+	end
+	return n
+end
+
+local function cleanAll(freeze)
+	local n = 0
+	for _, e in ipairs(ents.GetAll()) do
+		if ownerOf(e) then
+			if freeze then
+				local phys = physOf(e)
+				if phys and phys:IsMotionEnabled() then lock(e, phys) n = n + 1 end
+			elseif removable(e) then
+				e:Remove()
+				n = n + 1
+			end
+		end
+	end
+	return n
+end
+
+local function freezeStuck()
 	local n, owners = 0, {}
 	for _, e in ipairs(ents.GetAll()) do
 		local phys = physOf(e)
 		if phys and phys:IsMotionEnabled() and phys:IsPenetrating() then
-			phys:EnableMotion(false)
-			phys:Sleep()
-			frozenByUs[e] = true
+			lock(e, phys)
 			n = n + 1
 			local o = ownerOf(e)
 			if o then owners[o] = (owners[o] or 0) + 1 end
 		end
 	end
 	return n, owners
-end
-
--- who owns most of the props that are awake right now
-local function movingByOwner()
-	local owners, total = {}, 0
-	for _, e in ipairs(ents.GetAll()) do
-		local phys = physOf(e)
-		if phys and phys:IsMotionEnabled() and not phys:IsAsleep() then
-			local o = ownerOf(e)
-			if o then owners[o] = (owners[o] or 0) + 1 total = total + 1 end
-		end
-	end
-	return owners, total
-end
-
-local function freezeOwner(ply)
-	local n = 0
-	for _, e in ipairs(ents.GetAll()) do
-		if ownerOf(e) == ply then
-			local phys = physOf(e)
-			if phys and phys:IsMotionEnabled() then
-				phys:EnableMotion(false)
-				frozenByUs[e] = true
-				n = n + 1
-			end
-		end
-	end
-	return n
-end
-
-local function freezeMoving()
-	local n = 0
-	for _, e in ipairs(ents.GetAll()) do
-		if ownerOf(e) then
-			local phys = physOf(e)
-			if phys and phys:IsMotionEnabled() then
-				phys:EnableMotion(false)
-				frozenByUs[e] = true
-				n = n + 1
-			end
-		end
-	end
-	return n
 end
 
 local function ownersText(owners)
@@ -154,10 +232,42 @@ local function ownersText(owners)
 	return table.concat(out, ", ")
 end
 
-local function topOwner(owners, total)
-	local best, n = nil, 0
-	for p, c in pairs(owners) do if IsValid(p) and c > n then best, n = p, c end end
-	if best and total > 0 and n >= math.max(10, total * 0.4) then return best, n end
+-- the props of the player who is causing it
+local function actOwner(ply, r, ms)
+	local freeze = P.Setting("ac_action") == "freeze"
+	local n = cleanOwner(ply, freeze)
+	if n == 0 then return false end
+	local wait = math.Clamp(tonumber(P.Setting("ac_block_secs")) or 30, 0, 600)
+	local sid = ply:SteamID64()
+	if sid and wait > 0 and not P.IsOwner(ply) then banned[sid] = CurTime() + wait end
+	remember(freeze and "owner" or "owner_rm", n, ply:Nick())
+	P.Log("security", freeze and "l_ac_owner" or "l_ac_owner_rm", { A = P.LogPly(ply), V = n, S = ms }, { ply })
+	secLog(ply, freeze and "ac_owner" or "ac_owner_rm", n .. " props, " .. ms .. ", " .. r.n .. " moving, " .. r.stuck .. " stuck")
+	alertStaff(freeze and "n_ac_owner" or "n_ac_owner_rm", { S = ply:Nick(), V = n })
+	P.Notify(ply, freeze and "n_ac_you_frozen" or "n_ac_you_removed", { V = n }, "warn")
+	return true
+end
+
+local function actStuck(ms)
+	local n, owners = freezeStuck()
+	if n == 0 then return false end
+	local who = ownersText(owners)
+	remember("freeze", n, who)
+	P.Log("security", "l_ac_freeze", { V = n, V2 = who, S = ms })
+	secLog(nil, "ac_freeze", n .. " props, " .. ms .. (who ~= "" and (" - " .. who) or ""))
+	alertStaff("n_ac_freeze", { V = n, S = who ~= "" and who or "-" })
+	return true
+end
+
+local function actAll(ms)
+	local freeze = P.Setting("ac_last") ~= "remove"
+	local n = cleanAll(freeze)
+	if n == 0 then return false end
+	remember(freeze and "all" or "remove", n)
+	P.Log("security", freeze and "l_ac_freezeall" or "l_ac_remove", { V = n, S = ms })
+	secLog(nil, freeze and "ac_freezeall" or "ac_remove", n .. " props, " .. ms)
+	alertStaff(freeze and "n_ac_freezeall" or "n_ac_remove", { V = n })
+	return true
 end
 
 hook.Add("Think", "Praetor.AntiCrash", function()
@@ -177,33 +287,37 @@ hook.Add("Think", "Praetor.AntiCrash", function()
 	secSum = secSum + dt
 	if dt > secMax then secMax = dt end
 
+	lastSim = simTime and (simTime() or 0) or 0
 	frames[#frames + 1] = dt
-	sum = sum + dt
-	while sum > 1.05 and #frames > 1 do sum = sum - table.remove(frames, 1) end
+	simT[#simT + 1] = lastSim
+	sum, simSum = sum + dt, simSum + lastSim
+	while sum > 1.05 and #frames > 1 do
+		sum = sum - table.remove(frames, 1)
+		simSum = simSum - table.remove(simT, 1)
+	end
 	local avg = sum / #frames
 	state.avg = avg * 1000
+	state.phys = simTime and simSum / #simT * 1000 or nil
 	if dt * 1000 > state.peak then state.peak = dt * 1000 end
 	if not on("ac_lag") then return end
 	-- the first minute of a map is loading, not a crash
 	if now - mapStart < 60 then return end
-	-- one tick of more than a second with props stuck in each other: a physics
-	-- pile-up is starting, act at once instead of waiting for the average
-	if dt > 1 and state.stage == 0 and now >= cooldown then
-		local busy, _, stuck = physicsBusy()
-		if busy and stuck >= 4 then
-			local n, owners = freezePenetrating()
-			state.stage = 1
-			lagSince = lagSince or now
-			cooldown = now + 1
-			local who = ownersText(owners)
-			remember("freeze", n, who)
-			if n > 0 then
-				local ms = math.Round(dt * 1000) .. " ms"
-				P.Log("security", "l_ac_freeze", { V = n, V2 = who, S = ms })
-				secLog(nil, "ac_freeze", n .. " props, " .. ms .. (who ~= "" and (" - " .. who) or ""))
-				alertStaff("n_ac_freeze", { V = n, S = who ~= "" and who or "-" })
+
+	-- one tick of more than a second spent in the physics: a pile-up is starting, and the
+	-- next one may never end. No time for averages.
+	if dt > 1 and now >= cooldown and (not simTime or lastSim > dt * 0.5) then
+		local _, _, stuck = physicsBusy()
+		if stuck >= (simTime and 4 or 8) then
+			local ms = math.Round(dt * 1000) .. " ms"
+			local ply, r = blame()
+			local done = ply and actOwner(ply, r, ms) or actStuck(ms)
+			if done then
+				state.stage = math.max(state.stage, 1)
+				lagSince = lagSince or now
+				suspect, strikes = nil, 0
+				cooldown = now + 1.5
+				return
 			end
-			return
 		end
 	end
 	if sum < 0.9 then return end
@@ -221,73 +335,65 @@ hook.Add("Think", "Praetor.AntiCrash", function()
 			P.Log("security", "l_ac_recovered", { V = math.Round(now - lagSince) })
 		end
 		lagSince, state.stage = nil, 0
+		suspect, strikes = nil, 0
 		return
 	end
 	if now < cooldown then return end
 	lagSince = lagSince or now
 	local lagFor = now - lagSince
-	local ms = math.Round(avg * 1000) .. " ms"
-	-- slow for a second and a half before anything is done
+	-- slow for a second and a half before anything is even looked at
 	if lagFor < 1.5 then return end
-	if state.stage == 0 or state.stage == 2 then
-		-- lag without props to blame: the server is slow for another reason
-		-- (scripts, the host's game): nothing to freeze, nothing to announce
-		if not physicsBusy() then cooldown = now + 3 return end
-	end
-
-	if state.stage == 0 then
-		local n, owners = freezePenetrating()
-		state.stage = 1
-		cooldown = now + 1
-		local who = ownersText(owners)
-		remember("freeze", n, who)
-		if n > 0 then
-			P.Log("security", "l_ac_freeze", { V = n, V2 = who, S = ms })
-			secLog(nil, "ac_freeze", n .. " props, " .. ms .. (who ~= "" and (" - " .. who) or ""))
-			alertStaff("n_ac_freeze", { V = n, S = who ~= "" and who or "-" })
-		end
-	elseif state.stage == 1 and lagFor > 2 then
-		state.stage = 2
-		cooldown = now + 1
-		local owners, total = movingByOwner()
-		local ply, cnt = topOwner(owners, total)
-		if ply then
-			local n = freezeOwner(ply)
-			remember("owner", n, ply:Nick())
-			P.Log("security", "l_ac_owner", { A = P.LogPly(ply), V = n, S = ms }, { ply })
-			secLog(ply, "ac_owner", n .. " props, " .. ms .. ", " .. cnt .. "/" .. total .. " moving")
-			alertStaff("n_ac_owner", { S = ply:Nick(), V = n })
-		end
-	elseif state.stage == 2 and lagFor > 4 then
-		local _, owners = freezePenetrating()
-		local n = freezeMoving()
-		state.stage = 3
+	-- the server is slow for another reason (scripts, the host's game): the props stay alone
+	if not physicsBusy(avg) then
+		suspect, strikes = nil, 0
 		cooldown = now + 2
-		remember("all", n, ownersText(owners))
-		if n > 0 then
-			P.Log("security", "l_ac_freezeall", { V = n, S = ms })
-			secLog(nil, "ac_freezeall", n .. " props, " .. ms)
-			alertStaff("n_ac_freezeall", { V = n })
-		end
-	elseif state.stage == 3 and lagFor > 8 and P.Setting("ac_lag_remove") then
-		local n = 0
-		for e in pairs(frozenByUs) do
-			if IsValid(e) then
-				local phys = e:GetPhysicsObject()
-				if IsValid(phys) and phys:IsPenetrating() then e:Remove() n = n + 1 end
+		return
+	end
+	local ms = math.Round(avg * 1000) .. " ms"
+
+	if state.stage < 2 then
+		-- the same player has to be the cause in 3 checks in a row
+		local ply, r = blame()
+		if ply and ply == suspect then strikes = strikes + 1 else suspect, strikes = ply, ply and 1 or 0 end
+		if ply then
+			if strikes < 3 then cooldown = now + 0.4 return end
+			if actOwner(ply, r, ms) then
+				-- someone else may be next: it stays looking for a culprit
+				state.stage = 1
+				suspect, strikes = nil, 0
+				cooldown = now + 2
+				return
 			end
 		end
-		frozenByUs = setmetatable({}, { __mode = "k" })
+		if lagFor < 3 then cooldown = now + 0.4 return end
+		actStuck(ms)
+		state.stage = 2
+		cooldown = now + 2
+	elseif state.stage == 2 and lagFor > 5 then
+		actAll(ms)
+		state.stage = 3
+		cooldown = now + 4
+	elseif state.stage == 3 and lagFor > 12 and P.Setting("ac_last") ~= "remove" then
+		-- everything is frozen and the physics is still what is slow: what is left goes
+		local n = cleanAll(false)
 		state.stage = 4
-		cooldown = now + 5
-		remember("remove", n)
+		cooldown = now + 10
 		if n > 0 then
+			remember("remove", n)
 			P.Log("security", "l_ac_remove", { V = n })
 			secLog(nil, "ac_remove", n .. " props, " .. ms)
 			alertStaff("n_ac_remove", { V = n })
 		end
 	end
 end)
+
+-- seconds this player still has to wait to spawn again, after their props lagged the server
+local function waiting(ply)
+	local t = banned[ply:SteamID64() or ""]
+	if not t then return nil end
+	if t <= CurTime() then banned[ply:SteamID64()] = nil return nil end
+	return math.ceil(t - CurTime())
+end
 
 -- ------------------------------------------------------------------ spawn guard
 -- A prop spawned inside another one starts frozen: piles of props stuck in each
@@ -527,6 +633,14 @@ end
 
 local function spawnGuard(ply)
 	if not P.Setting("ac_enabled") or not IsValid(ply) or P.IsOwner(ply) then return end
+	local left = waiting(ply)
+	if left then
+		if (ply.PraetorCapMsg or 0) < CurTime() then
+			ply.PraetorCapMsg = CurTime() + 3
+			P.Notify(ply, "err_ac_wait", { V = left })
+		end
+		return false
+	end
 	local cap = P.Setting("ac_ent_cap")
 	if cap > 0 and ownedCount(ply) >= cap then
 		if (ply.PraetorCapMsg or 0) < CurTime() then
@@ -637,7 +751,7 @@ P.Receive("ac_status", { perm = "security", rate = 2 }, function(ply)
 	P.Send(ply, "ac_status", {
 		on = P.Setting("ac_enabled") and 1 or nil,
 		avg = math.Round(state.avg, 1), peak = math.Round(state.peak, 1), tick = math.Round(TICK * 1000, 1),
-		limit = P.Setting("ac_lag_ms"), stage = state.stage,
+		limit = P.Setting("ac_lag_ms"), stage = state.stage, phys = state.phys and math.Round(state.phys, 1) or nil,
 		ents = ents_, props = props, awake = awake, top = top, hist = history, acts = state.actions,
 	})
 	state.peak = 0
@@ -646,13 +760,14 @@ end)
 -- staff can unfreeze what the anti-crash froze (after fixing the cause)
 P.Receive("ac_unfreeze", { perm = "security", rate = 0.5 }, function(ply)
 	local n = 0
-	for e in pairs(frozenByUs) do
+	for e in pairs(locked) do
 		if IsValid(e) then
+			e.PraetorACLock = nil
 			local phys = e:GetPhysicsObject()
 			if IsValid(phys) and not phys:IsPenetrating() then phys:EnableMotion(true) phys:Wake() n = n + 1 end
 		end
 	end
-	frozenByUs = setmetatable({}, { __mode = "k" })
+	locked = setmetatable({}, { __mode = "k" })
 	P.Log("security", "l_ac_unfreeze", { A = P.LogPly(ply), V = n }, { ply })
 	P.Notify(ply, "n_ac_unfrozen", { V = n }, "ok")
 end)

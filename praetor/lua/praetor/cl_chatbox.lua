@@ -203,6 +203,10 @@ function CB.Add(args, meta)
 		line.name = meta.name
 		line.text = meta.text
 		line.reply = meta.reply
+		if meta.discord then
+			line.discord = { face = meta.face }
+			segs[#segs + 1] = seg("badge", { style = { text = "Discord", c1 = { r = 110, g = 125, b = 255 }, fx = "none" }, icon = "discord" })
+		end
 		if meta.chan == "local" then textSegs(segs, P.L("chat_chan_local") .. "  ", C.sky, "Praetor.ChatB") end
 		if meta.chan == "staff" then textSegs(segs, P.L("chat_chan_staff") .. "  ", C.crimsonL, "Praetor.ChatB") line.staff = true end
 		if meta.dead then textSegs(segs, "*" .. P.L("chat_dead") .. "* ", C.crimsonL) end
@@ -212,6 +216,7 @@ function CB.Add(args, meta)
 		textSegs(segs, meta.name, meta.nameCol or C.ivory, "Praetor.ChatB")
 		textSegs(segs, ": ", C.muted)
 		local url = imageURL(meta)
+		if meta.discord and meta.pic and imagesVar:GetBool() then url = meta.pic:match("^https://[%w%-%._~:/%?#%[%]@!%$&%(%)%*%+,;=%%]+$") end
 		local msg = meta.text
 		if url and P.Trim(msg) == url then msg = "" end
 		if msg ~= "" then textSegs(segs, msg, meta.textCol or color_white) end
@@ -352,7 +357,7 @@ local function layoutLine(line, width)
 		surface.SetFont("Praetor.ChatSmall")
 		stampW = surface.GetTextSize(line.stamp .. " ") + S(2)
 	end
-	local avW = ((line.sid and P.Setting("chat_avatars")) or line.annIcon) and (rowH + S(4)) or 0
+	local avW = (((line.sid or line.discord) and P.Setting("chat_avatars")) or line.annIcon) and (rowH + S(4)) or 0
 	local indent = stampW + avW
 	x = indent
 	local function newRow() rows[#rows + 1] = {} x = S(10) end
@@ -409,51 +414,64 @@ end
 
 local function voiceMuteLabel(ply) return ply:IsMuted() and P.L("chat_unmute_voice") or P.L("chat_mute_voice") end
 
-local function lineMenu(line)
+-- puts something in the clipboard and says so on the line itself
+local function copyText(line, text)
+	SetClipboardText(tostring(text or ""))
+	UI.Sound("ok")
+	if line then line.copied = RealTime() end
+end
+local function mine(line)
+	local me = LocalPlayer()
+	return IsValid(me) and (line.ply == me or (line.sid ~= nil and line.sid == me:SteamID64()))
+end
+-- a reply only makes sense to someone else's message
+local function canReply(line) return line.name ~= nil and not line.deleted and not mine(line) and not line.discord end
+
+-- actions that open a window of their own: the chat gets out of the way first
+local function leaving(fn) return function() CB.Close() fn() end end
+
+local function lineMenu(line, x, y)
 	local items = {}
 	local ply = line.ply
-	local me = LocalPlayer()
-	if line.name then
-		items[#items + 1] = { P.Upper(line.name), kind = "title" }
-		if not line.deleted then
-			items[#items + 1] = { P.L("chat_reply"), "reply", function() CB.SetReply(line) end }
-		end
-		if IsValid(ply) and ply ~= me then
-			items[#items + 1] = { P.L("chat_mention"), "bolt", function() CB.Insert("@" .. ply:Nick() .. " ") end }
-		end
+	local other = not mine(line)
+	if line.name then items[#items + 1] = { P.Upper(line.name), kind = "title" } end
+	if canReply(line) then items[#items + 1] = { P.L("chat_reply"), "reply", function() CB.SetReply(line) end } end
+	if IsValid(ply) and other then
+		items[#items + 1] = { P.L("chat_mention"), "bolt", function() CB.Insert("@" .. ply:Nick() .. " ") end }
 	end
-	local copy = { { P.L("chat_copy"), "copy", function() SetClipboardText(line.text or line.plain or "") P.Toast(P.L("copied"), "", "ok", 2) end } }
-	if line.name then copy[#copy + 1] = { P.L("chat_copy_name"), "copy", function() SetClipboardText(line.name) P.Toast(P.L("copied"), line.name, "ok", 2) end } end
+	if not line.deleted then items[#items + 1] = { P.L("chat_copy"), "copy", function() copyText(line, line.text or line.plain) end } end
+	if line.img or line.url then
+		items[#items + 1] = { P.L("chat_copy_link"), "link", function() copyText(line, line.img or line.url) end }
+		items[#items + 1] = { P.L("chat_open_link"), "send", function() gui.OpenURL(line.img or line.url) end }
+	end
+	local who = {}
+	if line.name then who[#who + 1] = { P.L("chat_copy_name"), "user", function() copyText(line, line.name) end } end
 	if line.sid and not line.bot then
-		local sid32 = util.SteamIDFrom64(line.sid)
-		copy[#copy + 1] = { P.L("copy_steamid"), "copy", function() SetClipboardText(sid32) P.Toast(P.L("copied"), sid32, "ok", 2) end }
-		copy[#copy + 1] = { P.L("copy_steamid64"), "copy", function() SetClipboardText(line.sid) P.Toast(P.L("copied"), line.sid, "ok", 2) end }
+		who[#who + 1] = { P.L("copy_steamid"), "badge", function() copyText(line, util.SteamIDFrom64(line.sid)) end }
+		who[#who + 1] = { P.L("copy_steamid64"), "badge", function() copyText(line, line.sid) end }
 	end
-	if line.img then copy[#copy + 1] = { P.L("chat_copy_link"), "copy", function() SetClipboardText(line.img) end } end
-	if #copy == 1 then items[#items + 1] = copy[1] else items[#items + 1] = { P.L("chat_copy_menu"), "copy", nil, nil, copy } end
-	if line.url then items[#items + 1] = { P.L("chat_open_link"), "send", function() gui.OpenURL(line.url) end } end
+	if #who > 0 then items[#items + 1] = { P.L("chat_copy_menu"), "copy", nil, nil, who } end
 
-	if IsValid(ply) and ply ~= me then
+	if IsValid(ply) and other then
 		items[#items + 1] = false
 		if not ply:IsBot() then items[#items + 1] = { P.L("open_profile"), "players", function() ply:ShowProfile() end } end
-		items[#items + 1] = { voiceMuteLabel(ply), "mic", function() ply:SetMuted(not ply:IsMuted()) end }
+		items[#items + 1] = { voiceMuteLabel(ply), ply:IsMuted() and "mic_ok" or "mic_no", function() ply:SetMuted(not ply:IsMuted()) end }
 		if line.sid then
-			items[#items + 1] = { P.L("chat_hide_player"), "eye", function()
+			items[#items + 1] = { P.L("chat_hide_player"), "eye_no", function()
 				CB.ignored[line.sid] = ply:Nick()
 				saveIgnored()
 				P.Toast(P.L("chat_hidden"), P.L("chat_hidden_d", { S = ply:Nick() }), "info", 5)
 			end }
 		end
-		if P.Setting("reports") and not (P.BridgeInfo and P.BridgeInfo.bbx) and P.OpenReport then
-			items[#items + 1] = { P.L("chat_report"), "flag", function() P.OpenReport(ply:Nick()) end, true }
+		if P.Setting("reports") and not (P.BridgeInfo and P.BridgeInfo.bbx) and P.OpenReport and not ply:IsBot() then
+			items[#items + 1] = { P.L("chat_report"), "flag", leaving(function() P.OpenReport(ply:Nick()) end), true }
 		end
-		-- moderation actions the player can use on this person
+		-- what the rank of the player can do with this person
 		local acts = {}
-		for _, a in ipairs(P.QuickActions and P.QuickActions(ply) or {}) do acts[#acts + 1] = { a.label, a.icon, a.fn, a.danger } end
+		for _, a in ipairs(P.QuickActions and P.QuickActions(ply) or {}) do acts[#acts + 1] = { a.label, a.icon, leaving(a.fn), a.danger } end
 		if #acts > 0 then items[#items + 1] = { P.L("chat_moderate"), "shield", nil, nil, acts } end
 	end
-	if line.sid and line.text and not line.deleted and P.MyHas("chat_delete") then
-		items[#items + 1] = false
+	if line.sid and line.text and not line.deleted and P.MyHas("chat_delete") and (not other or not IsValid(ply) or P.CanTarget(LocalPlayer(), ply)) then
 		items[#items + 1] = { P.L("chat_delete"), "trash", function()
 			P.Request("chat_delete", { sid = line.sid, text = line.text })
 		end, true }
@@ -464,10 +482,10 @@ local function lineMenu(line)
 		for sid, name in pairs(CB.ignored) do
 			list[#list + 1] = { tostring(name), "eye", function() CB.ignored[sid] = nil saveIgnored() end }
 		end
-		items[#items + 1] = false
 		items[#items + 1] = { P.L("chat_show_again"), "eye", nil, nil, list }
 	end
-	UI.Popup(items)
+	if #items == 0 or not IsValid(CB.frame) then return end
+	UI.FrameMenu(CB.frame, items, x, y)
 end
 
 -- ------------------------------------------------------------------ the frame
@@ -518,9 +536,22 @@ function LINES:LineAt(my)
 end
 
 function LINES:OnMousePressed(code)
-	if not CB.open then return end
+	if not CB.open or UI.FrameMenuOpen() then return end
 	local mx, my = self:CursorPos()
 	local w, h = self:GetSize()
+	-- the list of commands / players is drawn over the messages
+	if my > h - (CB.suggH or 0) and CB.Pick then
+		local gx, gy = gui.MousePos()
+		for _, hit in ipairs(CB.suggHits or {}) do
+			if code == MOUSE_LEFT and gy >= hit.y and gy < hit.y + hit.h and gx >= hit.x and gx < hit.x + hit.w then CB.Pick(hit.i) end
+		end
+		return
+	end
+	if code == MOUSE_LEFT then
+		for _, t in ipairs(self.toolHits or {}) do
+			if mx >= t.x and mx < t.x + t.w and my >= t.y and my < t.y + t.h then UI.Sound("click") t.fn() return end
+		end
+	end
 	-- "new messages" pill
 	if self.unseen > 0 and self.scroll > 0 and my > h - S(30) and math.abs(mx - w / 2) < S(90) then
 		self.scroll = 0
@@ -538,10 +569,68 @@ function LINES:OnMousePressed(code)
 	end
 	local line = self:LineAt(my)
 	if not line then return end
-	if code == MOUSE_RIGHT then
-		lineMenu(line)
+	local onFace = line.layout and line.sid and mx < S(6) + line.layout.stampW + line.layout.avW
+	if code == MOUSE_RIGHT or (code == MOUSE_LEFT and onFace) then
+		local fx, fy = CB.frame:ScreenToLocal(gui.MousePos())
+		UI.Sound("click")
+		lineMenu(line, fx + S(4), fy + S(2))
 	elseif code == MOUSE_LEFT and line.url and input.IsKeyDown(KEY_LCONTROL) then
 		gui.OpenURL(line.url)
+	end
+end
+
+-- the small bar over the message under the mouse: reply, copy, more
+function LINES:DrawTools(w, h, on, mx, my)
+	local line, rect
+	if on then
+		for _, r in ipairs(self.lineRects) do if my >= r.y - S(1) and my < r.y + r.h + S(2) then line, rect = r.line, r break end end
+	end
+	self.hotLine = line
+	self.toolHits, self.overTool = {}, false
+	local showing = {}
+	for _, r in ipairs(self.lineRects) do if r.line.copied then showing[#showing + 1] = r end end
+	for _, r in ipairs(showing) do
+		if r.line ~= line then
+			local k = math.Clamp((1.3 - (RealTime() - r.line.copied)) * 3, 0, 1)
+			surface.SetFont("Praetor.Tiny")
+			local tw = surface.GetTextSize(P.L("copied")) + S(30)
+			UI.Round(w - tw - S(8), r.y + r.h / 2 - S(10), tw, S(20), S(10), Color(C.panel2.r, C.panel2.g, C.panel2.b, 255 * k), Color(C.laurel.r, C.laurel.g, C.laurel.b, 255 * k))
+			UI.Icon("check", w - tw - S(2), r.y + r.h / 2 - 8, 16, Color(255, 255, 255, 255 * k))
+			UI.Text(P.L("copied"), "Praetor.Tiny", w - S(16), r.y + r.h / 2, Color(C.ivory.r, C.ivory.g, C.ivory.b, 255 * k), TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
+		end
+	end
+	if not line then return end
+	local tools = {}
+	if canReply(line) then tools[#tools + 1] = { "reply", "chat_reply", function() CB.SetReply(line) end } end
+	if not line.deleted then tools[#tools + 1] = { line.copied and "check" or "copy", line.copied and "copied" or "chat_copy", function() copyText(line, line.text or line.plain) end } end
+	if line.name then
+		tools[#tools + 1] = { "gear", "chat_more", function()
+			local fx, fy = CB.frame:ScreenToLocal(gui.MousePos())
+			lineMenu(line, fx - S(150), fy + S(6))
+		end }
+	end
+	if #tools == 0 then return end
+	local a = line.hot or 0
+	local bs, pad = S(24), S(3)
+	local tw = #tools * bs + pad * 2
+	local tx = w - tw - S(8)
+	local ty = math.Clamp(rect.y + math.min(rect.h, S(22)) / 2 - (bs + pad) / 2, 0, h - bs - pad * 2)
+	UI.Round(tx, ty, tw, bs + pad, S(9), Color(C.panel2.r, C.panel2.g, C.panel2.b, 250 * a), Color(C.lineL.r, C.lineL.g, C.lineL.b, 255 * a))
+	for i, t in ipairs(tools) do
+		local bx, by = tx + pad + (i - 1) * bs, ty + S(1)
+		local over = mx >= bx and mx < bx + bs and my >= ty and my < ty + bs + pad
+		if over then
+			self.overTool = true
+			UI.Round(bx + 1, by + 1, bs - 2, bs - 2, S(7), Color(C.bronze.r, C.bronze.g, C.bronze.b, 200 * a))
+			-- what the button does, at its left
+			local label = P.L(t[2])
+			surface.SetFont("Praetor.Tiny")
+			local lw = surface.GetTextSize(label) + S(16)
+			UI.Round(tx - lw - S(5), ty + S(3), lw, bs + pad - S(6), S(7), Color(C.ink.r, C.ink.g, C.ink.b, 235 * a))
+			UI.Text(label, "Praetor.Tiny", tx - lw / 2 - S(5), ty + (bs + pad) / 2, Color(C.ivory.r, C.ivory.g, C.ivory.b, 255 * a), TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+		end
+		UI.Icon(t[1], bx + (bs - 16) / 2, by + (bs - 16) / 2, 16, Color(255, 255, 255, (over and 255 or 190) * a))
+		self.toolHits[#self.toolHits + 1] = { x = bx, y = ty, w = bs, h = bs + pad, fn = t[3] }
 	end
 end
 
@@ -549,7 +638,9 @@ function LINES:Paint(w, h)
 	local open = CB.open
 	local now = RealTime()
 	local width = w - S(12)
-	local y = h + self.scroll
+	-- the list of commands / players takes the bottom: the messages go up, not behind it
+	self.lift = UI.Lerp(self.lift or 0, open and CB.suggH or 0, 18)
+	local y = h + self.scroll - math.Round(self.lift)
 	local rects = {}
 	local links = {}
 	local mx, my = self:CursorPos()
@@ -584,7 +675,15 @@ function LINES:Paint(w, h)
 				m:Translate(Vector(dx, 0, 0))
 				cam.PushModelMatrix(m, true)
 			end
-			-- mention: soft amber band; hover: soft light band
+			-- the message under the mouse, and the green flash of "copied"
+			line.hot = UI.Lerp(line.hot or 0, self.hotLine == line and 1 or 0, 18)
+			if line.hot > 0.02 then UI.Round(S(2), y - S(1), w - S(4), L.h + S(2), S(8), Color(255, 255, 255, 13 * line.hot)) end
+			if line.copied then
+				local k = 1 - (now - line.copied) / 1.3
+				if k <= 0 then line.copied = nil
+				else UI.Round(S(2), y - S(1), w - S(4), L.h + S(2), S(8), Color(C.laurel.r, C.laurel.g, C.laurel.b, 46 * math.min(1, k * 2))) end
+			end
+			-- mention: soft amber band
 			if line.mention then
 				UI.Round(S(2), y - S(1), w - S(4), L.h + S(2), S(8), Color(C.amber.r, C.amber.g, C.amber.b, 30 * alpha))
 				UI.Round(S(2), y + S(2), S(4), L.h - S(4), S(2), Color(C.amber.r, C.amber.g, C.amber.b, a))
@@ -618,6 +717,11 @@ function LINES:Paint(w, h)
 				local ac = line.annCol or C.bronze
 				UI.Round(ax, by + S(3), sz, sz, sz / 2, Color(ac.r, ac.g, ac.b, 80 * alpha), Color(ac.r, ac.g, ac.b, a))
 				UI.Icon(line.annIcon, ax + (sz - 16) / 2, by + S(3) + (sz - 16) / 2, 16, Color(255, 255, 255, a))
+			elseif L.avW > 0 and line.discord then
+				-- the Discord picture, round like there
+				local sz = L.rowH - S(6)
+				local ax, ay = S(6) + L.stampW + S(2), by + S(3)
+				UI.WebAvatar(line.discord.face, ax, ay, sz, a, line.name)
 			elseif L.avW > 0 then
 				-- framed picture (rank colour) on every message, not only the first
 				local sz = L.rowH - S(6)
@@ -667,6 +771,7 @@ function LINES:Paint(w, h)
 	end
 	self.dirty = false
 	self.lineRects = rects
+	self:DrawTools(w, h, hovering and not UI.FrameMenuOpen() and my <= h - (CB.suggH or 0), mx, my)
 	self.linkRects = links
 	local overLink = false
 	if hovering then
@@ -674,6 +779,7 @@ function LINES:Paint(w, h)
 			if mx >= r.x and mx <= r.x + r.w and my >= r.y and my <= r.y + r.h then overLink = true break end
 		end
 	end
+	overLink = overLink or self.overTool == true or (hovering and (CB.suggH or 0) > 0 and my > h - CB.suggH)
 	if self.overLink ~= overLink then self.overLink = overLink self:SetCursor(overLink and "hand" or "arrow") end
 	-- don't scroll past the oldest line
 	if open and y > 0 then self.scroll = math.max(0, self.scroll - y) end
@@ -867,7 +973,7 @@ function CB.SetChannel(id)
 end
 
 function CB.SetReply(line)
-	if not line or not line.name then return end
+	if not line or not line.name or mine(line) then return end
 	local q = tostring(line.text or "")
 	CB.reply = { sid = line.sid or "0", name = line.name, q = P.Str and P.Str(q, 80) or q:sub(1, 80) }
 	if not CB.open then CB.Open(CB.team) end
@@ -1167,10 +1273,41 @@ local function build()
 			s:SetText(table.concat(cut, "", 1, MAX_CHARS))
 			s:SetCaretPos(MAX_CHARS)
 		end
-		local v = s:GetValue()
+		CB.Refresh(s:GetValue())
+		hook.Run("ChatTextChanged", s:GetValue())
+	end
+	-- what the list over the text box shows for a text: players, values or commands
+	function CB.Refresh(v)
+		CB.head = P.ArgHead(v)
 		CB.mentions = mentionSuggestions(v) or playerArgSuggestions(v)
-		CB.sugg = CB.mentions and {} or suggestions(v)
-		hook.Run("ChatTextChanged", v)
+		CB.vals = not CB.mentions and P.ArgValues(v) or nil
+		CB.sugg = (CB.mentions or CB.vals or CB.head) and {} or suggestions(v)
+		CB.sel, CB.moved = 1, false
+	end
+	local function rows() return CB.mentions or CB.vals or CB.sugg or {} end
+	-- completes the text with a row of the list
+	function CB.Pick(i)
+		local it = rows()[i or CB.sel or 1]
+		if not it or it.usage or not IsValid(entry) then return false end
+		local v = entry:GetValue()
+		if it.ply then
+			if not IsValid(it.ply) then return false end
+			local nick = it.ply:Nick()
+			if it.arg then
+				-- names with spaces go in quotes
+				if nick:find("%s") then nick = "\"" .. nick:gsub("\"", "") .. "\"" end
+				v = v:gsub("\"?[^%s\"]*$", "", 1) .. nick .. " "
+			else
+				v = v:gsub("@%S*$", "", 1) .. "@" .. nick .. " "
+			end
+		elseif it.val then v = v:gsub("%S*$", "", 1) .. it.val .. " "
+		else v = v:sub(1, 1) .. it.id .. " " end
+		entry:SetText(v)
+		entry:SetCaretPos(utf8.len(v) or #v)
+		UI.Sound("click")
+		CB.Refresh(v)
+		timer.Simple(0, function() if IsValid(entry) then entry:RequestFocus() end end)
+		return true
 	end
 	entry.OnEnter = function(s)
 		send(s:GetValue())
@@ -1178,38 +1315,28 @@ local function build()
 	end
 	entry.OnKeyCodeTyped = function(s, key)
 		if key == KEY_ESCAPE then
+			if UI.FrameMenuOpen() then UI.CloseFrameMenu() return true end
 			if CB.reply then CB.reply = nil return true end
 			CB.Close()
 			gui.HideGameUI()
 			return true
 		elseif key == KEY_ENTER or key == KEY_PAD_ENTER then
+			-- after choosing with the arrows, Enter takes the row; otherwise it sends
+			if CB.moved and CB.Pick() then return true end
 			s:OnEnter()
 			return true
 		elseif key == KEY_TAB then
-			local m = CB.mentions
-			local sugg = CB.sugg or {}
-			if m and m[1] and IsValid(m[1].ply) and m[1].arg then
-				-- player argument of a command: names with spaces go in quotes
-				local nick = m[1].ply:Nick()
-				if nick:find("%s") then nick = "\"" .. nick:gsub("\"", "") .. "\"" end
-				local v = s:GetValue():gsub("%S*$", "", 1) .. nick .. " "
-				s:SetText(v)
-				s:SetCaretPos(#v)
-				CB.mentions = nil
-			elseif m and m[1] and IsValid(m[1].ply) then
-				local v = s:GetValue():gsub("@%S*$", "@" .. m[1].ply:Nick() .. " ")
-				s:SetText(v)
-				s:SetCaretPos(#v)
-				CB.mentions = nil
-			elseif sugg[1] and not sugg[1].usage then
-				local first = s:GetValue():sub(1, 1)
-				s:SetText(first .. sugg[1].id .. " ")
-				s:SetCaretPos(#s:GetValue())
-			else
+			if not CB.Pick() then
 				local res = hook.Run("OnChatTab", s:GetValue())
 				if isstring(res) then s:SetText(res) s:SetCaretPos(#res) end
 			end
 			timer.Simple(0, function() if IsValid(s) then s:RequestFocus() end end)
+			return true
+		elseif (key == KEY_UP or key == KEY_DOWN) and #rows() > 1 and s.histPos == 0 then
+			local n = #rows()
+			CB.sel = ((CB.sel or 1) - 1 + (key == KEY_UP and -1 or 1)) % n + 1
+			CB.moved = true
+			UI.Sound("hover")
 			return true
 		elseif key == KEY_UP or key == KEY_DOWN then
 			s.histPos = math.Clamp(s.histPos + (key == KEY_UP and 1 or -1), 0, #sentHistory)
@@ -1224,48 +1351,82 @@ local function build()
 	local sug = vgui.Create("DPanel", f)
 	sug:SetMouseInputEnabled(false)
 	f.sug = sug
+	-- one panel: the usage of the command on top, then the rows. The lit one is what TAB,
+	-- Enter (after the arrows) or a click completes
 	sug.Paint = function(s, w, h)
+		CB.suggH, CB.suggHits = 0, {}
 		if not CB.open then return end
-		local rowH = S(26)
-		local m = CB.mentions
-		if m and #m > 0 then
-			-- players: framed picture, name and rank badge
-			local pH = S(32)
-			local total = #m * pH + S(8)
-			local y0 = h - total
-			UI.Comic(0, y0, w - S(3), total - S(3), S(10), Color(C.panel.r, C.panel.g, C.panel.b, 250), C.lineL, S(3))
-			for i, it in ipairs(m) do
-				if IsValid(it.ply) then
-					local y = y0 + S(4) + (i - 1) * pH
-					if i == 1 then UI.Round(S(4), y, w - S(11), pH, pH / 2, Color(C.bronze.r, C.bronze.g, C.bronze.b, 50), C.bronze) end
-					local sz = pH - S(8)
-					UI.DrawAvatar(it.ply:SteamID64(), it.ply, S(10), y + S(4), sz, 255, UI.AvatarFrame(it.ply), it.ply:Nick())
-					local style, icon = UI.PlayerRankStyle(it.ply)
-					local bw = UI.BadgeWidth and UI.BadgeWidth(style, icon, "Praetor.Tiny", S(18)) or 0
-					if bw > 0 then UI.Badge(style, icon, "Praetor.Tiny", w - bw - S(10), y + (pH - S(18)) / 2, S(18)) end
-					local x = S(10) + sz + S(10)
-					UI.Name((it.arg and "" or "@") .. it.ply:Nick(), "Praetor.SmallB", x, y + pH / 2, i == 1 and C.bronzeL or C.text, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER, w - x - bw - S(20))
-				end
-			end
-			if m[1] then UI.Text(P.L("chat_tab_hint"), "Praetor.Tiny", w - S(10), y0 - S(10), C.dim, TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER) end
-			return
-		end
-		local list = CB.sugg or {}
-		if #list == 0 then return end
-		local total = #list * rowH + S(8)
+		local list = rows()
+		for i = #list, 1, -1 do if list[i].arg ~= nil and not IsValid(list[i].ply) then table.remove(list, i) end end
+		local head = CB.head
+		if #list == 0 and not head then return end
+		local big = CB.mentions ~= nil
+		local rh, hh = S(big and 32 or 26), head and S(26) or 0
+		local total = hh + #list * rh + S(13)
+		CB.suggH = total
 		local y0 = h - total
-		UI.Comic(0, y0, w - S(3), total - S(3), S(10), Color(C.panel.r, C.panel.g, C.panel.b, 250), C.lineL, S(3))
+		UI.Comic(0, y0, w - S(3), total - S(3), S(10), C.panel, C.lineL, S(3))
+		if head then
+			local x, cy = S(16), y0 + S(4) + hh / 2
+			for _, p in ipairs(head) do
+				surface.SetFont(p[2] == 1 and "Praetor.SmallB" or "Praetor.Small")
+				local tw = surface.GetTextSize(p[1])
+				if x + tw > w - S(20) then UI.Text("...", "Praetor.Small", x, cy, C.dim, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER) break end
+				if p[2] == 1 then UI.Round(x - S(5), cy - S(10), tw + S(10), S(20), S(6), Color(C.bronze.r, C.bronze.g, C.bronze.b, 60)) end
+				UI.Text(p[1], p[2] == 1 and "Praetor.SmallB" or "Praetor.Small", x, cy, p[2] == 1 and C.ivory or C.muted, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+				x = x + tw + S(12)
+			end
+			if #list > 0 then UI.Rect(S(10), y0 + S(4) + hh, w - S(23), 1, C.line) end
+		end
+		local gx, gy = gui.MousePos()
+		local sx, sy = s:LocalToScreen(0, 0)
+		CB.sel = math.Clamp(CB.sel or 1, 1, math.max(1, #list))
 		for i, it in ipairs(list) do
-			local c = P.ServerCmds[it.id]
-			local y = y0 + S(4) + (i - 1) * rowH
-			if i == 1 then UI.Round(S(4), y, w - S(11), rowH, rowH / 2, Color(C.bronze.r, C.bronze.g, C.bronze.b, 50), C.bronze) end
-			local label = (it.rp or it.extra) and it.id or usage(it.id)
-			UI.Text(label, "Praetor.Small", S(10), y + rowH / 2, i == 1 and C.bronzeL or (it.rp and C.laurel or C.text), TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
-			local help = ""
-			if it.rp then help = it.rp ~= "" and it.rp or "DarkRP"
-			elseif it.extra then help = P.L(it.extra)
-			elseif c then help = P.L("h_" .. it.id, nil, c.help or "") end
-			if help ~= "" then UI.Text(UI.Fit(help, "Praetor.Tiny", w * 0.45), "Praetor.Tiny", w - S(10), y + rowH / 2, C.muted, TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER) end
+			local y = y0 + S(5) + hh + (i - 1) * rh
+			local hit = { x = sx + S(5), y = sy + y, w = w - S(13), h = rh, i = i }
+			CB.suggHits[i] = hit
+			local over = gx >= hit.x and gx < hit.x + hit.w and gy >= hit.y and gy < hit.y + hit.h and not UI.FrameMenuOpen()
+			local lit = i == CB.sel and not it.usage
+			if lit then
+				UI.Round(S(5), y, w - S(13), rh, S(7), P.LerpColor(0.34, C.panel, C.bronze))
+				UI.Round(S(8), y + S(6), S(3), rh - S(12), S(1), C.bronzeL)
+			elseif over and not it.usage then UI.Round(S(5), y, w - S(13), rh, S(7), C.hover) end
+			local right = w - S(16)
+			if lit then
+				surface.SetFont("Praetor.Tiny")
+				local tw = surface.GetTextSize("TAB") + S(12)
+				right = right - tw
+				UI.Round(right, y + (rh - S(16)) / 2, tw, S(16), S(5), C.bg, C.bronzeL, 1)
+				UI.Text("TAB", "Praetor.Tiny", right + tw / 2, y + rh / 2, C.bronzeL, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+				right = right - S(8)
+			end
+			local col = lit and C.ivory or C.text
+			if it.ply then
+				local sz = rh - S(8)
+				UI.DrawAvatar(it.ply:SteamID64(), it.ply, S(16), y + S(4), sz, 255, UI.AvatarFrame(it.ply), it.ply:Nick())
+				local style, icon = UI.PlayerRankStyle(it.ply)
+				local bw = UI.BadgeWidth and UI.BadgeWidth(style, icon, "Praetor.Tiny", S(18)) or 0
+				if bw > 0 then UI.Badge(style, icon, "Praetor.Tiny", right - bw, y + (rh - S(18)) / 2, S(18)) end
+				local x = S(16) + sz + S(10)
+				UI.Name((it.arg and "" or "@") .. it.ply:Nick(), "Praetor.SmallB", x, y + rh / 2, col, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER, right - bw - x - S(10))
+			elseif it.val then
+				UI.Icon(it.icon, S(17), y + (rh - 16) / 2, 16)
+				UI.Text(it.val, "Praetor.SmallB", S(42), y + rh / 2, col, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+				local note = it.rank and (it.rank.display or it.rank.name) or it.note
+				if note and note ~= "" then UI.Text(note, "Praetor.Tiny", right, y + rh / 2, C.muted, TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER) end
+			else
+				local c = P.ServerCmds[it.id]
+				local icon = it.rp and "brief" or it.extra and "star" or P.CmdIcon(it.id)
+				UI.Icon(icon, S(17), y + (rh - 16) / 2, 16)
+				local label = (it.rp or it.extra) and it.id or usage(it.id)
+				local lw = UI.Text(label, "Praetor.Small", S(42), y + rh / 2, it.rp and C.laurel or col, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+				local help = ""
+				if it.rp then help = it.rp ~= "" and it.rp or "DarkRP"
+				elseif it.extra then help = P.L(it.extra)
+				elseif c then help = P.L("h_" .. it.id, nil, c.help or "") end
+				local room = right - S(42) - (lw or w * 0.5) - S(16)
+				if help ~= "" and room > S(60) then UI.Text(UI.Fit(help, "Praetor.Tiny", room), "Praetor.Tiny", right, y + rh / 2, C.muted, TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER) end
+			end
 		end
 	end
 	f.PerformLayout = function(s, w, h)
@@ -1360,7 +1521,8 @@ function CB.Open(isTeam)
 	f.lines.scroll = 0
 	f.lines.unseen = 0
 	CB.sugg = {}
-	CB.mentions = nil
+	CB.mentions, CB.vals, CB.head, CB.moved, CB.sel = nil, nil, nil, false, 1
+	UI.CloseFrameMenu()
 	hook.Run("StartChat", CB.chan == "team")
 end
 
@@ -1370,7 +1532,8 @@ function CB.Close()
 	CB.open = false
 	P.ChatIsOpen = false
 	CB.sugg = {}
-	CB.mentions = nil
+	CB.mentions, CB.vals, CB.head, CB.moved, CB.sel = nil, nil, nil, false, 1
+	UI.CloseFrameMenu()
 	CB.reply = nil
 	-- the mic button only stays on while the chat is open
 	if voiceOn then setVoice(false) end

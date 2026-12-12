@@ -127,6 +127,7 @@ P.AddTab("logs", {
 	cat = "moderation", icon = "scroll", order = 3,
 	can = function() return P.MyHas("logs") end,
 	build = function(panel, data)
+		if data and isstring(data.sid) then state.sid = data.sid state.page = 0 end
 		if data and isstring(data.cat) then state.cat = data.cat state.page = 0 end
 		local bar = UI.Toolbar(panel)
 		local opts = {}

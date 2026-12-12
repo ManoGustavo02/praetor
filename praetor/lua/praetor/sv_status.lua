@@ -60,6 +60,24 @@ function P.ServerRate()
 	return math.min(rate or want, want), want
 end
 
+-- the FPS of the players: each game tells its own average every 20 seconds (only while its
+-- window is in front; the game slows itself down behind others)
+P.Receive("my_fps", { rate = 1, max = 64 }, function(ply, data)
+	local v = tonumber(data.v)
+	if not v or v ~= v then return end
+	ply.PraetorFPS, ply.PraetorFPSAt = math.Clamp(math.floor(v), 1, 999), CurTime()
+end)
+-- average of everyone online, and how many it counts; nil with nobody to count
+function P.PlayersFPS(skip)
+	local sumF, n = 0, 0
+	for _, p in ipairs(player.GetHumans()) do
+		if p ~= skip and p.PraetorFPS and CurTime() - (p.PraetorFPSAt or 0) < 120 then sumF, n = sumF + p.PraetorFPS, n + 1 end
+	end
+	if n == 0 then return nil, 0 end
+	return math.Round(sumF / n), n
+end
+timer.Create("Praetor.PlayersFPS", 10, 0, function() SetGlobal2Int("pr_fps", (P.PlayersFPS()) or 0) end)
+
 -- ------------------------------------------------------------------ the message
 
 local function T(k, a) return P.LText(P.Setting("webhook_lang"), k, a) end
@@ -78,37 +96,43 @@ local function span(sec)
 end
 
 local function gauge(n, max)
-	local full = math.Clamp(math.floor(n / math.max(1, max) * 10 + 0.5), n > 0 and 1 or 0, 10)
-	return string.rep("▰", full) .. string.rep("▱", 10 - full)
+	local full = math.Clamp(math.floor(n / math.max(1, max) * 16 + 0.5), n > 0 and 1 or 0, 16)
+	return string.rep("▰", full) .. string.rep("▱", 16 - full)
 end
 
--- names in one field: at most 1000 characters, "+N" for the rest
-local function nameList(list)
-	local out, len = {}, 0
-	for i, line in ipairs(list) do
-		if len + #line > 940 then out[#out + 1] = "+" .. (#list - i + 1) break end
-		out[#out + 1] = line
-		len = len + #line + 3
+-- names in up to three columns, so a full server stays readable
+local function columns(e, title, list)
+	local per = math.max(5, math.ceil(math.min(#list, 45) / 3))
+	local cols = math.min(3, math.ceil(math.min(#list, 45) / per))
+	for c = 1, cols do
+		local part = {}
+		for i = (c - 1) * per + 1, math.min(#list, c * per, 45) do part[#part + 1] = list[i] end
+		if c == cols and #list > 45 then part[#part + 1] = "*+" .. (#list - 45) .. "*" end
+		e.fields[#e.fields + 1] = { name = c == 1 and title or "\226\128\139", value = P.Str(table.concat(part, "\n"), 1000), inline = true }
 	end
-	return table.concat(out, " · ")
 end
 
 function P.StatusEmbed(left, offline)
 	local humans = {}
 	for _, p in ipairs(player.GetHumans()) do if p ~= left then humans[#humans + 1] = p end end
 	local max = game.MaxPlayers()
-	local ping, staff, names = 0, {}, {}
+	local ping, staff, others = 0, {}, {}
+	table.sort(humans, function(a, b) return a:Nick():lower() < b:Nick():lower() end)
 	for _, p in ipairs(humans) do
 		ping = ping + p:Ping()
-		local r = P.RankOf(p)
-		if P.IsStaff(p) then staff[#staff + 1] = "**" .. esc(p:Nick()) .. "** (" .. esc(r and (r.display or r.name) or p:GetUserGroup()) .. ")" end
-		names[#names + 1] = esc(p:Nick())
+		local mins = math.floor(p:TimeConnected() / 60)
+		local line = "`" .. string.format("%4s", mins >= 60 and (math.floor(mins / 60) .. "h") or (mins .. "m")) .. "` " .. esc(P.Str(p:Nick(), 32))
+		if P.IsStaff(p) then
+			local r = P.RankOf(p)
+			staff[#staff + 1] = line .. "  *" .. esc(r and (r.display or r.name) or p:GetUserGroup()) .. "*"
+		else others[#others + 1] = line end
 	end
-	table.sort(names, function(a, b) return a:lower() < b:lower() end)
 	ping = #humans > 0 and math.Round(ping / #humans) or 0
 	local fps, want = P.ServerRate()
 	local fl = fps >= want * 0.95 and 0 or fps >= want * 0.75 and 1 or 2
 	local pl = ping <= 80 and 0 or ping <= 150 and 1 or 2
+	local cfps = P.PlayersFPS(left)
+	local cl = cfps and (cfps >= 60 and 0 or cfps >= 35 and 1 or 2)
 	local worst = offline and 2 or math.max(fl, #humans > 0 and pl or 0)
 	local d = dayStats()
 	local now = os.time()
@@ -119,25 +143,26 @@ function P.StatusEmbed(left, offline)
 		footer = { text = T("ws_footer") }, fields = {},
 	}
 	if offline then
-		e.description = "🔴 **" .. T("ws_offline") .. "**\n" .. T("ws_since", { V = "<t:" .. now .. ":R>" })
+		e.description = "🔴  **" .. T("ws_offline") .. "**\n" .. T("ws_since", { V = "<t:" .. now .. ":R>" })
 		return e
 	end
 	local state = fl == 0 and "ws_ok" or fl == 1 and "ws_slow" or "ws_bad"
-	e.description = DOT[fl] .. " **" .. T(state) .. "**\n" .. T("ws_updated", { V = "<t:" .. now .. ":R>" })
-	local function field(k, v, wide) e.fields[#e.fields + 1] = { name = T(k), value = v ~= "" and v or "-", inline = not wide } end
-	field("ws_players", "**" .. #humans .. "** / " .. max .. "\n" .. gauge(#humans, max))
-	field("ws_staff", "**" .. #staff .. "** " .. T("ws_online"))
-	field("ws_map", "`" .. game.GetMap() .. "`\n" .. esc((GAMEMODE and GAMEMODE.Name) or engine.ActiveGamemode()))
-	field("ws_fps", DOT[fl] .. " **" .. math.Round(fps) .. "** / " .. math.Round(want) .. "\n" .. T("ws_q" .. fl))
-	field("ws_ping", #humans > 0 and (DOT[pl] .. " **" .. ping .. " ms**\n" .. T("ws_q" .. pl)) or "-")
-	field("ws_up", "**" .. span(SysTime()) .. "**\n" .. T("ws_maptime", { V = span(CurTime()) }))
-	field("ws_today", T("ws_today_v", { V = d.peak or 0, V2 = d.n or 0 }))
+	local function field(icon, k, v, wide) e.fields[#e.fields + 1] = { name = icon .. "  " .. T(k), value = v ~= "" and v or "-", inline = not wide } end
+	-- on top, what people look for first: is it up, and how full
+	e.description = DOT[fl] .. "  **" .. T(state) .. "**  ·  " .. T("ws_updated", { V = "<t:" .. now .. ":R>" })
+		.. "\n\n" .. gauge(#humans, max) .. "  **" .. #humans .. "** / " .. max .. " " .. T("ws_players"):lower()
+	-- three lines of three
+	field("🗺️", "ws_map", "`" .. game.GetMap() .. "`\n" .. esc((GAMEMODE and GAMEMODE.Name) or engine.ActiveGamemode()))
+	field("⏱️", "ws_up", "<t:" .. math.floor(now - SysTime()) .. ":R>\n" .. T("ws_maptime", { V = span(CurTime()) }))
+	field("📈", "ws_today", T("ws_today_v", { V = d.peak or 0, V2 = d.n or 0 }))
+	field("🎮", "ws_pfps", cfps and (DOT[cl] .. " **" .. cfps .. " FPS**\n" .. T("ws_q" .. cl)) or T("ws_measuring"))
+	field("📶", "ws_ping", #humans > 0 and (DOT[pl] .. " **" .. ping .. " ms**\n" .. T("ws_q" .. pl)) or "-")
 	local open = P.OpenReportCount and P.OpenReportCount()
-	if open then field("ws_reports", (open > 0 and "**" .. open .. "**" or "0")) end
+	field("🛡️", "ws_staff", "**" .. #staff .. "** " .. T("ws_online") .. (open and "\n" .. (open > 0 and "🚩 " or "") .. T("ws_reports_n", { V = open }) or ""))
+	if #staff > 0 then field("🛡️", "ws_staffnow", P.Str(table.concat(staff, "\n"), 1000), true) end
+	if P.Setting("webhook_status_list") and #others > 0 then columns(e, "👥  " .. T("ws_list"), others) end
 	local ip = game.GetIPAddress and game.GetIPAddress() or ""
-	if P.Setting("webhook_status_ip") and ip ~= "" and not ip:find("^0%.0%.0%.0") and not ip:find("^loopback") then field("ws_connect", "`connect " .. ip .. "`") end
-	if #staff > 0 then field("ws_staffnow", nameList(staff), true) end
-	if P.Setting("webhook_status_list") and #names > 0 then field("ws_list", nameList(names), true) end
+	if P.Setting("webhook_status_ip") and ip ~= "" and not ip:find("^0%.0%.0%.0") and not ip:find("^loopback") then field("🔌", "ws_connect", "```\nconnect " .. ip .. "\n```", true) end
 	return e
 end
 

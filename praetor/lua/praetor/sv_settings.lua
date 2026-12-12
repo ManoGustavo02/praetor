@@ -7,6 +7,7 @@ P.OwnerSettings = { rank_lock = true, rank_lock_max = true, equal_target = true,
 -- settings that never leave the server (players only learn if they are set)
 P.PrivateSettings = { webhook_url = true, webhook_relay = true }
 P.OwnerSettings.webhook_relay = true
+P.PrivateSettings.dc_token, P.OwnerSettings.dc_token, P.OwnerSettings.dc_app = true, true, true
 for _, ch in ipairs(P.DiscordChannels) do
 	P.OwnerSettings["webhook_url_" .. ch.id] = true
 	P.PrivateSettings["webhook_url_" .. ch.id] = true
@@ -29,6 +30,8 @@ P.SettingChoices = {
 	perm_announce = { all = true, staff = true, none = true },
 	ban_announce = { all = true, staff = true, none = true },
 	ban_try_announce = { all = true, staff = true, none = true },
+	ac_action = { remove = true, freeze = true },
+	ac_last = { freeze = true, remove = true },
 	event_force = { auto = true, christmas = true, newyear = true, carnival = true, easter = true, halloween = true, junina = true },
 }
 

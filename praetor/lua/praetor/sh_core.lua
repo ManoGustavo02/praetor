@@ -1,6 +1,14 @@
 -- Praetor: shared core (helpers, settings, small utilities)
 local P = Praetor
 
+-- if a file doesn't reach a player (a host that blocks downloads, a broken cache), the
+-- texts show as their keys instead of filling the game with errors; sh_lang.lua replaces these
+P.Lang = P.Lang or { en = {}, pt = {} }
+P.AddPhrases = P.AddPhrases or function() end
+P.LText = P.LText or function(_, key, _, fallback) return tostring(fallback or key) end
+P.L = P.L or function(key, _, fallback) return tostring(fallback or key) end
+P.CurrentLang = P.CurrentLang or function() return "en" end
+
 P.Settings = P.Settings or {}
 P.Hooks = P.Hooks or {}
 
@@ -147,13 +155,24 @@ P.Defaults = {
 	ban_announce      = "all",      -- chat line "X was banned by Y: reason": all / staff / none
 	ban_try_announce  = "all",      -- chat line "X tried to join but is banned": all / staff / none
 	-- anti-crash
+	-- signs of cheating: only alerts, never punishes (sv_cheats)
+	cheat_on          = true,
+	cheat_aim         = true,
+	cheat_trigger     = true,
+	cheat_wall        = true,
+	cheat_angles      = true,
+	cheat_hop         = true,
+	cheat_speed       = true,
+	cheat_lua         = true,
 	ac_enabled        = true,
 	ac_spawn_freeze   = true,       -- props spawned inside other props start frozen
 	ac_physenv        = true,       -- limit collision checks per tick (piles slow down instead of hanging)
 	ac_lag            = true,       -- server lag guard
 	ac_lag_ms         = 120,        -- average frame time that counts as lag (ms)
 	ac_min_awake      = 25,         -- props awake needed to blame the physics for the lag
-	ac_lag_remove     = false,      -- remove (instead of freeze) colliding props when lag keeps going
+	ac_action         = "remove",   -- the props of the player causing the lag: "remove" or "freeze"
+	ac_last           = "freeze",   -- if the lag goes on, every player prop: "freeze" (locked) or "remove"
+	ac_block_secs     = 30,         -- how long the culprit can't spawn after that (seconds, 0 = off)
 	ac_unfreeze       = true,       -- big contraptions unfreeze a few props per tick (refrozen if the server lags); piles of props stay frozen
 	ac_unfreeze_min   = 25,         -- frozen props in a contraption before that guard looks at it
 	ac_crazy          = true,       -- props with broken physics (NaN / absurd speed)
@@ -222,8 +241,13 @@ P.Defaults = {
 	webhook_report      = true,
 	webhook_rank        = true,
 	webhook_security    = true,
+	webhook_cheat       = true,
 	webhook_settings    = false,
-	webhook_chat        = false,
+	webhook_chat        = false,    -- live chat (sv_livechat)
+	dc_token            = "",       -- the owner's bot, to read that channel; never sent to players
+	dc_app              = "",       -- id of that bot, taken from the token (for the invite button)
+	dc_chat_in          = true,     -- what is written there shows in the game
+	dc_chat_images      = true,     -- with its pictures and GIFs
 	webhook_conn        = false,
 	webhook_kill        = false,
 	webhook_rp          = false,

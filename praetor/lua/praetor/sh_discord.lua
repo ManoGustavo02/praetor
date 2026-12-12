@@ -12,6 +12,7 @@ P.DiscordChannels = {
 	{ id = "cmd", icon = "terminal", cats = { "cmd" } },
 	{ id = "staff", icon = "crown", cats = { "rank", "settings" } },
 	{ id = "security", icon = "shield", cats = { "security" } },
+	{ id = "cheats", icon = "target", cats = { "cheat" } },
 	{ id = "chat", icon = "bubble", cats = { "chat" } },
 	{ id = "conn", icon = "door", cats = { "conn" } },
 	{ id = "game", icon = "skull", cats = { "kill", "rp", "money", "player", "round" } },

@@ -12,16 +12,17 @@ Praetor is a complete admin mod for Garry's Mod. It replaces SAM or ULX and ever
 [h2]Moderation[/h2]
 [list]
 [*][b]Ranks[/b] with inheritance and permissions you switch on or off with one click, each with its own colour and icon.
-[*][b]Over 90 commands[/b] by chat, menu or TAB. Or build your own with blocks, no code needed.
+[*][b]Over 90 commands[/b] by chat, menu or TAB. Or build your own with blocks.
 [*][b]Player history[/b]: warnings, bans, notes and linked accounts of every player, even offline.
 [*][b]Reports[/b] with a screenshot and a chat between the player and the staff member who takes it.
-[*][b]Logs[/b] of kills, damage, props, connections, DarkRP and TTT, sent to Discord with one webhook per subject, live server status and a weekly report.
+[*][b]Logs[/b] of kills, damage, props, connections, DarkRP and TTT, sent to Discord with live status, weekly report and a live chat both ways.
 [*][b]Staff tools[/b]: staff panel, support rooms (!sit), promotions by play time and a clean ESP for the staff.
 [/list]
 
 [h2]Server protection[/h2]
 [list]
-[*][b]Anti-crash[/b]: freezes the props causing lag, unfreezes big contraptions a little at a time and refuses the usual crash dupes.
+[*][b]Anti-crash[/b]: removes the props causing lag and refuses the usual crash dupes.
+[*][b]Cheat detector[/b] that tells the staff, with how sure it is.
 [*][b]E2 and Starfall[/b]: chips that use too much CPU are stopped, along with what they created.
 [*][b]Dupe and chip filter[/b]: dupes and chips with blocked words in the name are refused.
 [*][b]Restrictions[/b] of weapons, entities, NPCs, vehicles, props and tools per rank.
@@ -64,16 +65,17 @@ O Praetor é um admin mod completo para Garry's Mod. Substitui o SAM ou o ULX e 
 [h2]Moderação[/h2]
 [list]
 [*][b]Cargos[/b] com herança e permissões que você liga ou desliga com um clique, cada um com sua cor e ícone.
-[*][b]Mais de 90 comandos[/b] pelo chat, menu ou TAB. Ou monte os seus com blocos, sem programar.
+[*][b]Mais de 90 comandos[/b] pelo chat, menu ou TAB. Ou monte os seus com blocos.
 [*][b]Histórico do jogador[/b]: avisos, bans, anotações e contas ligadas de cada jogador, mesmo offline.
 [*][b]Denúncias[/b] com print e um chat entre o jogador e o staff que pegar o caso.
-[*][b]Logs[/b] de mortes, dano, props, conexões, DarkRP e TTT, enviados ao Discord com um webhook por assunto, status ao vivo do servidor e relatório semanal.
+[*][b]Logs[/b] de mortes, dano, props, conexões, DarkRP e TTT, enviados ao Discord com status ao vivo, relatório semanal e chat ao vivo nos dois sentidos.
 [*][b]Ferramentas da staff[/b]: painel, salas de atendimento (!sit), promoção por tempo de jogo e um ESP limpo para a staff.
 [/list]
 
 [h2]Proteção do servidor[/h2]
 [list]
-[*][b]Anti-crash[/b]: congela os props que causam lag, descongela construções grandes aos poucos e recusa as dupes de crash conhecidas.
+[*][b]Anti-crash[/b]: apaga os props que causam lag e recusa as dupes de crash conhecidas.
+[*][b]Detector de cheats[/b] que avisa a staff, com o grau de certeza.
 [*][b]E2 e Starfall[/b]: chips que usam CPU demais são parados, junto com o que eles criaram.
 [*][b]Filtro de dupes e chips[/b]: dupes e chips com palavras bloqueadas no nome são recusados.
 [*][b]Restrições[/b] de armas, entidades, NPCs, veículos, props e ferramentas por cargo.

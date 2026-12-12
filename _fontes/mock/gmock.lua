@@ -314,7 +314,7 @@ PL.IsEnt = true
 local function ret(v) return function() return v end end
 for k, v in pairs({ IsValid = true, IsPlayer = true, IsWorld = false, IsNPC = false, IsAdmin = false, IsSuperAdmin = false, GetMaxHealth = 100, GetMaxArmor = 100,
 	GetModel = "models/player/kleiner.mdl", GetSkin = 0, GetNumBodyGroups = 0, VoiceVolume = 0.3, GetVoiceVolumeScale = 1, InVehicle = false, GetMoveType = 2, IsTyping = false,
-	TimeConnected = 100, PacketLoss = 0, KeyDown = false, GetClass = "player", GetObserverMode = 0, IsDormant = false, GetNoDraw = false, ShouldDrawLocalPlayer = false, Crouching = false, GetBodygroup = 0 }) do PL[k] = ret(v) end
+	TimeConnected = 100, PacketLoss = 0, KeyDown = false, GetClass = "player", GetObserverMode = 0, IsDormant = false, GetNoDraw = false, IsOnFire = false, ShouldDrawLocalPlayer = false, Crouching = false, GetBodygroup = 0 }) do PL[k] = ret(v) end
 for _, k in ipairs({ "SetVoiceVolumeScale", "SetMuted", "ShowProfile", "ConCommand", "LookupBone" }) do PL[k] = nop end
 function PL:IsBot() return self.bot or false end
 function PL:Nick() return self.nick end

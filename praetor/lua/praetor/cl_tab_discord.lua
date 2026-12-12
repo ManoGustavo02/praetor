@@ -11,7 +11,7 @@ local function send(k, v)
 	P.Settings[k] = v -- shown at once; the server confirms with a sync
 	P.Request("settings_set", { v = { [k] = v } })
 end
-local function urlKey(id) return id == "main" and "webhook_url" or id == "relay" and "webhook_relay" or ("webhook_url_" .. id) end
+local function urlKey(id) return id == "main" and "webhook_url" or id == "relay" and "webhook_relay" or id == "bot" and "dc_token" or ("webhook_url_" .. id) end
 local function isSet(id) return (P.Setting(urlKey(id)) or "") ~= "" end
 
 -- ------------------------------------------------------------------ pieces
@@ -56,7 +56,10 @@ local function linkRow(parent, id, hint, owner)
 	e.OnLoseFocus = function(s) commit() hook.Call("OnTextEntryLoseFocus", nil, s) end
 	local test = UI.Button(row, P.L(id == "main" and "dc_test_all" or "dc_test"), id == "main" and "primary" or "ghost", "send", function()
 		commit()
-		timer.Simple(0.4, function() P.Request("webhook_test", (id ~= "main" and id ~= "relay") and { ch = id } or {}) end)
+		timer.Simple(0.4, function()
+			if id == "bot" then P.Request("dc_chat_test", {}) return end
+			P.Request("webhook_test", (id ~= "main" and id ~= "relay") and { ch = id } or {})
+		end)
 	end)
 	test:SetFont("Praetor.SmallB")
 	test:SizeToLabel(S(12))
@@ -100,6 +103,7 @@ local function cardHead(id, icon, w, on)
 	UI.Icon(icon, S(14) + (S(40) - 24) / 2, S(14) + (S(40) - 24) / 2, 24)
 	local chip, col
 	if on == false then chip, col = "dc_off", C.dim
+	elseif id == "bot" then chip, col = isSet("bot") and "dc_on" or "dc_bot_none", isSet("bot") and C.laurel or C.dim
 	elseif id ~= "main" and isSet(id) then chip, col = "dc_own", C.laurel
 	elseif isSet("main") then chip, col = id == "main" and "dc_on" or "dc_uses_main", id == "main" and C.laurel or C.bronzeL
 	else chip, col = "dc_none", C.dim end
@@ -129,7 +133,7 @@ end
 local function card(parent, id, icon, controls, owner, extra)
 	local c = vgui.Create("DPanel", parent)
 	c.controls = controls(c) or {}
-	c.link = linkRow(c, id, id == "main" and "dc_paste" or "dc_paste_own", owner)
+	c.link = linkRow(c, id, id == "main" and "dc_paste" or id == "bot" and "dc_bot_paste" or "dc_paste_own", owner)
 	c.Paint = function(s, w, h)
 		UI.Comic(0, 0, w - S(4), h - S(4), S(14), C.panel, C.line, S(4))
 		cardHead(id, icon, w - S(4), extra and extra.on and extra.on())
@@ -182,26 +186,27 @@ end
 
 -- ------------------------------------------------------------------ relay
 
--- what the owner pastes in a free Cloudflare Worker: it only passes webhook messages on
+-- what the owner pastes in a free Cloudflare Worker: it only passes on webhook messages and
+-- the reading of the live chat channel
 local RELAY_CODE = [[
-// Praetor relay: passes webhook messages from your GMod server on to Discord.
+// Praetor relay 2: passes messages between your GMod server and Discord.
+const WEBHOOK = /^\/api\/webhooks\/\d+\/[\w-]+(\/messages\/\d+)?$/;
+const CHANNEL = /^\/api\/v10\/channels\/\d+\/messages$/;
 export default {
   async fetch(request) {
     const url = new URL(request.url);
-    if (request.method === "GET") return new Response("Praetor relay is running.");
-    if (!["POST", "PATCH"].includes(request.method) || !/^\/api\/webhooks\/\d+\/[\w-]+(\/messages\/\d+)?$/.test(url.pathname)) {
-      return new Response("Not found", { status: 404 });
-    }
+    const read = request.method === "GET";
+    const ok = (WEBHOOK.test(url.pathname) && ["GET", "POST", "PATCH"].includes(request.method)) || (CHANNEL.test(url.pathname) && read);
+    if (!ok) return read && url.pathname === "/" ? new Response("Praetor relay is running.") : new Response("Not found", { status: 404 });
     const query = new URLSearchParams();
-    for (const key of ["thread_id", "wait"]) if (url.searchParams.has(key)) query.set(key, url.searchParams.get(key));
+    for (const key of ["thread_id", "wait", "limit", "after"]) if (url.searchParams.has(key)) query.set(key, url.searchParams.get(key));
     const tail = query.toString() ? "?" + query.toString() : "";
-    const answer = await fetch("https://discord.com" + url.pathname + tail, {
-      method: request.method,
-      headers: { "Content-Type": "application/json", "User-Agent": "Praetor-Relay/1.0" },
-      body: await request.text(),
-    });
-    const headers = new Headers({ "Content-Type": answer.headers.get("Content-Type") || "text/plain" });
-    return new Response(answer.status === 204 ? null : await answer.text(), { status: answer.status, headers });
+    const headers = { "User-Agent": "Praetor-Relay/2.0" };
+    if (!read) headers["Content-Type"] = "application/json";
+    if (CHANNEL.test(url.pathname)) headers["Authorization"] = request.headers.get("Authorization") || "";
+    const answer = await fetch("https://discord.com" + url.pathname + tail, { method: request.method, headers, body: read ? undefined : await request.text() });
+    const back = new Headers({ "Content-Type": answer.headers.get("Content-Type") || "text/plain" });
+    return new Response(answer.status === 204 ? null : await answer.text(), { status: answer.status, headers: back });
   },
 };
 ]]
@@ -264,15 +269,23 @@ local function preview(parent)
 			names[#names + 1] = UI.PlainName(pl:Nick())
 		end
 		ping = n > 0 and math.Round(ping / n) or 0
-		local want = math.Round(1 / engine.TickInterval())
-		local rate = math.Round(GetGlobal2Float("pr_rate", want))
+		local pf = GetGlobal2Int("pr_fps", 0)
 		local dot = Color(84, 204, 138)
 		UI.Round(tx, ty + S(4), S(9), S(9), S(4), dot)
 		UI.Text(UI.Fit(P.L("ws_ok"), "Praetor.SmallB", iw - S(16)), "Praetor.SmallB", tx + S(15), ty, Color(219, 222, 225))
+		ty = ty + UI.FontH("Praetor.SmallB") + S(6)
+		-- the bar of how full it is
+		local frac = math.Clamp(n / math.max(1, game.MaxPlayers()), 0, 1)
+		local count = n .. " / " .. game.MaxPlayers()
+		surface.SetFont("Praetor.SmallB")
+		local bw = iw - surface.GetTextSize(count) - S(10)
+		UI.Round(tx, ty + S(5), bw, S(8), S(4), Color(70, 72, 79))
+		if frac > 0 then UI.Round(tx, ty + S(5), math.max(S(8), bw * frac), S(8), S(4), color_white) end
+		UI.Text(count, "Praetor.SmallB", tx + bw + S(10), ty, color_white)
 		ty = ty + UI.FontH("Praetor.SmallB") + S(8)
 		local fields = {
-			{ "ws_players", n .. " / " .. game.MaxPlayers() }, { "ws_staff", staff .. " " .. P.L("ws_online") }, { "ws_map", game.GetMap() },
-			{ "ws_fps", rate .. " / " .. want }, { "ws_ping", ping .. " ms" }, { "ws_up", "3h 12m" },
+			{ "ws_map", game.GetMap() }, { "ws_up", "3h 12m" }, { "ws_staff", staff .. " " .. P.L("ws_online") },
+			{ "ws_pfps", pf > 0 and (pf .. " FPS") or "-" }, { "ws_ping", ping .. " ms" }, { "ws_today", tostring(GetGlobal2Int("pr_peak", n)) },
 		}
 		local cw = math.floor(iw / 3)
 		local th, sh = UI.FontH("Praetor.Tiny"), UI.FontH("Praetor.Small")
@@ -368,6 +381,33 @@ P.AddTab("discord", {
 		})
 		wide(status)
 
+		-- the live chat: the link of the channel, and the bot that reads what is written there
+		local chat = card(sc, "chat", "bubble", function(c)
+			return {
+				pill(c, P.L("dc_on"), function() return P.Setting("webhook_chat") == true end, function(v) send("webhook_chat", v) end),
+				pill(c, P.L("dc_chat_in"), function() return P.Setting("dc_chat_in") == true end, function(v) send("dc_chat_in", v) end),
+				pill(c, P.L("dc_chat_images"), function() return P.Setting("dc_chat_images") == true end, function(v) send("dc_chat_images", v) end),
+			}
+		end, owner, { on = function() return P.Setting("webhook_chat") == true end })
+		wide(chat)
+		local bot = card(sc, "bot", "npc", function(c)
+			local make = UI.Button(c, P.L("dc_bot_make"), "ghost", "link", function() gui.OpenURL("https://discord.com/developers/applications") end)
+			local inv = UI.Button(c, P.L("dc_bot_invite"), "ghost", "user", function()
+				local id = P.Setting("dc_app") or ""
+				if id == "" then P.Toast(P.L("dc_bot"), P.L("err_dc_notoken"), "warn", 5) return end
+				-- only what it needs: see the channel and read what was written
+				gui.OpenURL("https://discord.com/oauth2/authorize?client_id=" .. id .. "&scope=bot&permissions=66560")
+			end)
+			for _, b in ipairs({ make, inv }) do
+				b:SetFont("Praetor.SmallB")
+				b:SetTall(S(28))
+				b:SizeToLabel(S(12))
+				b:SetEnabled(owner)
+			end
+			return { make, inv }
+		end, owner)
+		wide(bot)
+
 		-- the subjects, two by two; both cards of a line get the same height
 		local grid = vgui.Create("DPanel", sc)
 		grid:Dock(TOP)
@@ -395,7 +435,7 @@ P.AddTab("discord", {
 					now:SetEnabled(owner)
 					return { pill(c, P.L("dc_on"), function() return P.Setting("webhook_weekly") end, function(v) send("webhook_weekly", v) end), day, numberCtl(c, P.L("dc_hour"), "webhook_weekly_hour", 0, 23), now }
 				end, owner, { on = function() return P.Setting("webhook_weekly") == true end })
-			elseif ch.cats then
+			elseif ch.cats and ch.id ~= "chat" then
 				cards[#cards + 1] = card(grid, ch.id, ch.icon, function(c)
 					local out = {}
 					for _, cat in ipairs(ch.cats) do
