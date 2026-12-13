@@ -161,8 +161,9 @@ P.AddTab("wiki", {
 	build = function(panel, data)
 		local list = P.Wiki or {}
 		local cur = list[1]
-		if data and data.article then
-			for _, a in ipairs(list) do if a.id == data.article then cur = a end end
+		local want = data and data.article or P.WikiLast
+		if want then
+			for _, a in ipairs(list) do if a.id == want then cur = a end end
 		end
 
 		-- ---------------------------------------------------------- left: articles
@@ -201,6 +202,7 @@ P.AddTab("wiki", {
 			rsc:SetAlpha(0)
 			rsc:AlphaTo(255, 0.16)
 			cur = a
+			P.WikiLast = a.id
 			page:InvalidateLayout(true)
 			if rsc.GetVBar then rsc:GetVBar():SetScroll(0) end
 		end

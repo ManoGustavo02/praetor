@@ -1,5 +1,5 @@
 Praetor Admin System - Admin Mod, Logs, Scoreboard & AutoMod (ULX / SAM Alternative)
-Versão / Version: 2.0.0
+Versão / Version: 2.0.1
 Autor / Author: Mano Gustavo
 
 Instalação / Install

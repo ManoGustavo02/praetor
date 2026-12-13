@@ -100,14 +100,15 @@ function UI.Round(x, y, w, h, r, fill, border, bw)
 		draw.RoundedBox(r, x, y, w, h, border)
 		draw.RoundedBox(math.max(0, r - t), x + t, y + t, w - t * 2, h - t * 2, fill)
 	else
-		-- see-through fill: the border is a ring of quads so it doesn't show through
-		draw.RoundedBox(math.max(0, r - t), x + t, y + t, w - t * 2, h - t * 2, fill)
+		-- see-through fill: the border is a ring of quads so it doesn't show through. The fill
+		-- goes one pixel under it: side by side, the corners let the background through
+		local u = border.a >= 200 and t - 1 or t
+		draw.RoundedBox(math.max(0, r - u), x + u, y + u, w - u * 2, h - u * 2, fill)
 		UI.Ring(x, y, w, h, r, t, border)
 	end
 end
 
 -- outline of a rounded box (thickness t) drawn as quads along the edge
-local SEG = 6
 local ringPoly = {}
 for i = 1, 4 do ringPoly[i] = { x = 0, y = 0 } end
 local function quad(ax, ay, bx, by, cx, cy, dx, dy)
@@ -121,6 +122,7 @@ function UI.Ring(x, y, w, h, r, t, col)
 	surface.SetDrawColor(col)
 	draw.NoTexture()
 	r = math.max(r, t)
+	local SEG = math.Clamp(math.ceil(r / 2), 6, 24)
 	-- straight edges
 	surface.DrawRect(x + r, y, w - r * 2, t)
 	surface.DrawRect(x + r, y + h - t, w - r * 2, t)
@@ -146,29 +148,68 @@ function UI.Shadow(x, y, w, h, r, off, a)
 	draw.RoundedBox(math.max(0, math.floor(math.min(r or 0, h / 2, w / 2))), math.floor(x + off), math.floor(y + off), math.floor(w), math.floor(h), Color(C.ink.r, C.ink.g, C.ink.b, a or 200))
 end
 
--- a comic card: hard shadow + fill + thick border
--- (a see-through card would show its own shadow through it, darker everywhere
--- except a light band on the top and left; the stencil keeps the shadow outside)
-function UI.Comic(x, y, w, h, r, fill, border, off, a)
-	if fill and fill.a and fill.a < 250 then
-		render.ClearStencil()
-		render.SetStencilEnable(true)
-		render.SetStencilWriteMask(255)
-		render.SetStencilTestMask(255)
-		render.SetStencilReferenceValue(1)
-		render.SetStencilFailOperation(STENCIL_KEEP)
-		render.SetStencilZFailOperation(STENCIL_KEEP)
-		render.SetStencilPassOperation(STENCIL_REPLACE)
-		render.SetStencilCompareFunction(STENCIL_ALWAYS)
-		draw.RoundedBox(math.max(0, math.floor(math.min(r or 0, h / 2, w / 2))), math.floor(x), math.floor(y), math.floor(w), math.floor(h), Color(0, 0, 0, 1))
-		render.SetStencilPassOperation(STENCIL_KEEP)
-		render.SetStencilCompareFunction(STENCIL_NOTEQUAL)
-		UI.Shadow(x, y, w, h, r, off, a)
-		render.SetStencilEnable(false)
-	else
-		UI.Shadow(x, y, w, h, r, off, a)
+-- the points of a rounded rectangle, clockwise (u, v = the part of a picture, 0 - 1)
+local function roundPts(x, y, w, h, r, u1, v1, u2, v2)
+	local pts = {}
+	r = math.max(0, math.min(r, w / 2, h / 2))
+	local n = math.Clamp(math.ceil(r / 2), 3, 24)
+	for _, c in ipairs({ { x + r, y + r, 180 }, { x + w - r, y + r, 270 }, { x + w - r, y + h - r, 0 }, { x + r, y + h - r, 90 } }) do
+		for i = 0, n do
+			local a = math.rad(c[3] + 90 * i / n)
+			local px, py = c[1] + math.cos(a) * r, c[2] + math.sin(a) * r
+			pts[#pts + 1] = { x = px, y = py, u = u1 and u1 + (u2 - u1) * (px - x) / w, v = v1 and v1 + (v2 - v1) * (py - y) / h }
+		end
 	end
-	UI.Round(x, y, w, h, r, fill, border)
+	return pts
+end
+
+-- a picture with round corners that fills the whole box: what doesn't fit its shape is cut
+-- from the sides, never stretched
+function UI.RoundPic(mat, x, y, w, h, r, a)
+	x, y, w, h = math.floor(x), math.floor(y), math.floor(w), math.floor(h)
+	local mw, mh = math.max(1, mat:Width()), math.max(1, mat:Height())
+	local u, v = 0, 0
+	if mw / mh > w / h then u = (1 - (w / h) / (mw / mh)) / 2 else v = (1 - (mw / mh) / (w / h)) / 2 end
+	surface.SetMaterial(mat)
+	surface.SetDrawColor(255, 255, 255, a or 255)
+	surface.DrawPoly(roundPts(x, y, w, h, r, u, v, 1 - u, 1 - v))
+end
+
+-- a comic card: hard shadow + fill + thick border
+-- A see-through card would show its own shadow through it, so the shadow and the border are
+-- only drawn outside the inner shape, and the fill only inside it. The inner shape is a
+-- polygon: the corners of draw.RoundedBox are squares with a picture, and the stencil took
+-- the whole square (a piece of the shadow was missing in each corner).
+function UI.Comic(x, y, w, h, r, fill, border, off, a)
+	if not (fill and fill.a and fill.a < 250 and border) then
+		UI.Shadow(x, y, w, h, r, off, a)
+		UI.Round(x, y, w, h, r, fill, border)
+		return
+	end
+	x, y, w, h = math.floor(x), math.floor(y), math.floor(w), math.floor(h)
+	local t = UI.BW()
+	if w <= t * 2 or h <= t * 2 then return end
+	r = math.max(0, math.floor(math.min(r or 0, h / 2, w / 2)))
+	render.ClearStencil()
+	render.SetStencilEnable(true)
+	render.SetStencilWriteMask(255)
+	render.SetStencilTestMask(255)
+	render.SetStencilReferenceValue(1)
+	render.SetStencilFailOperation(STENCIL_KEEP)
+	render.SetStencilZFailOperation(STENCIL_KEEP)
+	render.SetStencilPassOperation(STENCIL_REPLACE)
+	render.SetStencilCompareFunction(STENCIL_ALWAYS)
+	draw.NoTexture()
+	surface.SetDrawColor(0, 0, 0, 1)
+	surface.DrawPoly(roundPts(x + t, y + t, w - t * 2, h - t * 2, math.max(0, r - t)))
+	render.SetStencilPassOperation(STENCIL_KEEP)
+	render.SetStencilCompareFunction(STENCIL_NOTEQUAL)
+	UI.Shadow(x, y, w, h, r, off, a)
+	draw.RoundedBox(r, x, y, w, h, solid(border))
+	render.SetStencilCompareFunction(STENCIL_EQUAL)
+	surface.SetDrawColor(fill)
+	surface.DrawRect(x + t, y + t, w - t * 2, h - t * 2)
+	render.SetStencilEnable(false)
 end
 
 -- 1.0 used cut corners; everything that called it now gets soft rounded corners
@@ -204,9 +245,10 @@ function UI.Backdrop(w, h, amount)
 		render.UpdateScreenEffectTexture()
 		surface.DrawTexturedRect(0, 0, w, h)
 	end
-	surface.SetDrawColor(9, 7, 17, 165)
+	-- the game mixes colours in a brighter way than a picture editor: it needs a strong dark
+	surface.SetDrawColor(9, 7, 17, 212)
 	surface.DrawRect(0, 0, w, h)
-	surface.SetDrawColor(6, 4, 12, 150)
+	surface.SetDrawColor(6, 4, 12, 200)
 	surface.SetMaterial(gradUp)
 	surface.DrawTexturedRect(0, 0, w, h * 0.3)
 	surface.SetMaterial(gradDown)

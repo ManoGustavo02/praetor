@@ -2,9 +2,10 @@
 -- cartoon style of the loading screen. The pictures are in materials/praetor/events
 -- (made by _fontes/eventos.py).
 --   UI.EventSky(store, ev, x, y, w, h, n, a)   things that move: snow, confetti, bats...
+--   UI.EventScene(store, ev, w, h, margin)     the same for a whole screen (Halloween has its own)
 --   UI.EventString(store, ev, x, y, w, k, a)   stands on the top edge of a window (y = the edge):
 --                                              posts with a string of lights, flags, pumpkins...
---   UI.EventPic(ev, x, y, size, tight)                a sticker on a picture whose corner is at x, y
+--   UI.EventPic(ev, x, y, size)                a sticker on a picture whose corner is at x, y
 -- A player can turn them off only for themself (praetor_events 0).
 local P = Praetor
 local UI = P.UI
@@ -132,6 +133,106 @@ function UI.EventSky(store, ev, x, y, w, h, n, a)
 			end
 		end
 	end
+end
+
+-- ------------------------------------------------------------------ a whole scene (the TAB with no window)
+
+-- Halloween has the whole screen there: a moon, bats of many sizes (the far ones small and
+-- slow), a flock that crosses the screen now and then, fog on the floor, ghosts that go up, and
+-- in the corners webs, a spider and two pumpkins. Everything big stays in the margins
+-- (`margin` = the empty space at each side of the list), so nothing covers what is written.
+-- store.moon = { x, y, size }: the empty place the caller found for it.
+local function halloweenScene(st, w, h, margin)
+	local S = P.S(100) / 100
+	local now = RealTime()
+	if not st.bats then
+		st.bats, st.ghosts, st.fog, st.at, st.t = {}, {}, {}, now, now
+		for i = 1, 30 do
+			-- 0 = far, 1 = close; most of them are far
+			local d = rand(0, 1) ^ 2.2
+			st.bats[i] = { d = d, dir = math.random(2) == 1 and 1 or -1, x = rand(0, w), y = rand(h * 0.04, h * 0.86), s = rand(0, 6.28) }
+		end
+		table.sort(st.bats, function(a, b) return a.d < b.d end)
+		for i = 1, 5 do st.ghosts[i] = { x = rand(0.04, 0.96), t = rand(0, 1), v = rand(0.05, 0.085), sz = rand(44, 76), s = rand(0, 6.28) } end
+		for i = 1, 14 do st.fog[i] = { x = rand(0, 1), v = rand(0.006, 0.016) * (i % 2 == 0 and 1 or -1), sz = rand(420, 760), y = rand(0.15, 0.6), s = rand(0, 6.28), c = i % 4 == 0 and Color(255, 138, 42) or Color(150, 110, 255) } end
+	end
+	local dt = math.Clamp(now - st.t, 0, 0.1)
+	st.t = now
+	local age = now - st.at
+	local a = math.Clamp(age / 0.4, 0, 1)
+
+	local m = st.moon
+	if m then
+		spr("glow", m[1], m[2], m[3] * (3.1 + 0.12 * sin(now * 0.8)), m[3] * (3.1 + 0.12 * sin(now * 0.8)), 0, Color(255, 214, 130), 0.34 * a)
+		spr("moon", m[1], m[2], m[3], m[3], 8, WHITE, a)
+	end
+	-- fog, slow, along the floor
+	for _, q in ipairs(st.fog) do
+		q.x = (q.x + q.v * dt) % 1
+		local sz = q.sz * S
+		local k = math.Clamp(min(q.x, 1 - q.x) * 6, 0, 1)
+		spr("glow", -sz / 2 + q.x * (w + sz), h - q.y * 90 * S + sin(now * 0.4 + q.s) * 10 * S, sz, sz * 0.36, 0, q.c, 0.15 * k * a)
+	end
+	-- ghosts come out of the fog and fade on the way up
+	for _, q in ipairs(st.ghosts) do
+		q.t = q.t + q.v * dt
+		if q.t > 1 then q.t, q.x = 0, rand(0.04, 0.96) end
+		local k = math.Clamp(min(q.t * 5, (1 - q.t) * 2.2), 0, 1)
+		local lean = sin(now * 1.1 + q.s)
+		spr("ghost", q.x * w + lean * 22 * S, h - q.t * h * 0.75, q.sz * S, q.sz * S, lean * -7, WHITE, 0.34 * k * a)
+	end
+	local function bat(x, y, sz, seed, k)
+		local flap = 0.5 + 0.5 * sin(now * 9.5 + seed + 0.6 * sin(now * 9.5 + seed))
+		spr("bat", x, y - flap * sz * 0.07, sz * (0.66 + 0.34 * flap), sz * 0.5, sin(now * 1.3 + seed) * -8, WHITE, k)
+	end
+	for _, q in ipairs(st.bats) do
+		local sz = (20 + 74 * q.d) * S
+		q.x = q.x + q.dir * (30 + 110 * q.d) * S * dt
+		if q.x < -sz or q.x > w + sz then
+			q.x, q.dir, q.y = q.dir > 0 and w + sz or -sz, -q.dir, rand(h * 0.04, h * 0.86)
+		end
+		bat(q.x, q.y + sin(now * (1 + q.d * 0.6) + q.s) * (10 + 26 * q.d) * S, sz, q.s, (0.4 + 0.45 * q.d) * a)
+	end
+	-- the flock: as soon as it opens, and then every 12 seconds, each time from the other side
+	local turn = floor((age - 0.25) / 12)
+	local k = ((age - 0.25) % 12) / 3.2
+	if turn >= 0 and k < 1 then
+		local side = turn % 2 == 0
+		for i = 1, 18 do
+			local kk = k * 1.25 - (i % 6) * 0.045
+			if kk > 0 and kk < 1 then
+				local s = i * 2.39
+				local x = (side and kk or 1 - kk) * w * 1.2 - w * 0.1 + cos(s) * 90 * S
+				local y = h * (0.86 - 0.62 * kk) - sin(kk * 3.14) * h * 0.08 + sin(s * 1.7) * 110 * S + sin(now * 5 + s) * 8 * S
+				bat(x, y, (30 + (i * 37 % 46)) * S * (0.8 + 0.4 * kk), s, 0.85 * min(1, min(kk, 1 - kk) * 7) * a)
+			end
+		end
+	end
+	-- corners
+	if margin < 120 * S then return end
+	local web = min(170 * S, margin * 0.8)
+	spr("web", web / 2, web / 2, web, web, 0, WHITE, 0.3 * a)
+	spr("web", w - web / 2, web / 2, web, web, -90, WHITE, 0.3 * a)
+	-- a spider on its thread, going up and down
+	local sx = w - margin * 0.42
+	local sy = (150 + 46 * sin(now * 0.7)) * S * math.Clamp(age / 0.9, 0, 1)
+	surface.SetDrawColor(255, 255, 255, 110 * a)
+	surface.DrawRect(floor(sx), 0, 1, floor(sy))
+	spr("spider", sx, sy + 14 * S, 42 * S, 42 * S, sin(now * 1.4) * 6, WHITE, a)
+	-- pumpkins on the floor, with a candle inside
+	for i, q in ipairs({ { margin * 0.34, 92, 0 }, { margin * 0.74, 60, 2 }, { w - margin * 0.36, 78, 4 } }) do
+		local f = 0.6 + 0.22 * sin(now * 3.1 + q[3]) + 0.1 * sin(now * 7.7 + q[3] * 2)
+		local sz = q[2] * S
+		local y = h - 74 * S
+		spr("glow", q[1], y + sz * 0.02, sz * 1.5, sz * 0.36, 0, INK, 0.85 * a)
+		spr("glow", q[1], y - sz * 0.42, sz * 2.3, sz * 2.3, 0, LIGHTS[5], 0.4 * f * a)
+		hang("pic_halloween", q[1], y + sz * 0.14, sz, sz * (0.5 + 0.5 * UI.EaseBack(math.Clamp((age - 0.1 * i) / 0.45, 0, 1))), 0, WHITE, a, true)
+	end
+end
+
+function UI.EventScene(store, ev, w, h, margin)
+	if ev == "halloween" then return halloweenScene(store, w, h, margin) end
+	UI.EventSky(store, ev, 0, 0, w, h, 60, 0.5)
 end
 
 -- ------------------------------------------------------------------ what stands on the edge
@@ -262,18 +363,18 @@ local HAT = {
 	newyear = { 0.49, 0.80, 0.17, 0.13, 0.80, 38 },
 	junina = { 0.50, 0.70, 0.17, 0.12, 0.98, 27 },
 }
--- tight = there is an edge close to the picture: a smaller hat, a little more inside
-function UI.EventPic(ev, x, y, size, tight)
+function UI.EventHasHat(ev) return HAT[ev] ~= nil end
+function UI.EventPic(ev, x, y, size)
 	local d = HAT[ev]
 	if not d then
 		local sz = size * 0.66
 		spr("pic_" .. ev, x + size * 0.52 + sz / 2, y + size * 0.5 + sz / 2, sz, sz, sin(RealTime() * 1.4) * 3, WHITE, 1)
 		return
 	end
-	local sz, inn = size * d[5] * (tight and 0.8 or 1), tight and 0.05 or 0
+	local sz = size * d[5]
 	-- a slight sway, always around the brim: it never leaves the corner
 	local ang = d[6] + sin(RealTime() * 1.3) * 2
 	local r = math.rad(ang)
 	local dx, dy = (0.5 - d[1]) * sz, (0.5 - d[2]) * sz
-	spr("pic_" .. ev, x + size * (d[3] + inn) + dx * math.cos(r) + dy * math.sin(r), y + size * (d[4] + inn) - dx * math.sin(r) + dy * math.cos(r), sz, sz, ang, WHITE, 1)
+	spr("pic_" .. ev, x + size * d[3] + dx * math.cos(r) + dy * math.sin(r), y + size * d[4] - dx * math.sin(r) + dy * math.cos(r), sz, sz, ang, WHITE, 1)
 end

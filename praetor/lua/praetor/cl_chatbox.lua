@@ -1013,7 +1013,7 @@ local function build()
 		local k = math.min(1, (RealTime() - (CB.openAt or 0)) / 0.16)
 		w, h = w - OFF, h - OFF
 		local bw = UI.BW()
-		UI.Comic(0, 0, w, h, S(14), Color(C.bg.r, C.bg.g, C.bg.b, 196 * k), Color(C.lineL.r, C.lineL.g, C.lineL.b, 255 * k), OFF, 190 * k)
+		UI.Comic(0, 0, w, h, S(14), Color(C.bg.r, C.bg.g, C.bg.b, 228 * k), Color(C.lineL.r, C.lineL.g, C.lineL.b, 255 * k), OFF, 190 * k)
 		-- header strip with the channel tabs on the left
 		draw.RoundedBoxEx(S(12), bw, bw, w - bw * 2, S(40) - bw, Color(C.panel.r, C.panel.g, C.panel.b, 214 * k), true, true, false, false)
 		UI.Rect(bw, S(40), w - bw * 2, bw, Color(C.line.r, C.line.g, C.line.b, 255 * k))

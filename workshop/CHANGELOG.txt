@@ -1,3 +1,30 @@
+[h2]2.0.1[/h2]
+[b]English[/b]
+Visual fixes in the DarkRP HUD and in the TAB, and a Halloween made for the open TAB.
+[list]
+[*][b]DarkRP HUD[/b]: the corners of the boxes had a see-through piece, and the background mixed with what was written. The boxes are now solid, with clean corners.
+[*][b]Ammo box[/b]: long weapon names no longer go out of it: the box grows, then the letters get smaller. It also has a bar of the magazine and shows the secondary ammo, like the grenades of the SMG. Very big numbers of money, health and ammo fit too.
+[*][b]Search in the TAB[/b]: the text no longer goes under the magnifying glass, and there is an x to clear it. Clicking the search while holding TAB no longer closes the TAB.
+[*][b]Picture of the map[/b]: it fills its whole frame, with round corners, in both models.
+[*][b]Halloween in the open TAB[/b]: many more bats, of several sizes and with a flock that crosses the screen, plus a moon, ghosts, fog, pumpkins, webs and a spider.
+[*][b]Event hats[/b]: in the TAB with a window they are bigger and no longer cut or squeezed.
+[*][b]Easier to read[/b]: the open TAB, the window TAB and the chat have a darker background.
+[*][b]Menu[/b]: it opens on the page where you closed it, also after you join again.
+[/list]
+
+[b]Português[/b]
+Correções visuais no HUD do DarkRP e no TAB, e um Halloween feito para o TAB aberto.
+[list]
+[*][b]HUD do DarkRP[/b]: os cantos das caixas tinham um pedaço transparente, e o fundo se misturava com o que estava escrito. Agora as caixas são sólidas, com os cantos limpos.
+[*][b]Caixa de munição[/b]: nome de arma comprido não sai mais dela: a caixa cresce e, depois, a letra diminui. Ela também ganhou uma barra do pente e mostra a munição secundária, como as granadas da SMG. Números muito grandes de dinheiro, vida e munição também cabem.
+[*][b]Busca no TAB[/b]: o texto não fica mais embaixo da lupa, e tem um x para limpar. Clicar na busca segurando o TAB não fecha mais o TAB.
+[*][b]Foto do mapa[/b]: preenche a moldura inteira, com cantos redondos, nos dois modelos.
+[*][b]Halloween no TAB aberto[/b]: muito mais morcegos, de vários tamanhos e com uma revoada que cruza a tela, além de lua, fantasmas, névoa, abóboras, teias e uma aranha.
+[*][b]Chapéus dos eventos[/b]: no TAB com janela eles estão maiores e não ficam mais cortados nem espremidos.
+[*][b]Mais fácil de ler[/b]: o TAB aberto, o TAB com janela e o chat têm o fundo mais escuro.
+[*][b]Menu[/b]: abre na página em que você fechou, mesmo depois de entrar de novo no servidor.
+[/list]
+
 [h2]2.0.0[/h2]
 [b]English[/b]
 A second model of the TAB, a tidy support room where everyone arrives sitting, and speech bubbles over the head.

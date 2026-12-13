@@ -87,6 +87,13 @@ D = {
     "paper": (16, 16, '<rect x="2" y="2" width="12" height="12" rx="1.500" fill="#fff"/>'),
     "petal": (16, 16, '<path d="M2.500 12C2 6 6 2 13.500 2.500 14 9.500 9.500 14 2.500 12Z" fill="#fff"/>'),
     "bat": (64, 32, f'<path d="M32 12l-2.500-4.500-1.500 5C23 7 14 4 3 6c4 3 5.500 7 5.500 12 4-3 8-2.500 10.500 1 3-3 6.500-2.500 9 .5L32 27l4-7.500c2.500-3 6-3.500 9-.5 2.500-3.500 6.500-4 10.500-1 0-5 1.500-9 5.500-12-11-2-20 1-25 6.500l-1.500-5Z" fill="#7d5bc0" {S}/><circle cx="29.800" cy="14.500" r="1.200" fill="#ffd23f"/><circle cx="34.200" cy="14.500" r="1.200" fill="#ffd23f"/>'),
+    # ---------------------------------------------------------------- cena de Halloween do TAB aberto
+    "moon": (128, 128, f'''<circle cx="64" cy="64" r="56" fill="#ffe9ad" stroke="{INK}" stroke-width="4"/><path d="M64 8a56 56 0 0 1 0 112 66 66 0 0 0 0-112Z" fill="#f2cf7f"/>
+        <circle cx="43" cy="42" r="9" fill="#f2cf7f"/><circle cx="36" cy="76" r="13" fill="#f2cf7f"/><circle cx="66" cy="92" r="6" fill="#f2cf7f"/><circle cx="67" cy="58" r="5" fill="#f2cf7f"/><circle cx="88" cy="46" r="8" fill="#e3b964"/><circle cx="94" cy="80" r="6" fill="#e3b964"/>
+        <circle cx="64" cy="64" r="56" fill="none" stroke="{INK}" stroke-width="4"/>'''),
+    "web": (128, 128, '<g stroke="#fff" fill="none" stroke-linecap="round">' + "".join(f'<path d="M0 0L{x} {y}" stroke-width="2"/>' for x, y in ((126, 6), (112, 48), (84, 84), (48, 112), (6, 126))) + "".join(f'<path d="M{r} {r*.048:.1f}Q{r*.83:.1f} {r*.19:.1f} {r*.87:.1f} {r*.373:.1f} {r*.7:.1f} {r*.44:.1f} {r*.655:.1f} {r*.655:.1f} {r*.44:.1f} {r*.7:.1f} {r*.373:.1f} {r*.87:.1f} {r*.19:.1f} {r*.83:.1f} {r*.048:.1f} {r}" stroke-width="1.600"/>' for r in (32, 58, 86, 114)) + '</g>'),
+    "spider": (64, 64, f'''<g stroke="{INK}" stroke-width="3.400" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M22 32L11 23 6 31M21 38L8 36 4 45M22 44L11 49 10 58M42 32L53 23 58 31M43 38L56 36 60 45M42 44L53 49 54 58"/></g>
+        <circle cx="32" cy="22" r="9" fill="#5b3f94" stroke="{INK}" stroke-width="3"/><ellipse cx="32" cy="41" rx="14" ry="14.500" fill="#7d5bc0" stroke="{INK}" stroke-width="3"/><path d="M28 36l8 9M36 36l-8 9" stroke="#ff8a2a" stroke-width="3" stroke-linecap="round"/><circle cx="28.500" cy="20" r="2.600" fill="#fff"/><circle cx="35.500" cy="20" r="2.600" fill="#fff"/><circle cx="28.800" cy="20.500" r="1.200" fill="{INK}"/><circle cx="35.200" cy="20.500" r="1.200" fill="{INK}"/>'''),
     "cord": (16, 16, '<rect x="0" y="4" width="16" height="8" fill="#fff"/>'),
 }
 jobs = []

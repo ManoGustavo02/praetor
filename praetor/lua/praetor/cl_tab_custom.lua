@@ -334,18 +334,12 @@ local function editor(right, src, onSaved)
 		UI.Icon(d.icon, (w - isz) / 2, (h - isz) / 2, isz)
 	end
 	iconBtn.DoClick = function() UI.PickIcon(d.icon, function(n) d.icon = n end) end
-	local name = UI.Entry(row1, "", d.id)
-	name:Dock(LEFT)
-	name:SetWide(S(180))
-	name:DockMargin(S(8), 0, 0, 0)
+	local nameBox, name = UI.IconEntry(row1, P.L("cu_name_ph"), d.id, "!")
+	nameBox.noClear = true
+	nameBox:Dock(LEFT)
+	nameBox:SetWide(S(180))
+	nameBox:DockMargin(S(8), 0, 0, 0)
 	name:SetTooltip(P.L("cu_id"))
-	name.PerformLayout = function(s2) s2:SetTextInset(S(20), 0) end
-	name.PaintOver = function(s2, w, h)
-		UI.Text("!", "Praetor.BodyB", S(9), h / 2, C.bronzeL, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
-		if s2:GetText() == "" and not s2:HasFocus() then
-			UI.Text(P.L("cu_name_ph"), "Praetor.Body", S(20), h / 2, C.dim, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
-		end
-	end
 	name.OnChange = function(s2)
 		local v = s2:GetValue():lower():gsub("[^%w_]", "")
 		if v ~= s2:GetValue() then s2:SetValue(v) s2:SetCaretPos(#v) end

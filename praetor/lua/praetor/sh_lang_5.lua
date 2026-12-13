@@ -821,8 +821,6 @@ P.AddPhrases("en", {
 	sb_to_window = "Change to the model with a window (only for you)",
 	sb_selected = "Selected player",
 	sb_connected = "Players online",
-	sb_open_hint = "{V} online  ·  click a player for actions",
-	sb_open_hint2 = "{V} online  ·  click the player again to close the card",
 	sb_key_release = "let go to close",
 	sb_key_close = "to close",
 	sb_key_card = "to close the card",
@@ -843,11 +841,26 @@ P.AddPhrases("pt", {
 	sb_to_window = "Trocar para o modelo com janela (só para você)",
 	sb_selected = "Jogador selecionado",
 	sb_connected = "Jogadores conectados",
-	sb_open_hint = "{V} conectados  ·  clique num jogador para ver ações",
-	sb_open_hint2 = "{V} conectados  ·  clique de novo no jogador para fechar o card",
 	sb_key_release = "solte para fechar",
 	sb_key_close = "para fechar",
 	sb_key_card = "para fechar o card",
 })
 
 -- <<< 2.0.0
+
+-- >>> 2.0.1
+P.AddPhrases("en", {
+	sb_on_one = "1 online",
+	sb_on_many = "{V} online",
+	sb_do_pick = "click a player for actions",
+	sb_do_close = "click the player again to close the card",
+})
+
+P.AddPhrases("pt", {
+	sb_on_one = "1 conectado",
+	sb_on_many = "{V} conectados",
+	sb_do_pick = "clique num jogador para ver ações",
+	sb_do_close = "clique de novo no jogador para fechar o card",
+})
+
+-- <<< 2.0.1

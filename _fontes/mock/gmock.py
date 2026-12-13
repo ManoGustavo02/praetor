@@ -7,7 +7,14 @@ from lupa.luajit21 import LuaRuntime
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, "..", "..", "praetor")
 CUT = os.environ.get("GMOCK_CUT")
+import numpy as np
+LINEAR = not os.environ.get("GMOCK_SRGB")
+_c = np.arange(256) / 255.0
+LIN = np.where(_c <= .04045, _c / 12.92, ((_c + .055) / 1.055) ** 2.4).astype(np.float32)
+_l = np.arange(4096) / 4095.0
+GAM = (np.where(_l <= .0031308, _l * 12.92, 1.055 * _l ** (1 / 2.4) - .055) * 255 + .5).astype(np.uint8)
 W, H = (int(sys.argv[3]), int(sys.argv[4])) if len(sys.argv) > 4 else (1920, 1080)
+BG = Image.open(os.environ["GMOCK_BG"]).convert("RGB").resize((W, H)) if os.environ.get("GMOCK_BG") else None
 FONTS = {}
 for f in glob.glob(os.path.join(ROOT, "resource", "fonts") + "/*.ttf"):
     FONTS[ImageFont.truetype(f, 20).getname()[0].lower()] = f
@@ -21,10 +28,11 @@ class B:
         s.clip, s.prect = (0, 0, W, H), (0, 0, W, H)
         s.mul, s.masks, s.tex, s.texts, s.owner = 1.0, {}, {}, [], ""
         s.img = None
+        s.sten, s.smask = None, Image.new("L", (W, H), 0)
         s.new()
 
     def new(s):
-        s.img, s.texts = Image.new("RGB", (W, H), (70, 84, 70)), []
+        s.img, s.texts = (BG.copy() if BG else Image.new("RGB", (W, H), (70, 84, 70))), []
 
     def mkfont(s, name, face, size, weight):
         p = FONTS.get(face.lower()) or SYS.get(face.lower()) or SYS["segoe ui"]
@@ -61,9 +69,26 @@ class B:
         l, t, r, b = max(x, c[0]), max(y, c[1]), min(x + w, c[2]), min(y + h, c[3])
         if r <= l or b <= t: return
         m = mask.crop((l - x, t - y, r - x, b - y))
+        if s.sten:
+            if s.sten == "w": s.smask.paste(255, (l, t, r, b), m.point(lambda v: 255 if v > 127 else 0)); return
+            k = s.smask.crop((l, t, r, b))
+            m = ImageChops.multiply(m, k if s.sten == "eq" else ImageChops.invert(k))
+        if a < 254.5 and LINEAR:
+            # o jogo mistura em luz linear: um preto a 80% por cima de algo claro fica bem mais claro que num editor
+            k = (np.asarray(m, dtype=np.float32) * (a / 65025.0))[..., None]
+            dst = LIN[np.asarray(s.img.crop((l, t, r, b)))]
+            if isinstance(col, Image.Image): src = LIN[np.asarray(col.crop((l - x, t - y, r - x, b - y)))]
+            else: src = LIN[np.array([max(0, min(255, int(v))) for v in col])]
+            o = dst + (src - dst) * k
+            s.img.paste(Image.fromarray(GAM[(o * 4095 + .5).astype(np.int32)]), (l, t))
+            return
         if a < 254.5: m = m.point(lambda v, k=a / 255: int(v * k))
         if isinstance(col, Image.Image): s.img.paste(col.crop((l - x, t - y, r - x, b - y)), (l, t), m)
         else: s.img.paste(tuple(max(0, min(255, int(v))) for v in col), (l, t, r, b), m)
+
+    def stencil(s, mode):
+        if mode == "clear": s.smask = Image.new("L", (W, H), 0)
+        else: s.sten = mode or None
 
     def rect(s, x, y, w, h, r, g, b, a):
         x2, y2, x, y = round(x + w), round(y + h), round(x), round(y)
@@ -96,6 +121,19 @@ class B:
         m = Image.new("L", ((x1 - x0) * 4, (y1 - y0) * 4), 0)
         ImageDraw.Draw(m).polygon([((p[0] - x0) * 4, (p[1] - y0) * 4) for p in P], fill=255)
         s.blit(m.resize((x1 - x0, y1 - y0), Image.BOX), x0 + s.ox, y0 + s.oy, (r, g, b), a)
+
+    def polytex(s, p, pts, r, g, b, a):
+        # polígono com textura (uv em escala simples, sem giro)
+        im = s.tex.get(p)
+        P = [tuple(float(pts[i][k]) for k in (1, 2, 3, 4)) for i in range(1, len(pts) + 1)]
+        x0, x1, y0, y1 = min(q[0] for q in P), max(q[0] for q in P), min(q[1] for q in P), max(q[1] for q in P)
+        u0, u1, v0, v1 = min(q[2] for q in P), max(q[2] for q in P), min(q[3] for q in P), max(q[3] for q in P)
+        if im is None or x1 - x0 < 1 or y1 - y0 < 1: return
+        w, h = int(round(x1 - x0)), int(round(y1 - y0))
+        pic = im.convert("RGB").resize((w, h), Image.LANCZOS, box=(u0 * im.width, v0 * im.height, u1 * im.width, v1 * im.height))
+        m = Image.new("L", (w * 4, h * 4), 0)
+        ImageDraw.Draw(m).polygon([((q[0] - x0) * 4, (q[1] - y0) * 4) for q in P], fill=255)
+        s.blit(m.resize((w, h), Image.BOX), x0 + s.ox, y0 + s.oy, pic, a)
 
     def text(s, t, x, y, r, g, b, a):
         f, h = s.font

@@ -245,8 +245,17 @@ function P.OpenMenu(tabId, data)
 	f:Show()
 	f:MakePopup()
 	if P.Music then P.Music("menu", true) end
+	local function usable(t) return t and P.Tabs[t] and (not P.Tabs[t].can or P.Tabs[t].can()) end
 	local id = tabId
-	if not id or not P.Tabs[id] or (P.Tabs[id].can and not P.Tabs[id].can()) then id = f.current or "players" end
+	if not usable(id) then
+		-- nothing asked for: the page where the menu was closed, also after joining again
+		id, data = f.current, nil
+		if not usable(id) then
+			local last = P.MenuLast or { cookie.GetString("praetor_menu_last", "") }
+			id, data = last[1], last[2]
+		end
+		if not usable(id) then id, data = "players", nil end
+	end
 	f:SelectTab(id, data)
 end
 
@@ -434,6 +443,8 @@ function P.BuildMenu()
 			end)
 		end
 		self.current = id
+		if not P.MenuLast or P.MenuLast[1] ~= id then cookie.Set("praetor_menu_last", id) end
+		P.MenuLast = { id, data }
 		content:Clear()
 		local panel = vgui.Create("DPanel", content)
 		panel:Dock(FILL)

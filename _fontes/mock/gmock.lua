@@ -279,10 +279,22 @@ function surface.DrawLine(a, b, c, d)
 end
 function surface.DrawPoly(p)
 	local o = {}
-	for i, v in ipairs(p) do o[i] = { v.x, v.y } end
+	for i, v in ipairs(p) do o[i] = { v.x, v.y, v.u or 0, v.v or 0 } end
+	if curmat and curmat.p ~= "#white" and p[1] and p[1].u then PY:polytex(curmat.p, o, dc.r, dc.g, dc.b, dc.a or 255) return end
 	if #o > 2 then PY:poly(o, dc.r, dc.g, dc.b, dc.a or 255) end
 end
 function surface.SetMaterial(m) curmat = m end
+-- recorte (stencil): só os modos que o Praetor usa
+do
+	local on, cmp, pass = false, nil, nil
+	local function go()
+		PY:stencil(not on and "" or cmp == STENCIL_EQUAL and "eq" or cmp == STENCIL_NOTEQUAL and "ne" or (cmp == STENCIL_ALWAYS and pass == STENCIL_REPLACE) and "w" or "")
+	end
+	render.ClearStencil = function() PY:stencil("clear") end
+	render.SetStencilEnable = function(v) on = v go() end
+	render.SetStencilCompareFunction = function(v) cmp = v go() end
+	render.SetStencilPassOperation = function(v) pass = v go() end
+end
 function draw.NoTexture() curmat = { p = "#white" } end
 local function tex(x, y, w, h, a) PY:texrect(curmat.p, x, y, w, h, dc.r, dc.g, dc.b, dc.a or 255, a or 0) end
 function surface.DrawTexturedRect(x, y, w, h) tex(x, y, w, h) end

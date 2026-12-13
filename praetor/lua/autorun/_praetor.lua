@@ -3,7 +3,7 @@
 -- files: addons written for ULX or SAM can find the compatibility bridge early.
 
 Praetor = Praetor or {}
-Praetor.Version = "2.0.0"
+Praetor.Version = "2.0.1"
 
 local shared = {
 	"sh_core.lua",

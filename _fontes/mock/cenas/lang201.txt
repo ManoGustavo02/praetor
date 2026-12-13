@@ -1,0 +1,4 @@
+sb_on_one|1 online|1 conectado
+sb_on_many|{V} online|{V} conectados
+sb_do_pick|click a player for actions|clique num jogador para ver ações
+sb_do_close|click the player again to close the card|clique de novo no jogador para fechar o card

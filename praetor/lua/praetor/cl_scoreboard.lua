@@ -419,7 +419,7 @@ local function plate(s, w, h, sel)
 		-- dark glass with a thin edge; yours and the one you picked are lit
 		local lit = sel or s.ply == LocalPlayer()
 		local a = s.anim
-		local fill = sel and Color(46, 32, 92, 205) or Color(10 + 22 * a, 8 + 16 * a, 18 + 42 * a, 165 + 35 * a)
+		local fill = sel and Color(46, 32, 92, 232) or Color(10 + 22 * a, 8 + 16 * a, 18 + 42 * a, 218 + 14 * a)
 		UI.Round(0, 0, w - S(3), h, S(12), fill, lit and C.bronzeL or edge(26 + 44 * a), lit and UI.BW() or 1)
 		return w - S(3), h
 	end
@@ -681,6 +681,11 @@ local function frameModel(mdl)
 	mdl:SetCamPos(Vector(dist, 0, midZ + height * 0.06))
 end
 
+-- is this TAB a new press (and not the one that opened the board)?
+local function newTab()
+	return not SB.held and RealTime() - (SB.keptAt or 0) > 0.25
+end
+
 -- typing needs the keyboard, and the TAB key is being held: the board stays open
 -- (like with the padlock) while a text box is used
 local function typing(e)
@@ -693,7 +698,7 @@ local function typing(e)
 	end
 	local oldKey = e.OnKeyCodeTyped
 	e.OnKeyCodeTyped = function(s, code)
-		if code == KEY_TAB then SB.Close() return true end
+		if code == KEY_TAB then if newTab() then SB.Close() end return true end
 		if oldKey then return oldKey(s, code) end
 	end
 	local oldLose = e.OnLoseFocus
@@ -783,7 +788,7 @@ local function buildCard(card, ply)
 	local top = card.HeadH or 0
 	card.Paint = function(_, w, h)
 		if not OPEN then UI.Tablet(0, 0, w, h, Color(C.panel.r, C.panel.g, C.panel.b, 215), C.line) return end
-		UI.Round(0, 0, w - S(4), h - S(4), S(14), glass(205), edge(52), 1)
+		UI.Round(0, 0, w - S(4), h - S(4), S(14), glass(236), edge(52), 1)
 		UI.Text(UI.Fit(P.Upper(P.L("sb_selected")), "Praetor.Tiny", w - S(70)), "Praetor.Tiny", S(14), S(6) + top / 2, C.muted, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
 	end
 	if card.OnX then
@@ -1140,7 +1145,13 @@ end
 -- ------------------------------------------------------------------ frame
 
 -- the padlock: the board stays open after TAB is released
-function SB.Keep(on) SB.kept = on and true or false end
+-- Often that happens with TAB still down: while it is the same press, the game and the text boxes
+-- keep getting "TAB" again and again, and none of those may close the board (SB.held).
+function SB.Keep(on)
+	SB.kept = on and true or false
+	SB.held = SB.kept and (input.IsKeyDown(KEY_TAB) and true or SB.held) or false
+	SB.keptAt = SB.kept and RealTime() or nil
+end
 
 local FEED = { join = { "door", "sb_feed_join" }, leave = { "undo", "sb_feed_leave" }, lead = { "crown", "sb_feed_lead" } }
 
@@ -1166,7 +1177,7 @@ end
 function SB.Open()
 	if IsValid(SB.frame) then
 		-- TAB again while it is kept open: close it
-		if SB.kept then SB.Close() return end
+		if SB.kept then if newTab() then SB.Close() end return end
 		SB.frame:Remove()
 	end
 	SB.Keep(false)
@@ -1276,24 +1287,31 @@ function SB.Open()
 		return shown
 	end
 
+	-- the picture of the map: it fills its whole frame, with round corners and a thin light edge
+	local function drawThumb(x, y, size)
+		if not thumb and P.MapThumb then thumb = P.MapThumb(game.GetMap()) end
+		local rad, o = math.floor(size * 0.2), UI.BW()
+		UI.Round(x - o, y - o + S(2), size + o * 2, size + o * 2, rad + o, C.ink)
+		UI.Round(x - o, y - o, size + o * 2, size + o * 2, rad + o, C.ink)
+		if thumb then
+			UI.RoundPic(thumb, x, y, size, size, rad)
+		else
+			UI.Round(x, y, size, size, rad, C.panel3)
+			UI.Icon("map", x + (size - 32) / 2, y + (size - 32) / 2, 32)
+		end
+		UI.Ring(x, y, size, size, rad, o, Color(C.edge.r, C.edge.g, C.edge.b, 235))
+	end
+
 	local function paintOpen()
 		local mode, all = SB.Mode(), everyone()
 		UI.Backdrop(pw, ph, 5)
-		if ev then UI.EventSky(sky, ev, 0, 0, pw, ph, ev == "halloween" and 8 or 60, 0.5) end
+		if ev then UI.EventScene(sky, ev, pw, ph, pad) end
 		local x1, x2 = pad, pad + boxW
 		local hy, hh = HEAD - S(76), S(76)
 
 		-- left: picture of the map, a thin line, the title and the line under it
-		if not thumb and P.MapThumb then thumb = P.MapThumb(game.GetMap()) end
-		UI.Round(x1 - 1, hy - 1, hh + 2, hh + 2, S(12), glass(180), edge(60), 1)
-		if thumb then
-			surface.SetMaterial(thumb)
-			surface.SetDrawColor(255, 255, 255)
-			surface.DrawTexturedRect(x1 + S(4), hy + S(4), hh - S(8), hh - S(8))
-		else
-			UI.Icon("map", x1 + (hh - 32) / 2, hy + (hh - 32) / 2, 32)
-		end
-		if ev then UI.EventPic(ev, x1 + S(4), hy + S(4), hh - S(8)) end
+		drawThumb(x1, hy, hh)
+		if ev then UI.EventPic(ev, x1, hy, hh) end
 		UI.Rect(x1 + hh + S(20), hy + S(4), 1, hh - S(8), edge(90))
 		local tx = x1 + hh + S(40)
 
@@ -1313,15 +1331,18 @@ function SB.Open()
 		local cy = hy + S(12)
 		for _, c in ipairs(counters(all, mode)) do
 			surface.SetFont("Praetor.SmallB")
-			local tw = surface.GetTextSize(c[2]) + S(44)
+			local tw = surface.GetTextSize(c[2]) + S(10) + 20 + S(6) + S(13)
 			if x - tw < tx + titleW + S(24) then break end
 			x = x - tw
 			local col = c[3]
 			UI.Round(x, cy, tw, S(32), S(16), col and Color(col.r, col.g, col.b, 150) or glass(150), col and Color(col.r, col.g, col.b) or edge(40), 1)
 			UI.Icon(c[1], x + S(10), cy + (S(32) - 20) / 2, 20)
-			UI.Text(c[2], "Praetor.SmallB", x + S(34), cy + S(16), col and color_white or C.text, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+			UI.Text(c[2], "Praetor.SmallB", x + S(10) + 20 + S(6), cy + S(16), col and color_white or C.text, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
 			x = x - S(8)
 		end
+		-- Halloween: the moon goes in the middle of what is empty between the title and the counters
+		local from = tx + titleW + S(20)
+		sky.moon = x - from > S(190) and { (from + x) / 2, hy + S(22), S(112) } or nil
 		draw.SimpleText(title, "Praetor.Giant", tx + S(3), hy + S(28) + S(4), C.bronze, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
 		draw.SimpleText(title, "Praetor.Giant", tx, hy + S(28), color_white, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
 		local sub = P.Trim(tostring(P.Setting("scoreboard_title") or ""))
@@ -1343,7 +1364,7 @@ function SB.Open()
 				if right - total < x1 + boxW * 0.4 then break end
 				local at = right - total
 				UI.Icon(t[1], at, ly - 8, 16, Color(255, 255, 255, 200))
-				UI.Text(lab, "Praetor.Tiny", at + 16 + S(6), ly, C.dim, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+				UI.Text(lab, "Praetor.Tiny", at + 16 + S(6), ly, C.muted, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
 				UI.Text(val, "Praetor.SmallB", right, ly, t[4] or C.text, TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
 				right = at - S(18)
 			end
@@ -1353,7 +1374,7 @@ function SB.Open()
 
 		-- bottom of the screen: what happened, what to do, and how to close
 		local fy = ph - S(36)
-		local hint = P.L(f.cardOpen and "sb_open_hint2" or "sb_open_hint", { V = #all })
+		local hint = P.L(#all == 1 and "sb_on_one" or "sb_on_many", { V = #all }) .. "  ·  " .. P.L(f.cardOpen and "sb_do_close" or "sb_do_pick")
 		surface.SetFont("Praetor.Body")
 		local hw = surface.GetTextSize(hint)
 		UI.Text(hint, "Praetor.Body", pw / 2, fy, C.text, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
@@ -1371,26 +1392,16 @@ function SB.Open()
 	f.Paint = function()
 		if OPEN then paintOpen() return end
 		local mode = SB.Mode()
-		UI.Window(0, 0, pw, ph, Color(C.bg.r, C.bg.g, C.bg.b, 214))
+		UI.Window(0, 0, pw, ph, Color(C.bg.r, C.bg.g, C.bg.b, 246))
 		local bw = UI.BW()
 		if ev then UI.EventSky(sky, ev, bw * 2, bw * 2, pw - bw * 4, ph - bw * 4, ev == "halloween" and 6 or 40, 0.7) end
-		draw.RoundedBoxEx(S(14), bw, bw, pw - bw * 2, HEAD - bw, Color(C.panel.r, C.panel.g, C.panel.b, 200), true, true, false, false)
+		draw.RoundedBoxEx(S(14), bw, bw, pw - bw * 2, HEAD - bw, Color(C.panel.r, C.panel.g, C.panel.b, 235), true, true, false, false)
 		UI.Rect(bw, HEAD, pw - bw * 2, bw, C.line)
 
 		-- left: picture of the map, server name, gamemode and map
-		local tx, ts = S(20), S(50)
+		local tx, ts = S(20), S(52)
 		local ty = math.floor((HEAD - ts) / 2)
-		if not thumb and P.MapThumb then thumb = P.MapThumb(game.GetMap()) end
-		UI.Round(tx - S(2), ty - S(2), ts + S(4), ts + S(4), S(8), C.ink)
-		if thumb then
-			surface.SetMaterial(thumb)
-			surface.SetDrawColor(255, 255, 255)
-			surface.DrawTexturedRect(tx, ty, ts, ts)
-		else
-			UI.Round(tx, ty, ts, ts, S(8), C.panel3)
-			UI.Icon("map", tx + (ts - 32) / 2, ty + (ts - 32) / 2, 32)
-		end
-		if ev then UI.EventPic(ev, tx, ty, ts, true) end
+		drawThumb(tx, ty, ts)
 
 		-- right: counters (the padlock has its own place at the end)
 		local all = everyone()
@@ -1454,13 +1465,16 @@ function SB.Open()
 		local fy = ph - FOOT / 2
 		local shown = drawFeed(pad, fy, (f.linksX or pw) - S(20), 99)
 		if shown == 0 then
-			UI.Text(UI.Fit(P.L("sb_hint"), "Praetor.Small", (f.linksX or pw) - pad - S(20)), "Praetor.Small", pad, fy, C.dim, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+			UI.Text(UI.Fit(P.L("sb_hint"), "Praetor.Small", (f.linksX or pw) - pad - S(20)), "Praetor.Small", pad, fy, C.muted, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
 		end
 
 		-- lights, flags... standing on the top edge
 		if ev then
 			local old = DisableClipping(true)
-			UI.EventString(deco, ev, S(16), 0, pw - S(32), 1)
+			-- a hat goes over the edge of the window: the string starts after it
+			local x0 = UI.EventHasHat(ev) and S(92) or S(16)
+			UI.EventString(deco, ev, x0, 0, pw - x0 - S(16), 1)
+			UI.EventPic(ev, tx, ty, ts)
 			DisableClipping(old)
 		end
 	end
@@ -1498,14 +1512,11 @@ function SB.Open()
 	tools:SetPos(listX, toolsY)
 	tools:SetSize(listW, S(32))
 	tools.Paint = nil
-	local search = UI.Entry(tools, P.L("sb_search"), "", function(v) SB.query = v SB.dirty = true end)
-	search:SetFont("Praetor.Small")
-	search.phX = S(34)
+	local search, sEntry = UI.IconEntry(tools, P.L("sb_search"), "", "search", function(v) SB.query = v SB.dirty = true end)
+	sEntry:SetFont("Praetor.Small")
 	search:SetPos(0, 0)
 	search:SetSize(math.Clamp(math.floor(listW * 0.28), S(160), S(240)), S(32))
-	search.PerformLayout = function(s) s:SetTextInset(S(34), 0) end
-	search.PaintOver = function(_, _, eh) UI.Icon("search", S(10), (eh - 16) / 2, 16) end
-	typing(search)
+	typing(sEntry)
 
 	-- the colours of the buttons of this bar: solid in the window, glass without it
 	local plain, plainHov, rim = OPEN and glass(150) or C.panel2, OPEN and Color(40, 30, 74, 210) or C.hover, OPEN and edge(40) or C.line
@@ -1675,6 +1686,7 @@ function SB.Open()
 	end
 
 	list = UI.Scroll(f)
+	if OPEN then list.PaintOver = nil end -- its fade is the colour of a window, and here there is none
 
 	local card = vgui.Create("DPanel", f)
 	local cardTop = OPEN and colsY + S(24) or top
@@ -1856,6 +1868,7 @@ function SB.Open()
 
 	local nextCheck = 0
 	f.Think = function()
+		if SB.held and not input.IsKeyDown(KEY_TAB) then SB.held = false end
 		-- ESC closes it when it is kept open (and not the game's menu behind)
 		if SB.kept and gui.IsGameUIVisible() then
 			gui.HideGameUI()
@@ -1879,7 +1892,7 @@ function SB.Open()
 			end
 		end
 	end
-	f.OnKeyCodePressed = function(_, key) if key == KEY_TAB then SB.Close() end end
+	f.OnKeyCodePressed = function(_, key) if key == KEY_TAB and newTab() then SB.Close() end end
 	-- never an empty card: the last player picked, or yourself
 	-- (the open model starts with the whole list, and the card only comes with a click)
 	if OPEN then SB.selected = nil else pick(IsValid(SB.selected) and SB.selected or LocalPlayer()) end

@@ -459,8 +459,11 @@ P.AddTab("settings", {
 			current = id
 			P.SettingsPage = id
 			sc:Clear()
+			-- the page that was open keeps the height where it was left
+			local back = P.SettingsScroll and P.SettingsScroll[1] == id and P.SettingsScroll[2] or 0
 			sc:GetVBar():SetScroll(0)
 			pages[id]()
+			if back > 0 then timer.Simple(0.05, function() if IsValid(sc) and current == id then sc:GetVBar():SetScroll(back) end end) end
 			sc:SetAlpha(0)
 			sc:AlphaTo(255, 0.16)
 		end
@@ -481,8 +484,9 @@ P.AddTab("settings", {
 				UI.Icon(ICONS[id] or "gear", S(10), (h - 18) / 2, 18)
 				UI.Text(UI.Fit(P.L("setsec_" .. id), "Praetor.SmallB", w - S(46)), "Praetor.SmallB", S(38), h / 2, on and C.ivory or C.text, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
 			end
-			b.DoClick = function() if current ~= id then UI.Sound("tab") show(id) end end
+			b.DoClick = function() if current ~= id then UI.Sound("tab") P.SettingsScroll = nil show(id) end end
 		end
+		sc.Think = function() if current then P.SettingsScroll = { current, sc:GetVBar():GetScroll() } end end
 		local want = data and data.section or P.SettingsPage
 		show(pages[want or ""] and want or "client")
 	end,

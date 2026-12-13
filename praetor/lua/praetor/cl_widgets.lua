@@ -202,6 +202,56 @@ function UI.Entry(parent, placeholder, value, onChange)
 	return e
 end
 
+-- A text box with an icon (or a short text, like "!") before what is typed, and a small x that
+-- clears it. The game always writes from the left edge of a text box, so the box really starts
+-- after the icon and the frame around both is a panel. Returns the panel and the text box.
+function UI.IconEntry(parent, placeholder, value, icon, onChange)
+	local field = vgui.Create("DPanel", parent)
+	field:SetTall(S(34))
+	local e = UI.Entry(field, placeholder, value, onChange)
+	local x = vgui.Create("DButton", field)
+	x:SetText("")
+	x:SetVisible(false)
+	field.entry, field.focus = e, 0
+	local isIcon = #icon > 1
+	e.phX = 3
+	e.Paint = function(s, w, h)
+		s:DrawTextEntryText(C.ivory, Color(142, 98, 255, 110), C.bronzeL)
+		if s:GetText() == "" and not s:HasFocus() then
+			draw.SimpleText(UI.Fit(s:GetPlaceholderText() or "", s:GetFont(), w - S(6)), s:GetFont(), 3, h / 2, C.dim, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+		end
+	end
+	field.PerformLayout = function(_, w, h)
+		local left = isIcon and S(10) + 16 + S(5) or S(17)
+		local right = field.noClear and S(8) or h - S(4)
+		e:SetPos(left, 0)
+		e:SetSize(math.max(S(20), w - left - right), h)
+		x:SetPos(w - right, 0)
+		x:SetSize(right, h)
+	end
+	field.Paint = function(s, w, h)
+		s.focus = UI.Lerp(s.focus, e:HasFocus() and 1 or 0, 14)
+		local hov = s:IsHovered() or e:IsHovered()
+		UI.Round(0, 0, w, h, math.min(h / 2, S(12)), P.LerpColor(s.focus, C.bg, Color(18, 13, 32)), P.LerpColor(s.focus, hov and C.lineL or C.line, C.bronze))
+		if isIcon then UI.Icon(icon, S(10), (h - 16) / 2, 16)
+		else UI.Text(icon, "Praetor.BodyB", S(10), h / 2, C.bronzeL, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER) end
+	end
+	field.Think = function() if not field.noClear then x:SetVisible(e:GetText() ~= "") end end
+	field:SetCursor("beam")
+	field.OnMousePressed = function(_, code) e:RequestFocus() if e.OnMousePressed then e:OnMousePressed(code) end end
+	x.Paint = function(s, w, h)
+		s.hov = UI.Lerp(s.hov or 0, s:IsHovered() and 1 or 0, 14)
+		UI.Icon("cross", (w - 16) / 2 - S(2), (h - 16) / 2, 16, Color(255, 255, 255, 120 + 135 * s.hov))
+	end
+	x.DoClick = function()
+		UI.Sound("click")
+		e:SetText("")
+		if e.OnChange then e:OnChange() end
+		e:RequestFocus()
+	end
+	return field, e
+end
+
 -- ==================================================================== label
 function UI.Label(parent, text, font, col)
 	local l = vgui.Create("DLabel", parent)

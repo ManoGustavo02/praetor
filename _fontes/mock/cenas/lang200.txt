@@ -12,8 +12,6 @@ sb_to_open|Change to the open model, with no window (only for you)|Trocar para o
 sb_to_window|Change to the model with a window (only for you)|Trocar para o modelo com janela (só para você)
 sb_selected|Selected player|Jogador selecionado
 sb_connected|Players online|Jogadores conectados
-sb_open_hint|{V} online  ·  click a player for actions|{V} conectados  ·  clique num jogador para ver ações
-sb_open_hint2|{V} online  ·  click the player again to close the card|{V} conectados  ·  clique de novo no jogador para fechar o card
 sb_key_release|let go to close|solte para fechar
 sb_key_close|to close|para fechar
 sb_key_card|to close the card|para fechar o card
