@@ -279,7 +279,7 @@ en = { title = "Reports and support rooms", sub = "Helping players", blocks = {
 		"Close it with an answer. The player can rate the help with stars, shown in the Staff panel.",
 	} },
 	{ "h", "Support rooms" },
-	{ "p", "A support room takes the staff and the players to a quiet place and brings them back when it ends. Save rooms on each map in the Support rooms tab (stand where you want it and save). Without saved rooms, Praetor builds a closed office in the sky: nobody leaves it before the staff ends it." },
+	{ "p", "A support room takes the staff and the players to a quiet place and brings them back when it ends. Save rooms on each map in the Support rooms tab (stand where you want it and save). Without saved rooms, Praetor builds a closed office in the sky: nobody leaves it before the staff ends it. Everyone arrives already sitting, the staff behind the desk and the players in front of it; E gets up and sits down again. With more people than seats, the rest stand." },
 	{ "b", {
 		"!sit name opens a room with the player; !endsit ends it.",
 		"Settings > Staff, rooms and accounts: god mode inside, and opening a room when a report is taken.",
@@ -294,7 +294,7 @@ pt = { title = "Denúncias e salas de atendimento", sub = "Ajudando os jogadores
 		"Feche com uma resposta. O jogador pode avaliar o atendimento com estrelas, que aparecem no Painel da staff.",
 	} },
 	{ "h", "Salas de atendimento" },
-	{ "p", "A sala leva a staff e os jogadores para um lugar tranquilo e traz de volta quando acaba. Salve salas em cada mapa na aba Salas de atendimento (fique onde quer e salve). Sem salas salvas, o Praetor monta um escritório fechado no céu: ninguém sai antes de a staff encerrar." },
+	{ "p", "A sala leva a staff e os jogadores para um lugar tranquilo e traz de volta quando acaba. Salve salas em cada mapa na aba Salas de atendimento (fique onde quer e salve). Sem salas salvas, o Praetor monta um escritório fechado no céu: ninguém sai antes de a staff encerrar. Todo mundo já chega sentado, a staff atrás da mesa e os jogadores na frente dela; E levanta e senta de novo. Com mais gente do que lugar, o resto fica em pé." },
 	{ "b", {
 		"!sit nome abre uma sala com o jogador; !endsit encerra.",
 		"Configurações > Staff, salas e contas: modo deus dentro da sala, e abrir uma sala ao atender uma denúncia.",
@@ -566,6 +566,7 @@ en = { title = "Loading screen and chat", sub = "What every player sees", blocks
 	{ "b", {
 		"Settings > Chat: Praetor's chat box, avatars, rank tags, times, local chat distance and pictures in the chat.",
 		"Settings > Tag above the head: name, avatar, rank, title, tag, job, hours, health and the card when you aim at someone.",
+		"While someone writes in the chat, three dots show over their head; when they send it, the message is written in a speech bubble. Only who gets the message in the chat sees the bubble, and commands never show. Both can be turned off there.",
 		"Each player turns sounds, music and the chat box off for themselves in Settings > This computer.",
 	} },
 } },
@@ -583,6 +584,7 @@ pt = { title = "Tela de loading e chat", sub = "O que todo jogador vê", blocks 
 	{ "b", {
 		"Configurações > Chat: a caixa de chat do Praetor, avatares, tags de cargo, horário, distância do chat local e imagens no chat.",
 		"Configurações > Tag em cima da cabeça: nome, avatar, cargo, título, tag, profissão, horas, vida e o cartão ao mirar em alguém.",
+		"Enquanto alguém escreve no chat, aparecem três pontinhos em cima da cabeça; quando envia, a mensagem é escrita num balão de fala. Só vê o balão quem recebe a mensagem no chat, e comandos nunca aparecem. Dá para desligar os dois ali.",
 		"Cada jogador desliga sons, músicas e a caixa de chat para si em Configurações > Este computador.",
 	} },
 } } },
@@ -591,7 +593,8 @@ pt = { title = "Tela de loading e chat", sub = "O que todo jogador vê", blocks 
 { id = "tab", icon = "players",
 en = { title = "The TAB", sub = "Search, views, the player card and the numbers", blocks = {
 	{ "h", "Keeping it open" },
-	{ "p", "The TAB closes when you let go of the key. Click the padlock at the top right to keep it open (a text box also does it); press TAB or ESC, or click the padlock again, to close." },
+	{ "p", "There are two models: with a window, or open, where the list goes over the blurred game and the card of a player only comes when you click them. The owner picks one in Settings > Scoreboard, and each player can change it for themselves with the button next to the views." },
+	{ "p", "The TAB closes when you let go of the key. Click the padlock to keep it open (a text box also does it); press TAB or ESC, or click the padlock again, to close." },
 	{ "h", "Finding people" },
 	{ "b", {
 		"Search by name, SteamID, rank or job.",
@@ -613,7 +616,8 @@ en = { title = "The TAB", sub = "Search, views, the player card and the numbers"
 } },
 pt = { title = "O TAB", sub = "Busca, visualizações, cartão do jogador e números", blocks = {
 	{ "h", "Deixando aberto" },
-	{ "p", "O TAB fecha quando você solta a tecla. Clique no cadeado no canto de cima para deixar aberto (usar uma caixa de texto também deixa); aperte TAB ou ESC, ou clique no cadeado de novo, para fechar." },
+	{ "p", "São dois modelos: com janela, ou aberto, em que a lista fica em cima do jogo desfocado e o card do jogador só aparece quando você clica nele. O dono escolhe um em Configurações > Placar, e cada jogador pode trocar só para ele no botão ao lado das vistas." },
+	{ "p", "O TAB fecha quando você solta a tecla. Clique no cadeado para deixar aberto (usar uma caixa de texto também deixa); aperte TAB ou ESC, ou clique no cadeado de novo, para fechar." },
 	{ "h", "Achando gente" },
 	{ "b", {
 		"Busque por nome, SteamID, cargo ou profissão.",

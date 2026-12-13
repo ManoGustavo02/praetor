@@ -108,6 +108,7 @@ hook.Add("OnPlayerChat", "Praetor.Chat", function(ply, text, teamChat, dead, pre
 	local mode = P.ChatMode()
 	-- someone whose messages you hid in the TAB
 	if P.Scoreboard and P.Scoreboard.ChatHidden and P.Scoreboard.ChatHidden(ply) then return true end
+	if P.HeadSay then P.HeadSay(ply, text) end
 	if mode == "off" or engine.ActiveGamemode() == "murder" then return end
 	-- TTT: the same rules as its own chat: detectives in blue, spectators count
 	-- as dead, and only traitors / detectives have a team chat
@@ -133,6 +134,7 @@ end)
 P.On("chat_local", function(d)
 	local ply = isstring(d.sid) and player.GetBySteamID64(d.sid)
 	if not IsValid(ply) or not isstring(d.m) then return end
+	if P.HeadSay then P.HeadSay(ply, d.m) end
 	if P.ChatMode() == "off" then
 		chat.AddText(C.sky, "(" .. P.L("chat_chan_local") .. ") ", team.GetColor(ply:Team()), ply:Nick(), color_white, ": " .. d.m)
 		return

@@ -112,15 +112,109 @@ local function skySpot(near)
 	end
 end
 
-local function buildSkyRoom(c, yaw)
+-- The seats of the office. They are the game's own chairs, so people sit in them like in any
+-- other seat (E to get up and to sit again). yaw = where the person looks (0 = the players'
+-- side), turn = how far away from that the chair starts, out = where you stand when you get up
+local SEATS = {
+	{ staff = true, model = "models/nova/chair_office02.mdl", class = "Chair_Office2", pos = Vector(-112, 0, 0), yaw = 0, turn = 150, out = Vector(-112, 36, 0) },
+	{ model = "models/nova/chair_office01.mdl", class = "Chair_Office1", pos = Vector(42, 34, 0), yaw = 189, turn = -125, out = Vector(44, 72, 0) },
+	{ model = "models/nova/chair_office01.mdl", class = "Chair_Office1", pos = Vector(42, -34, 0), yaw = 171, turn = 125, out = Vector(44, -70, 0) },
+	-- the sofa: two places, with the seat itself hidden
+	{ hidden = true, model = "models/nova/airboat_seat.mdl", class = "Seat_Airboat", pos = Vector(49, -104, 14), yaw = 90, out = Vector(49, -72, 0) },
+	{ hidden = true, model = "models/nova/airboat_seat.mdl", class = "Seat_Airboat", pos = Vector(83, -104, 14), yaw = 90, out = Vector(83, -72, 0) },
+}
+
+local function buildSeat(room, def)
+	if not util.IsValidModel(def.model) then return nil end
+	local e = ents.Create("prop_vehicle_prisoner_pod")
+	if not IsValid(e) then return nil end
+	e:SetModel(def.model)
+	e:SetKeyValue("vehiclescript", "scripts/vehicles/prisoner_pod.txt")
+	e:SetKeyValue("limitview", "0")
+	e:SetPos(room:LocalToWorld(def.pos))
+	-- these models face their left side
+	e.PraetorYaw = room:GetAngles().y + def.yaw - 90
+	e:SetAngles(Angle(0, e.PraetorYaw, 0))
+	e:Spawn()
+	e:Activate()
+	if e.SetVehicleClass then e:SetVehicleClass(def.class) end
+	e:SetCollisionGroup(COLLISION_GROUP_WORLD) -- nobody trips over a chair
+	local phys = e:GetPhysicsObject()
+	if IsValid(phys) then phys:EnableMotion(false) end
+	e:DrawShadow(false)
+	if def.hidden then
+		e:SetRenderMode(RENDERMODE_TRANSALPHA)
+		e:SetColor(Color(255, 255, 255, 0))
+	end
+	e.PraetorSitProp = true
+	e.PraetorSeat = def
+	e.PraetorOff = 0
+	e.DoNotDuplicate = true
+	e:SetNW2Int("pr_seat", def.hidden and 2 or 1)
+	if e.setKeysNonOwnable then pcall(e.setKeysNonOwnable, e, true) end -- DarkRP: not a car for sale
+	return e
+end
+
+local function buildSkyRoom(room)
+	room.props, room.seats = {}, {}
 	local e = ents.Create("praetor_room")
-	if not IsValid(e) then return {} end
-	e:SetPos(c)
-	e:SetAngles(Angle(0, yaw or 0, 0))
+	if not IsValid(e) then return end
+	e:SetPos(room.c)
+	e:SetAngles(Angle(0, room.yaw or 0, 0))
 	e:Spawn()
 	e.PraetorSitProp = true
 	e:SetNW2Bool("pr_sitprop", true)
-	return { e }
+	room.ent = e
+	room.props[1] = e
+	for _, def in ipairs(SEATS) do
+		local s = buildSeat(e, def)
+		if s then
+			room.props[#room.props + 1] = s
+			room.seats[#room.seats + 1] = s
+		end
+	end
+end
+
+-- the chairs turn: to the front when somebody sits, a little to the side when they get up
+local turning = {}
+local function turnSeat(e, from, to, time, delay)
+	e.PraetorOff = from
+	e:SetAngles(Angle(0, e.PraetorYaw + from, 0))
+	turning[e] = { from = from, to = to, t = CurTime() + (delay or 0), d = time }
+end
+hook.Add("Think", "Praetor.SitChairs", function()
+	if next(turning) == nil then return end
+	local now = CurTime()
+	for e, t in pairs(turning) do
+		if not IsValid(e) then
+			turning[e] = nil
+		elseif now >= t.t then
+			local k = math.min(1, (now - t.t) / t.d)
+			-- starts gently, goes just past the point and settles
+			local u = 0.45 * k + 0.55 * k * k * (3 - 2 * k) - 1
+			local f = 1 + 1.7 * u ^ 3 + 0.7 * u ^ 2
+			e.PraetorOff = k >= 1 and t.to or t.from + (t.to - t.from) * f
+			e:SetAngles(Angle(0, e.PraetorYaw + e.PraetorOff, 0))
+			if not t.sound then
+				t.sound = true
+				e:EmitSound("ambient/materials/squeekyfloor" .. math.random(1, 2) .. ".wav", 55, math.random(118, 132), 0.3)
+			end
+			if k >= 1 then turning[e] = nil end
+		end
+	end
+end)
+
+-- a free seat for this person: the staff behind the desk, the others in the chairs in front
+-- of it, then the sofa
+local function seatFor(room, isStaff)
+	for pass = 1, 2 do
+		for _, e in ipairs(room.seats or {}) do
+			if IsValid(e) and not IsValid(e:GetDriver()) then
+				local def = e.PraetorSeat
+				if pass == 1 and not def.hidden and (def.staff == true) == isStaff or pass == 2 and def.hidden then return e end
+			end
+		end
+	end
 end
 
 -- a place inside the office, seen from its middle (the walls are at 170 and 130)
@@ -151,10 +245,12 @@ end
 
 local function freeSpot(base, ply, room)
 	local mins, maxs = ply:GetHull()
+	local skip = { ply }
+	for _, e in ipairs(room and room.seats or {}) do skip[#skip + 1] = e end
 	for _, off in ipairs(SPOTS) do
 		local p = base + off + Vector(0, 0, 6)
 		if room and room.gen and not inOffice(room, p, 18) then continue end
-		local tr = util.TraceHull({ start = p, endpos = p, mins = mins, maxs = maxs, mask = MASK_PLAYERSOLID, filter = ply })
+		local tr = util.TraceHull({ start = p, endpos = p, mins = mins, maxs = maxs, mask = MASK_PLAYERSOLID, filter = skip })
 		if not tr.Hit then return p end
 	end
 	return base + Vector(0, 0, 6)
@@ -169,9 +265,26 @@ local function placeIn(sit, ply)
 	local fwd = Angle(0, yaw, 0):Forward()
 	local isStaff = sit.staff[ply:SteamID64()] == true
 	-- in the office: the staff behind the desk, the others in front of it
-	local base = center + fwd * (sit.room.gen and (isStaff and -144 or 14) or (isStaff and -70 or 70))
-	local pos = freeSpot(base, ply, sit.room)
 	if ply:InVehicle() then ply:ExitVehicle() end
+	if sit.room.gen then
+		-- they arrive already sitting, and the chair turns to the front
+		ply:ScreenFade(SCREENFADE.IN, color_black, 0.8, 0.15)
+		local seat = seatFor(sit.room, isStaff)
+		if seat then
+			if ply:GetMoveType() == MOVETYPE_NOCLIP then ply:SetMoveType(MOVETYPE_WALK) end
+			ply:SetPos(seat:GetPos())
+			ply:SetLocalVelocity(vector_origin)
+			ply:EnterVehicle(seat)
+			if ply:InVehicle() then
+				ply:SetEyeAngles(Angle(4, 90, 0)) -- straight ahead, from the chair
+				if seat.PraetorSeat.turn then turnSeat(seat, seat.PraetorSeat.turn, 0, 1.7, 0.45) end
+				return
+			end
+		end
+	end
+	-- no seat left (or another addon said no): standing
+	local base = center + fwd * (sit.room.gen and (isStaff and -144 or 4) or (isStaff and -70 or 70))
+	local pos = freeSpot(base, ply, sit.room)
 	ply:SetPos(pos)
 	ply:SetLocalVelocity(vector_origin)
 	local look = center + fwd * (isStaff and 70 or -70)
@@ -280,7 +393,7 @@ function P.StartSit(caller, targets, opts)
 		if not c then return false, "err_sit_nosky" end
 		local id = "gen" .. nextId
 		room = { id = id, name = P.LText(srvLang(), "sit_sky"), c = c, yaw = math.Round(caller:EyeAngles().y / 90) * 90, gen = true }
-		room.props = buildSkyRoom(c, room.yaw)
+		buildSkyRoom(room)
 	end
 
 	local sit = { id = nextId, room = room, members = {}, staff = {}, back = {}, start = os.time(), by = caller:SteamID64(), case = opts.case, report = opts.report }
@@ -311,6 +424,7 @@ function P.EndSit(sit, by, silent)
 			-- only people still in the room go back (Blackbox may have moved them already)
 			if b and p:GetPos():DistToSqr(c) < 900 * 900 then
 				if p:InVehicle() then p:ExitVehicle() end
+				if sit.room.gen then p:ScreenFade(SCREENFADE.IN, color_black, 0.6, 0.1) end
 				p:SetPos(b.pos)
 				p:SetEyeAngles(b.ang)
 				p:SetLocalVelocity(vector_origin)
@@ -361,6 +475,30 @@ hook.Add("PlayerSpawn", "Praetor.Sits", function(ply)
 	timer.Simple(0, function() if IsValid(ply) and P.Sits[sit.id] then placeIn(sit, ply) end end)
 end)
 
+-- E gets up: next to the chair, which turns a little to let the person out; sitting down again
+-- brings it back to the front
+hook.Add("PlayerEnteredVehicle", "Praetor.Sits", function(ply, veh)
+	local def = veh.PraetorSeat
+	if not def then return end
+	if def.turn and (turning[veh] or math.abs(veh.PraetorOff or 0) > 1) then
+		ply:SetEyeAngles(Angle(4, 90, 0))
+		turnSeat(veh, veh.PraetorOff or 0, 0, 0.9)
+	end
+end)
+hook.Add("PlayerLeaveVehicle", "Praetor.Sits", function(ply, veh)
+	local def = IsValid(veh) and veh.PraetorSeat
+	if not def then return end
+	if def.turn then turnSeat(veh, veh.PraetorOff or 0, def.turn > 0 and 48 or -48, 0.9) end
+	timer.Simple(0, function()
+		local sit = IsValid(ply) and P.SitOf(ply)
+		if not sit or not sit.room.gen or not IsValid(sit.room.ent) or ply:InVehicle() or not ply:Alive() then return end
+		-- someone else already took them to another place
+		if ply:GetPos():DistToSqr(sit.room.ent:LocalToWorld(def.pos)) > 90 * 90 then return end
+		ply:SetPos(freeSpot(sit.room.ent:LocalToWorld(def.out), ply, sit.room))
+		ply:SetEyeAngles(Angle(0, sit.room.ent:GetAngles().y + def.yaw, 0))
+	end)
+end)
+
 -- nobody leaves the office on their own: no noclip, and whoever ends up outside (another
 -- addon, a vehicle, a glitch) is put back inside. The staff can fly, but also comes back.
 hook.Add("PlayerNoClip", "Praetor.Sits", function(ply, desired)
@@ -405,7 +543,13 @@ end)
 -- map cleanup removes the walls: build them again
 hook.Add("PostCleanupMap", "Praetor.Sits", function()
 	for _, s in pairs(P.Sits) do
-		if s.room.gen then s.room.props = buildSkyRoom(s.room.c, s.room.yaw) end
+		if s.room.gen then
+			buildSkyRoom(s.room)
+			timer.Simple(0.1, function()
+				if not P.Sits[s.id] then return end
+				for _, ply in ipairs(members(s)) do if ply:Alive() then placeIn(s, ply) end end
+			end)
+		end
 	end
 end)
 

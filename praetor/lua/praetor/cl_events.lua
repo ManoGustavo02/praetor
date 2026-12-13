@@ -4,7 +4,7 @@
 --   UI.EventSky(store, ev, x, y, w, h, n, a)   things that move: snow, confetti, bats...
 --   UI.EventString(store, ev, x, y, w, k, a)   stands on the top edge of a window (y = the edge):
 --                                              posts with a string of lights, flags, pumpkins...
---   UI.EventPic(ev, x, y, size)                a sticker on a picture whose corner is at x, y
+--   UI.EventPic(ev, x, y, size, tight)                a sticker on a picture whose corner is at x, y
 -- A player can turn them off only for themself (praetor_events 0).
 local P = Praetor
 local UI = P.UI
@@ -254,10 +254,26 @@ end
 
 -- ------------------------------------------------------------------ what is on the picture
 
--- hats sit on the top left corner, the others on the bottom right
-local HAT = { christmas = { -0.20, -0.20, 0.82 }, newyear = { -0.22, -0.22, 0.72 }, junina = { -0.24, -0.3, 0.86 } }
-function UI.EventPic(ev, x, y, size)
-	local d = HAT[ev] or { 0.52, 0.50, 0.66 }
-	local sz = size * d[3]
-	spr("pic_" .. ev, x + size * d[1] + sz / 2, y + size * d[2] + sz / 2, sz, sz, HAT[ev] and 8 or sin(RealTime() * 1.4) * 3, WHITE, 1)
+-- A hat is worn by the picture: the middle of its brim goes on the top left corner, tilted, with
+-- the rest of it outside. { middle of the brim in the drawing, where it goes on the picture (from
+-- the corner), size, tilt }. The others are stickers on the bottom right.
+local HAT = {
+	christmas = { 0.58, 0.71, 0.19, 0.13, 0.92, 27 },
+	newyear = { 0.49, 0.80, 0.17, 0.13, 0.80, 38 },
+	junina = { 0.50, 0.70, 0.17, 0.12, 0.98, 27 },
+}
+-- tight = there is an edge close to the picture: a smaller hat, a little more inside
+function UI.EventPic(ev, x, y, size, tight)
+	local d = HAT[ev]
+	if not d then
+		local sz = size * 0.66
+		spr("pic_" .. ev, x + size * 0.52 + sz / 2, y + size * 0.5 + sz / 2, sz, sz, sin(RealTime() * 1.4) * 3, WHITE, 1)
+		return
+	end
+	local sz, inn = size * d[5] * (tight and 0.8 or 1), tight and 0.05 or 0
+	-- a slight sway, always around the brim: it never leaves the corner
+	local ang = d[6] + sin(RealTime() * 1.3) * 2
+	local r = math.rad(ang)
+	local dx, dy = (0.5 - d[1]) * sz, (0.5 - d[2]) * sz
+	spr("pic_" .. ev, x + size * (d[3] + inn) + dx * math.cos(r) + dy * math.sin(r), y + size * (d[4] + inn) - dx * math.sin(r) + dy * math.cos(r), sz, sz, ang, WHITE, 1)
 end

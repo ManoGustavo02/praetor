@@ -3,7 +3,7 @@
 -- files: addons written for ULX or SAM can find the compatibility bridge early.
 
 Praetor = Praetor or {}
-Praetor.Version = "1.9.1"
+Praetor.Version = "2.0.0"
 
 local shared = {
 	"sh_core.lua",
@@ -100,6 +100,7 @@ local client = {
 	"cl_chatmenu.lua",
 	"cl_chatbox.lua",
 	"cl_overhead.lua",
+	"cl_headchat.lua",
 	"cl_jailcell.lua",
 	"cl_jail.lua",
 	"cl_duty.lua",

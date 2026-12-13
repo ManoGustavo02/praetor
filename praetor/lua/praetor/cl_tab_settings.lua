@@ -44,6 +44,7 @@ local SECTIONS = {
 	{ "scoreboard", {
 		{ "scoreboard", "bool" },
 		{ "tab_music", "bool" }, { "menu_music", "bool" }, { "f4_music", "bool" }, { "tab_music_url", "text" }, { "tab_music_vol", "number" },
+		{ "scoreboard_style", "choice", { "window", "open" } },
 		{ "scoreboard_group", "choice", { "group", "rank", "job", "none" } },
 		{ "scoreboard_title", "text" },
 		{ "scoreboard_notice", "longline" }, { "scoreboard_links", "longtext" },
@@ -57,7 +58,7 @@ local SECTIONS = {
 	{ "overhead", {
 		{ "overhead", "bool" }, { "overhead_dist", "number" }, { "overhead_avatar", "bool" }, { "overhead_rank", "bool" },
 		{ "overhead_title", "bool" }, { "overhead_tag", "bool" }, { "overhead_job", "bool" }, { "overhead_hours", "bool" },
-		{ "overhead_staff", "bool" }, { "overhead_voice", "bool" }, { "overhead_health", "bool" }, { "overhead_target", "bool" },
+		{ "overhead_staff", "bool" }, { "overhead_voice", "bool" }, { "overhead_typing", "bool" }, { "overhead_bubble", "bool" }, { "overhead_health", "bool" }, { "overhead_target", "bool" },
 	} },
 	{ "moderation", {
 		{ "afk_time", "number" }, { "warn_decay_days", "number" }, { "warn_rules", "rules" },
@@ -306,6 +307,17 @@ local function clientSection(sc)
 	cv("praetor_menu_music", P.L("cl_menu_music"), nil)
 	if P.IsDarkRP() then cv("praetor_f4_music", P.L("cl_f4_music"), nil) end
 	if P.IsDarkRP() then cv("praetor_hud", P.L("cl_hud"), nil) end
+	-- the model of the TAB, only for this player
+	local trow = vgui.Create("DPanel", sc)
+	trow:Dock(TOP)
+	trow:SetTall(S(44))
+	trow.Paint = function(_, w, h) UI.Text(UI.Fit(P.L("cl_tab_style"), "Praetor.BodyB", w - S(260)), "Praetor.BodyB", S(4), h / 2, C.ivory, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER) end
+	local tv = GetConVar("praetor_tab_style")
+	local cur = tv and tv:GetString() or "auto"
+	local tcb = UI.Combo(trow, { { "auto", P.L("cl_tab_style_auto") }, { "window", P.L("opt_window") }, { "open", P.L("opt_open") } }, (cur == "window" or cur == "open") and cur or "auto", function(v) RunConsoleCommand("praetor_tab_style", v) end)
+	tcb:Dock(RIGHT)
+	tcb:SetWide(S(240))
+	tcb:DockMargin(0, S(6), 0, S(6))
 	-- interface sounds volume
 	local vrow = vgui.Create("DPanel", sc)
 	vrow:Dock(TOP)

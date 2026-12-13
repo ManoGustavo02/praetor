@@ -103,23 +103,45 @@ end
 
 R.Lamps = { { -88, 0 }, { 62, 0 } }
 
--- furniture: model, x, y, z, turn. Heights measured from the models
+-- The furniture: model, x, y, z, and the turn (yaw, or { pitch, yaw, roll }). Heights are the
+-- real ones of each model (_fontes/mock/mdl.py measures them; roomprev.py draws the room).
+-- The chairs are not here: they are real seats, made by the server (sv_sits.lua).
 R.Props = {
 	{ "models/props_combine/breendesk.mdl", -62, 0, 0, 0 },
-	{ "models/props_combine/breenchair.mdl", -112, 0, 0, 90 },
-	{ "models/props_c17/furniturearmchair001a.mdl", 92, 71, 0.3, 180 },
-	{ "models/props_c17/furniturearmchair001a.mdl", 92, -7, 0.3, 180 },
 	{ "models/props_interiors/furniture_couch01a.mdl", 66, -108, 21.5, 90 },
-	{ "models/props_interiors/furniture_shelf01a.mdl", -160, 98, 43.4, 0 },
-	{ "models/props_interiors/furniture_shelf01a.mdl", -160, -98, 43.4, 0 },
-	{ "models/props_interiors/furniture_lamp01a.mdl", 150, -112, 33.4, 0 },
-	{ "models/props_lab/desklamp01.mdl", -66, 34, 40, 0 },
-	{ "models/props_lab/monitor01b.mdl", -66, -30, 37, 180 },
-	{ "models/props_lab/binderblue.mdl", -50, 20, 31, 70 },
-	{ "models/props_lab/bindergreen.mdl", -156, 90, 62, 0 },
-	{ "models/props_lab/binderblue.mdl", -156, 100, 62, 0 },
-	{ "models/props_lab/bindergraylabel01a.mdl", -156, -96, 62, 0 },
+	{ "models/props_interiors/furniture_lamp01a.mdl", 152, -114, 33.4, 0 },
+	-- on the desk: the screen and the keyboard in front of the staff, the lamp at the other
+	-- end, and the clock turned to whoever is being helped
+	{ "models/props_lab/monitor01b.mdl", -56, -27, 36.9, 186 },
+	{ "models/props_c17/computer01_keyboard.mdl", -75, -24, 31, 184 },
+	{ "models/props_lab/clipboard.mdl", -74, 7, 31, 92 },
+	{ "models/props_lab/desklamp01.mdl", -55, 36, 40, 205 },
+	{ "models/props_combine/breenclock.mdl", -46, 4, 35.2, 0 },
+	{ "models/props_junk/garbage_coffeemug001a.mdl", -66, 22, 33.9, 40 },
 }
+
+-- two bookcases behind the staff. Their boards are at these heights, from the floor
+local BOARDS = { 4.6, 20.4, 36.6, 54.2, 70.4 }
+local TOP = 86.8
+local B = { g = "bindergreen", b = "binderblue", G = "bindergreenlabel", B = "binderbluelabel", r = "binderredlabel", a = "bindergraylabel01a", A = "bindergraylabel01b" }
+-- each board: folders standing side by side from the left ("." = an empty place), and boxes
+local CASES = {
+	{ y = -98, boards = { "", "aaAa..BB", "rrr.gGgg", "bBbbb.aA", "GG..rrBb" }, boxes = { { 1, -13 }, { 1, -4.5 }, { 1, 11 }, { 2, 14 } } },
+	{ y = 98, boards = { "", "bbB.gg..", "aAaaA.rr", "gGg.BBbb", "rr.aa.GG" }, boxes = { { 1, -11 }, { 1, 5 }, { 1, 13.5 } } },
+}
+for _, c in ipairs(CASES) do
+	local x = -158.4
+	R.Props[#R.Props + 1] = { "models/props_interiors/furniture_shelf01a.mdl", x, c.y, 43.4, 0 }
+	for i, row in ipairs(c.boards) do
+		for k = 1, #row do
+			local m = B[row:sub(k, k)]
+			if m then R.Props[#R.Props + 1] = { "models/props_lab/" .. m .. ".mdl", x + 0.6, c.y - 17.5 + (k - 1) * 4.6, BOARDS[i], 0, small = true } end
+		end
+	end
+	for _, b in ipairs(c.boxes) do R.Props[#R.Props + 1] = { "models/props_lab/box01a.mdl", x + 1, c.y + b[2], BOARDS[b[1]] + 3.2, 4, small = true } end
+end
+R.Props[#R.Props + 1] = { "models/props_combine/breenglobe.mdl", -157, -98, TOP + 8.9, 20 }
+R.Props[#R.Props + 1] = { "models/props_combine/breenbust.mdl", -157, 98, TOP + 14.6, 0 }
 
 -- ------------------------------------------------------------------ light
 
@@ -128,7 +150,7 @@ function R.LightFn(s)
 	local w = R.WIN
 	local wx, wz = (w[1] + w[2]) / 2, (w[3] + w[4]) / 2
 	local lamps = { { R.Lamps[1][1], R.Lamps[1][2], Z - 6, 1.02, 0.95, 0.82, 120 }, { R.Lamps[2][1], R.Lamps[2][2], Z - 6, 1.02, 0.95, 0.82, 120 },
-		{ -66, 34, 46, 0.5, 0.36, 0.18, 34 }, { 150, -112, 62, 0.62, 0.46, 0.26, 46 },
+		{ -58, 34, 44, 0.34, 0.25, 0.12, 26 }, { 152, -114, 62, 0.62, 0.46, 0.26, 46 },
 		{ wx, Y - 4, wz, s.sky[1] * 0.7, s.sky[2] * 0.74, s.sky[3] * 0.85, 90 } }
 	return function(x, y, z, nx, ny, nz)
 		local inside = math.abs(x) <= X + 0.2 and math.abs(y) <= Y + 8 and z >= -0.2 and z <= Z + 0.2
@@ -159,7 +181,7 @@ function R.LightFn(s)
 		return math.min(255, r * ao * 255), math.min(255, g * ao * 255), math.min(255, b * ao * 255)
 	end
 end
-R.Shades = { { -62, 0, 16, 44 }, { -112, 0, 10, 10 }, { 69, 40, 16, 10 }, { 69, -38, 16, 10 }, { 66, -108, 34, 12 }, { -158, 98, 8, 18 }, { -158, -98, 8, 18 } }
+R.Shades = { { -62, 0, 16, 44 }, { -112, 0, 9, 9 }, { 42, 34, 8, 8 }, { 42, -34, 8, 8 }, { 66, -108, 34, 12 }, { -158, 98, 8, 18 }, { -158, -98, 8, 18 } }
 
 R.Tint = { wall = { 0.82, 0.84, 1.18 }, outer = { 0.42, 0.42, 0.5 }, gold = { 0.86, 0.66, 0.3 }, rug = { 0.42, 0.23, 0.74 }, rug2 = { 0.6, 0.36, 1 }, dark = { 0.085, 0.065, 0.15 }, ceil = { 0.95, 1.02, 1.42 }, panel = { 1.5, 1.35, 1.3 }, trim = { 1.5, 1.35, 1.25 }, floor = { 1.45, 1.35, 1.3 }, door = { 1.5, 1.4, 1.35 } }
 R.Textures = {
@@ -230,6 +252,29 @@ function R.Draw(ent)
 	cam.PopModelMatrix()
 end
 
+-- the light of the lamps at one spot of the room, for a model standing there. It is worked out
+-- once, and again only when the light of the sky changes
+local SIDES = { Vector(1, 0, 0), Vector(-1, 0, 0), Vector(0, 1, 0), Vector(0, -1, 0), Vector(0, 0, 1), Vector(0, 0, -1) }
+local function lightAs(ent, p, spot)
+	if not p.lit or p.litFor ~= ent.RoomArt then
+		p.litFor, p.lit = ent.RoomArt, {}
+		local light = R.LightFn({ sky = ent.RoomArt and ent.RoomArt.sky or { 0.5, 0.5, 0.5 } })
+		local x, y, z = math.Clamp(spot.x, -X + 24, X - 24), math.Clamp(spot.y, -Y + 24, Y - 24), math.Clamp(spot.z + 12, 30, 80)
+		for i, n in ipairs(SIDES) do
+			local r, g, b = light(x, y, z, n.x, n.y, n.z)
+			-- the box of light is in the world's directions
+			local w, side = ent:LocalToWorldAngles(n:Angle()):Forward(), nil
+			if math.abs(w.x) > 0.7 then side = w.x > 0 and BOX_FRONT or BOX_BACK
+			elseif math.abs(w.y) > 0.7 then side = w.y > 0 and BOX_RIGHT or BOX_LEFT
+			else side = w.z > 0 and BOX_TOP or BOX_BOTTOM end
+			-- a little under the walls: the models are lighter than the textures
+			p.lit[i] = { side, r / 255 * 0.82, g / 255 * 0.82, b / 255 * 0.82 }
+		end
+	end
+	render.ResetModelLighting(0.3, 0.3, 0.3)
+	for _, l in ipairs(p.lit) do render.SetModelLighting(l[1], l[2], l[3], l[4]) end
+end
+
 function R.DrawProps(ent)
 	if not ent.RoomProps then
 		ent.RoomProps = {}
@@ -238,38 +283,19 @@ function R.DrawProps(ent)
 				local p = ClientsideModel(d[1], RENDERGROUP_OPAQUE)
 				if IsValid(p) then
 					p:SetNoDraw(true)
-					p.spot, p.yaw = Vector(d[2], d[3], d[4]), d[5]
+					p.spot = Vector(d[2], d[3], d[4])
+					p.turn = istable(d[5]) and Angle(d[5][1], d[5][2], d[5][3]) or Angle(0, d[5], 0)
+					p.small = d.small
 					ent.RoomProps[#ent.RoomProps + 1] = p
 				end
 			end
 		end
 	end
-	local light = R.LightFn({ sky = ent.RoomArt and ent.RoomArt.sky or { 0.5, 0.5, 0.5 } })
 	render.SuppressEngineLighting(true)
 	for _, p in ipairs(ent.RoomProps) do
 		if IsValid(p) then
-			-- lit by the lamps of the room, not by the sky it is floating in
-			if not p.lit or p.litFor ~= ent.RoomArt then
-				p.litFor, p.lit = ent.RoomArt, {}
-				local z = p.spot.z + 26
-				for i, n in ipairs({ { 1, 0, 0 }, { -1, 0, 0 }, { 0, 1, 0 }, { 0, -1, 0 }, { 0, 0, 1 }, { 0, 0, -1 } }) do
-					local r, g, b = light(math.Clamp(p.spot.x, -X + 24, X - 24), math.Clamp(p.spot.y, -Y + 24, Y - 24), z, n[1], n[2], n[3])
-					-- the box of light is in the world's directions
-					p.lit[i] = { r / 255, g / 255, b / 255 }
-				end
-			end
-			local function dir(v)
-				local w = ent:LocalToWorldAngles(v:Angle()):Forward()
-				if math.abs(w.x) > 0.7 then return w.x > 0 and BOX_FRONT or BOX_BACK end
-				if math.abs(w.y) > 0.7 then return w.y > 0 and BOX_RIGHT or BOX_LEFT end
-				return w.z > 0 and BOX_TOP or BOX_BOTTOM
-			end
-			render.ResetModelLighting(0.3, 0.3, 0.3)
-			for i, v in ipairs({ Vector(1, 0, 0), Vector(-1, 0, 0), Vector(0, 1, 0), Vector(0, -1, 0), Vector(0, 0, 1), Vector(0, 0, -1) }) do
-				local l = p.lit[i]
-				render.SetModelLighting(dir(v), l[1], l[2], l[3])
-			end
-			local pos, ang = ent:LocalToWorld(p.spot), ent:LocalToWorldAngles(Angle(0, p.yaw, 0))
+			lightAs(ent, p, p.spot)
+			local pos, ang = ent:LocalToWorld(p.spot), ent:LocalToWorldAngles(p.turn)
 			p:SetPos(pos)
 			p:SetAngles(ang)
 			p:SetRenderOrigin(pos)
@@ -280,6 +306,32 @@ function R.DrawProps(ent)
 	end
 	render.SuppressEngineLighting(false)
 end
+
+-- the chairs are real seats of the game: here they only get the light of the room (they would
+-- take the light of the sky they are floating in). The ones of the sofa are not drawn
+local function drawSeat(s)
+	local room = s.PrRoom
+	if s:GetNW2Int("pr_seat", 0) == 2 then return end
+	if not IsValid(room) then s:DrawModel() return end
+	render.SuppressEngineLighting(true)
+	lightAs(room, s, room:WorldToLocal(s:GetPos()))
+	s:DrawModel()
+	render.SuppressEngineLighting(false)
+end
+
+function R.Seats(ent)
+	for _, s in ipairs(ents.FindByClass("prop_vehicle_prisoner_pod")) do
+		if s:GetNW2Int("pr_seat", 0) > 0 and s:GetPos():DistToSqr(ent:GetPos()) < 260 * 260 then
+			s.PrRoom = ent
+			if s.RenderOverride ~= drawSeat then s.RenderOverride = drawSeat end
+		end
+	end
+end
+
+-- DarkRP writes "press F2 to buy" over every vehicle
+hook.Add("HUDDrawDoorData", "Praetor.SitRoom", function(e)
+	if IsValid(e) and e:GetNW2Int("pr_seat", 0) > 0 then return true end
+end)
 
 -- ------------------------------------------------------------------ what is written on the walls
 

@@ -164,7 +164,7 @@ function PP.CanTouch(ply, e, kind)
 	if not IsValid(e) or e:IsWorld() then return true end
 	if e:IsPlayer() then return true end
 	if not IsValid(ply) or not ply:IsPlayer() then return true end
-	if e.PraetorSitProp then return P.Has(ply, "pp_all") end
+	if e.PraetorSitProp then return kind == "use" or P.Has(ply, "pp_all") end -- the chairs of the support room
 	local sid = e.PraetorOwnerSID
 	if sid and sid == ply:SteamID64() then return true end
 	if P.Has(ply, "pp_all") then return true end

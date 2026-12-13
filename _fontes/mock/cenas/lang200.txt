@@ -1,0 +1,19 @@
+set_overhead_typing|Dots while writing|Pontinhos enquanto escreve
+setd_overhead_typing|A bubble with three dots over who is writing in the chat. What they are writing is never shown before they send it.|Um balão com três pontinhos em cima de quem está escrevendo no chat. O que a pessoa escreve nunca aparece antes de ela enviar.
+set_overhead_bubble|Speech bubble|Balão de fala
+setd_overhead_bubble|When someone sends a message, it is written in a bubble over their head. Only for who also gets the message in the chat.|Quando alguém manda uma mensagem, ela é escrita num balão em cima da cabeça. Só para quem também recebe a mensagem no chat.
+set_scoreboard_style|Model of the TAB|Modelo do TAB
+setd_scoreboard_style|With a window, or open: no window, with the list over the blurred game. Each player can choose another one for themselves, in the TAB or in "This computer".|Com janela, ou aberto: sem janela, com a lista em cima do jogo desfocado. Cada jogador pode escolher outro só para ele, no próprio TAB ou em "Este computador".
+opt_window|With a window|Com janela
+opt_open|Open, no window|Aberto, sem janela
+cl_tab_style|Model of the TAB|Modelo do TAB
+cl_tab_style_auto|The server's choice|O que o servidor escolheu
+sb_to_open|Change to the open model, with no window (only for you)|Trocar para o modelo aberto, sem janela (só para você)
+sb_to_window|Change to the model with a window (only for you)|Trocar para o modelo com janela (só para você)
+sb_selected|Selected player|Jogador selecionado
+sb_connected|Players online|Jogadores conectados
+sb_open_hint|{V} online  ·  click a player for actions|{V} conectados  ·  clique num jogador para ver ações
+sb_open_hint2|{V} online  ·  click the player again to close the card|{V} conectados  ·  clique de novo no jogador para fechar o card
+sb_key_release|let go to close|solte para fechar
+sb_key_close|to close|para fechar
+sb_key_card|to close the card|para fechar o card

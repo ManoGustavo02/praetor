@@ -1,3 +1,26 @@
+[h2]2.0.0[/h2]
+[b]English[/b]
+A second model of the TAB, a tidy support room where everyone arrives sitting, and speech bubbles over the head.
+[list]
+[*][b]New TAB model[/b]: there are now two. The one you know, with a window, and an open one: no window, the list over the blurred game, and the card of a player only comes when you click them. The owner picks one in Settings > Scoreboard (TAB), and each player can change it for themselves with the button next to the views.
+[*][b]Support room, tidied up[/b]: the folders are on the shelves, the chair faces the desk, and the things on the desk are in their place.
+[*][b]Everyone arrives sitting[/b]: the staff behind the desk and the players in front of it, and the chairs turn to the front. E gets up and sits down again. With more people than chairs, they use the sofa, and the rest stand.
+[*][b]Typing[/b]: three dots show over the head of who is writing in the chat. What they are writing is never shown before they send it.
+[*][b]Speech bubble[/b]: when they send it, the message is written in a bubble over their head. Only who also gets the message in the chat sees it, and commands never show. Dots and bubble can be turned off in Settings > Tag above the head.
+[*][b]Event hats[/b]: in the TAB, the hats of Christmas, New Year and the June festival are now worn on the corner of the picture.
+[/list]
+
+[b]Português[/b]
+Um segundo modelo de TAB, a sala de atendimento organizada, com todo mundo já chegando sentado, e balões de fala em cima da cabeça.
+[list]
+[*][b]Novo modelo de TAB[/b]: agora são dois. O que você já conhece, com janela, e um aberto: sem janela, com a lista em cima do jogo desfocado, e o card do jogador só aparece quando você clica nele. O dono escolhe um em Configurações > Placar (TAB), e cada jogador pode trocar só para ele no botão ao lado das vistas.
+[*][b]Sala de atendimento organizada[/b]: as pastas estão nas prateleiras, a cadeira fica de frente para a mesa e as coisas da mesa estão no lugar.
+[*][b]Todo mundo chega sentado[/b]: a staff atrás da mesa e os jogadores na frente dela, e as cadeiras giram até a frente. E levanta e senta de novo. Com mais gente do que cadeira, usam o sofá, e o resto fica em pé.
+[*][b]Digitando[/b]: aparecem três pontinhos em cima da cabeça de quem está escrevendo no chat. O que a pessoa escreve nunca aparece antes de ela enviar.
+[*][b]Balão de fala[/b]: quando ela envia, a mensagem é escrita num balão em cima da cabeça. Só vê quem também recebe a mensagem no chat, e comandos nunca aparecem. Dá para desligar os pontinhos e o balão em Configurações > Tag em cima da cabeça.
+[*][b]Chapéus dos eventos[/b]: no TAB, os chapéus de Natal, Ano Novo e festa junina agora ficam vestidos no cantinho da foto.
+[/list]
+
 [h2]1.9.1[/h2]
 [b]English[/b]
 Fixes permissions of other addons showing twice in the list.

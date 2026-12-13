@@ -804,3 +804,50 @@ P.AddPhrases("pt", {
 })
 
 -- <<< 1.9.0
+
+-- >>> 2.0.0
+P.AddPhrases("en", {
+	set_overhead_typing = "Dots while writing",
+	setd_overhead_typing = "A bubble with three dots over who is writing in the chat. What they are writing is never shown before they send it.",
+	set_overhead_bubble = "Speech bubble",
+	setd_overhead_bubble = "When someone sends a message, it is written in a bubble over their head. Only for who also gets the message in the chat.",
+	set_scoreboard_style = "Model of the TAB",
+	setd_scoreboard_style = "With a window, or open: no window, with the list over the blurred game. Each player can choose another one for themselves, in the TAB or in \"This computer\".",
+	opt_window = "With a window",
+	opt_open = "Open, no window",
+	cl_tab_style = "Model of the TAB",
+	cl_tab_style_auto = "The server's choice",
+	sb_to_open = "Change to the open model, with no window (only for you)",
+	sb_to_window = "Change to the model with a window (only for you)",
+	sb_selected = "Selected player",
+	sb_connected = "Players online",
+	sb_open_hint = "{V} online  ·  click a player for actions",
+	sb_open_hint2 = "{V} online  ·  click the player again to close the card",
+	sb_key_release = "let go to close",
+	sb_key_close = "to close",
+	sb_key_card = "to close the card",
+})
+
+P.AddPhrases("pt", {
+	set_overhead_typing = "Pontinhos enquanto escreve",
+	setd_overhead_typing = "Um balão com três pontinhos em cima de quem está escrevendo no chat. O que a pessoa escreve nunca aparece antes de ela enviar.",
+	set_overhead_bubble = "Balão de fala",
+	setd_overhead_bubble = "Quando alguém manda uma mensagem, ela é escrita num balão em cima da cabeça. Só para quem também recebe a mensagem no chat.",
+	set_scoreboard_style = "Modelo do TAB",
+	setd_scoreboard_style = "Com janela, ou aberto: sem janela, com a lista em cima do jogo desfocado. Cada jogador pode escolher outro só para ele, no próprio TAB ou em \"Este computador\".",
+	opt_window = "Com janela",
+	opt_open = "Aberto, sem janela",
+	cl_tab_style = "Modelo do TAB",
+	cl_tab_style_auto = "O que o servidor escolheu",
+	sb_to_open = "Trocar para o modelo aberto, sem janela (só para você)",
+	sb_to_window = "Trocar para o modelo com janela (só para você)",
+	sb_selected = "Jogador selecionado",
+	sb_connected = "Jogadores conectados",
+	sb_open_hint = "{V} conectados  ·  clique num jogador para ver ações",
+	sb_open_hint2 = "{V} conectados  ·  clique de novo no jogador para fechar o card",
+	sb_key_release = "solte para fechar",
+	sb_key_close = "para fechar",
+	sb_key_card = "para fechar o card",
+})
+
+-- <<< 2.0.0

@@ -121,6 +121,7 @@ function P.UI.BuildFonts()
 	font("Praetor.Tag", SANS_BLACK, 13, 900, 12)
 	font("Praetor.Num", DISPLAY, 28, 400, 20)
 	font("Praetor.Hero", DISPLAY, 46, 400, 30)
+	font("Praetor.Giant", DISPLAY, 58, 400, 36)
 	font("Praetor.Mono", "Consolas", 15, 500, 13)
 
 	-- fixed sizes for 3D2D (scaled in the world, not on screen)
@@ -128,6 +129,7 @@ function P.UI.BuildFonts()
 	surface.CreateFont("Praetor.OH.Rank", { font = SANS_SEMI, size = 44, weight = 600, antialias = true, extended = true })
 	surface.CreateFont("Praetor.OH.Small", { font = SANS_SEMI, size = 40, weight = 600, antialias = true, extended = true })
 	surface.CreateFont("Praetor.OH.Tag", { font = SANS_BLACK, size = 42, weight = 900, antialias = true, extended = true })
+	surface.CreateFont("Praetor.OH.Chat", { font = SANS_SEMI, size = 50, weight = 600, antialias = true, extended = true })
 	defs["Praetor.OH.Name"] = { size = 64, weight = 700 }
 	defs["Praetor.OH.Small"] = { size = 40, weight = 600 }
 

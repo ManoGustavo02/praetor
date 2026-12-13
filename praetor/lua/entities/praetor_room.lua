@@ -30,9 +30,8 @@ local function shell()
 		box(-ox, -oy, 0, -X, oy, Z), box(X, -oy, 0, ox, oy, Z),
 		box(-X, -oy, 0, X, -Y, Z), box(-X, Y, 0, X, oy, Z),
 		box(-86, -46, 0, -39, 46, 31),      -- desk
-		box(50, 28, 0, 88, 53, 17), box(50, -51, 0, 88, -26, 17), -- armchairs (low: you can stand on them)
 		box(30, -Y, 0, 102, -92, 18),       -- sofa
-		box(-X, 74, 0, -150, 122, 86), box(-X, -122, 0, -150, -74, 86), -- shelves
+		box(-X, 73, 0, -149, 123, 87), box(-X, -123, 0, -149, -73, 87), -- shelves
 	}
 end
 
@@ -64,6 +63,10 @@ local FAR = 4200 * 4200
 function ENT:Think()
 	local R = P and P.SitRoom
 	if not R or not R.Update or EyePos():DistToSqr(self:GetPos()) > FAR then return end
+	if (self.NextSeats or 0) < CurTime() then
+		self.NextSeats = CurTime() + 0.5
+		R.Seats(self)
+	end
 	if not self.RoomArt or (self.NextLight or 0) < CurTime() then
 		self.NextLight = CurTime() + 6
 		R.Update(self)

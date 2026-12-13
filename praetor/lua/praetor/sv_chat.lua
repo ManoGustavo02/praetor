@@ -70,3 +70,9 @@ P.Receive("chat_delete", { perm = "chat_delete", rate = 2, max = 1024 }, functio
 	P.Send(nil, "chat_deleted", { sid = sid, text = text, by = ply:Nick() })
 	P.Log("chat", "l_chat_delete", { A = P.LogPly(ply), T = IsValid(target) and P.LogPly(target) or { s = sid, n = sid }, V = text }, { ply, target })
 end)
+
+-- the three dots over the head: only "typing" or "not typing", never the text
+P.Receive("typing", { rate = 3 }, function(ply, data)
+	ply:SetNW2Bool("pr_typing", data.on == true and P.Setting("overhead_typing") ~= false)
+end)
+hook.Add("PlayerSay", "Praetor.Typing", function(ply) if ply:GetNW2Bool("pr_typing", false) then ply:SetNW2Bool("pr_typing", false) end end)

@@ -263,7 +263,10 @@ local function drawPlayer(ply, alpha)
 	end
 	if title then
 		UI.DrawStyle(title, "Praetor.OH.Small", 0, above - 24, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER, A)
+		above = above - 50
 	end
+	-- what they say or are writing, on top of everything
+	if P.HeadBubble then P.HeadBubble(ply, alpha, above) end
 
 	-- card (green edge while the player talks)
 	local talking = s("overhead_voice") and ply:IsSpeaking()

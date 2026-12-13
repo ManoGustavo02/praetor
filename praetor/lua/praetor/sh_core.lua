@@ -47,6 +47,7 @@ P.Defaults = {
 	adminchat_prefix  = "@",
 	-- scoreboard
 	scoreboard        = true,
+	scoreboard_style  = "window",   -- window (framed) / open (no window, over the blurred game)
 	scoreboard_group  = "group",    -- group / rank / job / none
 	scoreboard_title  = "",
 	scoreboard_notice = "",         -- a line under the server name
@@ -73,6 +74,8 @@ P.Defaults = {
 	overhead_hours    = true,
 	overhead_staff    = true,       -- show the "on duty" seal
 	overhead_voice    = true,       -- microphone when the player talks
+	overhead_typing   = true,       -- three dots over who is writing in the chat
+	overhead_bubble   = true,       -- the message is written in a bubble over who sent it
 	overhead_target   = true,       -- aiming at a player shows their health and armor under the crosshair
 	-- moderation
 	afk_time          = 300,

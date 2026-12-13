@@ -193,6 +193,26 @@ function UI.Tablet(x, y, w, h, fill, trim)
 	UI.Comic(x, y, w - off, h - off, P.S(12), fill or C.panel, trim or C.line, off)
 end
 
+-- the whole screen blurred and dark, for screens without a window. The panel has to be at 0, 0
+local blurMat, gradUp, gradDown = Material("pp/blurscreen"), Material("vgui/gradient-u"), Material("vgui/gradient-d")
+function UI.Backdrop(w, h, amount)
+	surface.SetDrawColor(255, 255, 255)
+	surface.SetMaterial(blurMat)
+	for i = 1, 3 do
+		blurMat:SetFloat("$blur", amount * i / 3)
+		blurMat:Recompute()
+		render.UpdateScreenEffectTexture()
+		surface.DrawTexturedRect(0, 0, w, h)
+	end
+	surface.SetDrawColor(9, 7, 17, 165)
+	surface.DrawRect(0, 0, w, h)
+	surface.SetDrawColor(6, 4, 12, 150)
+	surface.SetMaterial(gradUp)
+	surface.DrawTexturedRect(0, 0, w, h * 0.3)
+	surface.SetMaterial(gradDown)
+	surface.DrawTexturedRect(0, h * 0.75, w, h * 0.25)
+end
+
 -- a big window: light outline, deeper shadow
 function UI.Window(x, y, w, h, fill)
 	UI.Comic(x, y, w, h, P.S(16), fill or Color(C.bg.r, C.bg.g, C.bg.b, 244), C.edge, P.S(6), 220)

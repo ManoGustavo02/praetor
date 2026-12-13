@@ -32,41 +32,30 @@ def take(t, f=lambda v: v):
         a[:, 5:8] = np.minimum(255, a[:, 5:8] * TINT.get(mid, (1, 1, 1)))
         tris.append((mid, a.reshape(-1, 3, 8)))
 take(shape)
-# furniture: triangles from vvd + vtx
-mf, mb = vpkls.load(ROOT + "hl2_misc_dir.vpk")
-def mdl(path):
-    b = path[:-4]; rd = lambda e: vpkls.read(ROOT + "hl2_misc_dir.vpk", mf, mb, b + e)
-    v = rd('.vvd'); n, fx, fs, ds = struct.unpack_from('<i', v, 16)[0], *struct.unpack_from('<3i', v, 48)
-    V = np.frombuffer(v, dtype=np.float32, count=n * 12, offset=ds).reshape(-1, 12)
-    pos, nor = V[:, 4:7], V[:, 7:10]
-    if fx:
-        o = []
-        for i in range(fx):
-            lod, sv, nv = struct.unpack_from('<3i', v, fs + i * 12); o += range(sv, sv + nv)
-        pos, nor = pos[o], nor[o]
-    m = rd('.mdl'); x = rd('.dx90.vtx'); out = []
-    nbp, bpo = struct.unpack_from('<2i', x, 28); bpM = struct.unpack_from('<2i', m, 232)[1]
-    for bp in range(nbp):
-        o = bpo + bp * 8; nm, mo = struct.unpack_from('<2i', x, o); oM = bpM + bp * 16; mM = oM + struct.unpack_from('<i', m, oM + 12)[0]
-        nl, lo = struct.unpack_from('<2i', x, o + mo); l = o + mo + lo; nme, meo = struct.unpack_from('<2i', x, l)
-        vidx = struct.unpack_from('<i', m, mM + 84)[0] // 48; mesh0 = mM + struct.unpack_from('<i', m, mM + 76)[0]
-        for me in range(nme):
-            q = l + meo + me * 9; nsg, sgo = struct.unpack_from('<2i', x, q); voff = struct.unpack_from('<i', m, mesh0 + me * 116 + 12)[0]
-            for sg in range(nsg):
-                r = q + sgo + sg * 25; nv, vo, ni, io_, ns, so = struct.unpack_from('<6i', x, r)
-                vid = [struct.unpack_from('<H', x, r + vo + k * 9 + 4)[0] for k in range(nv)]
-                idx = np.frombuffer(x, dtype=np.uint16, count=ni, offset=r + io_)
-                out += [vidx + voff + vid[i] for i in idx]
-    return pos[out], nor[out]
-for i in props.values():
-    try: P, N = mdl(i[1])
-    except Exception as e: print('mdl', i[1], e); continue
-    t = math.radians(i[5]); c, s = math.cos(t), math.sin(t); a = np.zeros((len(P), 8))
-    a[:, 0] = P[:, 0] * c - P[:, 1] * s + i[2]; a[:, 1] = P[:, 0] * s + P[:, 1] * c + i[3]; a[:, 2] = P[:, 2] + i[4]
-    nx, ny = N[:, 0] * c - N[:, 1] * s, N[:, 0] * s + N[:, 1] * c
-    sh = np.clip(.45 + .35 * N[:, 2] + .25 * nx, .15, 1) * 190
-    a[:, 5] = sh; a[:, 6] = sh * .95; a[:, 7] = sh * .85; tris.append(('prop', a.reshape(-1, 3, 8)))
-    print(i[1].split('/')[-1], a[:, :3].min(0).round(1), a[:, :3].max(0).round(1))
+# móveis com a pose e a textura de verdade
+import mdl, io as _io
+lf = L.eval("function(d) return Praetor.SitRoom.LightFn({sky={d,d*.98,d*.95}}) end")(day)
+def turn(a):
+    p, y, r = (a[1], a[2], a[3]) if type(a).__name__ == "_LuaTable" else (0, a, 0)
+    p, y, r = map(math.radians, (p, y, r)); cp, sp, cy, sy, cr, sr = math.cos(p), math.sin(p), math.cos(y), math.sin(y), math.cos(r), math.sin(r)
+    return np.array([[cp * cy, sr * sp * cy - cr * sy, cr * sp * cy + sr * sy], [cp * sy, sr * sp * sy + cr * cy, cr * sp * sy - sr * cy], [-sp, sr * cp, cr * cp]])
+seats = [("models/nova/chair_office02.mdl", -112, 0, 0, -90), ("models/nova/chair_office01.mdl", 42, 34, 0, 99), ("models/nova/chair_office01.mdl", 42, -34, 0, 81)]
+for d in [tuple(i[k] for k in range(1, 6)) for i in props.values()] + seats:
+    try: parts, dirs, _ = mdl.load(d[0])
+    except Exception as e: print('mdl', d[0], repr(e)[:80]); continue
+    R3 = turn(d[4])
+    for t, (P, N, UV) in parts.items():
+        if t not in TX:
+            b = mdl.texture(t, dirs)
+            TX[t] = np.asarray(vtfsheet.vtf(b).convert('RGB').resize((512, 512)), dtype=np.float32) / 255 if b else W1 * .6
+        P2, N2 = P @ R3.T + np.array(d[1:4]), N @ R3.T
+        a = np.zeros((len(P), 8)); a[:, :3] = P2; a[:, 3:5] = UV
+        z = min(80, max(30, d[3] + 12)); cx, cy = max(-146, min(146, d[1])), max(-106, min(106, d[2]))
+        box = {n: np.array(lf(cx, cy, z, *n)) * .82 for n in ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1))}
+        for k in range(3):
+            pos = np.array([0, 0, 0]); e = [0, 0, 0]; e[k] = 1; m_ = [0, 0, 0]; m_[k] = -1
+            w = N2[:, k:k + 1] ** 2; a[:, 5:8] += np.where(N2[:, k:k + 1] > 0, box[tuple(e)], box[tuple(m_)]) * w
+        tris.append((t, a.reshape(-1, 3, 8)))
 WW, HH = 900, 620
 def shot(eye, at, fov, out):
     eye, at = np.array(eye, float), np.array(at, float); f = at - eye; f /= np.linalg.norm(f); r = np.cross(f, [0, 0, 1]); r /= np.linalg.norm(r); u = np.cross(r, f)
@@ -100,7 +89,9 @@ def shot(eye, at, fov, out):
                 col = c * np.stack([at_(5), at_(6), at_(7)], 1) / 255
                 sub[m] = zz[m]; img[y0:y1 + 1, x0:x1 + 1][m] = col
     return Image.fromarray((np.clip(img, 0, 1) * 255).astype(np.uint8))
-views = [((158, 100, 78), (-100, -30, 40), 80), ((-158, 60, 76), (120, -40, 40), 80), ((150, -60, 66), (-60, 90, 50), 85), ((20, 0, 66), (-170, 0, 72), 75)]
-sheet = Image.new('RGB', (WW * 2, HH * 2))
+views = [((158, 100, 78), (-100, -30, 40), 80), ((-150, 70, 80), (40, -60, 30), 85), ((-30, 96, 70), (-165, 98, 46), 60), ((60, 0, 62), (-170, 0, 60), 78), ((-118, 2, 64), (40, 0, 40), 90), ((150, -60, 66), (20, 90, 40), 80)]
+if len(sys.argv) > 4: views = [views[int(k)] for k in sys.argv[4].split(",")]
+rows = -(-len(views) // 2)
+sheet = Image.new('RGB', (WW * 2, HH * rows))
 for i, (e, a, f) in enumerate(views): sheet.paste(shot(e, a, f, None), ((i % 2) * WW, (i // 2) * HH))
 sheet.save(sys.argv[2]); print('tris', sum(len(t) for _, t in tris))

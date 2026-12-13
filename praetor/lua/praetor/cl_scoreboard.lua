@@ -157,6 +157,19 @@ local function view()
 	return (v == "compact" or v == "cards") and v or "list"
 end
 
+-- The two models of the TAB: "window" (the framed board) and "open" (no window: the list over
+-- the blurred game, and the card only comes when a player is clicked). The owner picks one in
+-- Settings and each player can choose another for themselves.
+local styleVar = CreateClientConVar("praetor_tab_style", "auto", true, false, "Model of the Praetor TAB: auto (the server's), window or open")
+function SB.Style()
+	local v = styleVar:GetString()
+	if v ~= "window" and v ~= "open" then v = P.Setting("scoreboard_style") end
+	return v == "open" and "open" or "window"
+end
+local OPEN = false -- the model of the board that is on the screen now
+local function glass(a) return Color(10, 8, 18, a) end
+local function edge(a) return Color(255, 255, 255, a or 30) end
+
 -- players the board knows about (one looking at the ban screen is not on it)
 local function everyone()
 	local out = {}
@@ -247,8 +260,8 @@ local function layout(w)
 	end
 	L.stateR = cx - S(4)
 	L.stateL = L.stateR - S(STATE_W)
-	L.nameX = S(60)
-	L.nameW = math.Clamp(math.floor(w * 0.30), S(130), S(250))
+	L.nameX = S(OPEN and 68 or 60)
+	L.nameW = math.Clamp(math.floor(w * (OPEN and 0.36 or 0.30)), S(130), S(OPEN and 520 or 250))
 	-- the rank column needs room for one badge (DarkRP has more columns): the
 	-- names get narrower first; on very narrow windows the rank goes under the name
 	local room = L.stateL - S(6) - L.nameX - S(10)
@@ -402,6 +415,14 @@ end
 
 local function hoverAnim(s, ply) s.anim = UI.Lerp(s.anim or 0, (s:IsHovered() or SB.selected == ply) and 1 or 0, 14) return SB.selected == ply end
 local function plate(s, w, h, sel)
+	if OPEN then
+		-- dark glass with a thin edge; yours and the one you picked are lit
+		local lit = sel or s.ply == LocalPlayer()
+		local a = s.anim
+		local fill = sel and Color(46, 32, 92, 205) or Color(10 + 22 * a, 8 + 16 * a, 18 + 42 * a, 165 + 35 * a)
+		UI.Round(0, 0, w - S(3), h, S(12), fill, lit and C.bronzeL or edge(26 + 44 * a), lit and UI.BW() or 1)
+		return w - S(3), h
+	end
 	-- comic piece: a hard shadow shows on hover / selection
 	local off = S(3)
 	if s.anim > 0.02 then UI.Round(off, off, w - off, h - off, S(12), Color(C.ink.r, C.ink.g, C.ink.b, 210 * s.anim)) end
@@ -417,25 +438,32 @@ local ROW_H, COMPACT_H = 46, 34
 local function makeRow(parent, ply, onSelect, compact)
 	local rowH = S(compact and COMPACT_H or ROW_H)
 	local avS = S(compact and 24 or 34)
+	local avX, under = S(16) + (S(34) - avS) / 2, S(3)
+	if OPEN then
+		rowH, avS, under = S(compact and 40 or 56), S(compact and 28 or 40), 0
+		avX = S(14) + (S(40) - avS) / 2
+	end
 	local row = vgui.Create("DButton", parent)
 	row:SetText("")
 	row:SetTall(rowH)
 	row:Dock(TOP)
-	row:DockMargin(0, 0, 0, S(compact and 2 or 4))
+	row:DockMargin(0, 0, 0, S(OPEN and (compact and 4 or 8) or (compact and 2 or 4)))
 	row.ply = ply
 	local av = UI.FramedAvatar(row, avS, ply)
-	av:SetPos(S(16) + (S(34) - avS) / 2, math.floor((rowH - S(3) - avS) / 2))
+	av:SetPos(avX, math.floor((rowH - under - avS) / 2))
 	av:SetMouseInputEnabled(false)
 	row.OnCursorEntered = function() UI.Sound("hover") end
 	row.PaintOver = function(_, _, h)
-		if IsValid(ply) then medal(ply, S(16) + (S(34) - avS) / 2 + avS - S(2), (h - S(3)) / 2 + avS / 2 - S(2), S(compact and 6 or 7)) end
+		if IsValid(ply) then medal(ply, avX + avS - S(2), (h - under) / 2 + avS / 2 - S(2), S(compact and 6 or 7)) end
 	end
 	row.Paint = function(s, w, h)
 		if not IsValid(ply) then return end
 		local mode = SB.Mode()
 		w, h = plate(s, w, h, hoverAnim(s, ply))
 		local stripe, nameCol = look(ply, mode)
-		if stripe then UI.Round(S(6), S(8), S(4), h - S(16), S(2), stripe) end
+		if OPEN and not stripe and SB.selected == ply then stripe = C.bronzeL end
+		if stripe and OPEN then UI.Round(0, math.floor(h * 0.27), S(4), math.floor(h * 0.46), S(2), stripe)
+		elseif stripe then UI.Round(S(6), S(8), S(4), h - S(16), S(2), stripe) end
 
 		local L = layout(w)
 		local bh = S(compact and 20 or 22)
@@ -447,11 +475,11 @@ local function makeRow(parent, ply, onSelect, compact)
 		local title = ply:GetPraetorTitle()
 		local myTag = mode == "ttt" and tttTag(ply) or nil
 		local two = not compact and (title or rankBelow or myTag)
-		local ny = two and h / 2 - S(9) or h / 2
+		local ny = two and h / 2 - S(OPEN and 10 or 9) or h / 2
 		local fx = drawFlag(ply, L.nameX, ny)
-		UI.Name(ply:Nick(), compact and "Praetor.SmallB" or "Praetor.BodyB", L.nameX + fx, ny, nameCol, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER, L.nameW - fx)
+		UI.Name(ply:Nick(), compact and "Praetor.SmallB" or OPEN and "Praetor.H2" or "Praetor.BodyB", L.nameX + fx, ny, nameCol, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER, L.nameW - fx)
 		if two then
-			local x, sy = L.nameX, h / 2 + S(11)
+			local x, sy = L.nameX, h / 2 + S(OPEN and 13 or 11)
 			local right = L.nameX + L.nameW
 			if myTag then
 				local tt = P.Upper(P.L(myTag.key))
@@ -751,7 +779,25 @@ local function buildCard(card, ply)
 		end
 		return
 	end
-	card.Paint = function(_, w, h) UI.Tablet(0, 0, w, h, Color(C.panel.r, C.panel.g, C.panel.b, 215), C.line) end
+	-- the open model has a line at the top of the card, with the button that closes it
+	local top = card.HeadH or 0
+	card.Paint = function(_, w, h)
+		if not OPEN then UI.Tablet(0, 0, w, h, Color(C.panel.r, C.panel.g, C.panel.b, 215), C.line) return end
+		UI.Round(0, 0, w - S(4), h - S(4), S(14), glass(205), edge(52), 1)
+		UI.Text(UI.Fit(P.Upper(P.L("sb_selected")), "Praetor.Tiny", w - S(70)), "Praetor.Tiny", S(14), S(6) + top / 2, C.muted, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+	end
+	if card.OnX then
+		local x = vgui.Create("DButton", card)
+		x:SetText("")
+		x:SetSize(S(26), S(26))
+		x:SetPos(card:GetWide() - S(4) - S(8) - S(26), S(6) + math.floor((top - S(26)) / 2))
+		x.Paint = function(b, w, h)
+			b.hov = UI.Lerp(b.hov or 0, b:IsHovered() and 1 or 0, 14)
+			if b.hov > 0.02 then UI.Round(0, 0, w, h, S(8), Color(C.crimson.r, C.crimson.g, C.crimson.b, 190 * b.hov)) end
+			UI.Icon("cross", (w - 16) / 2, (h - 16) / 2, 16, Color(255, 255, 255, 170 + 85 * b.hov))
+		end
+		x.DoClick = function() UI.Sound("click") card.OnX() end
+	end
 	-- a new player in the card: it pops in
 	card:SetAlpha(0)
 	card:AlphaTo(255, 0.16)
@@ -762,9 +808,9 @@ local function buildCard(card, ply)
 	local iw = cw - pad * 2
 
 	-- model with a soft floor; flag and time of the visit on it, and the pin
-	local mdlH = math.Clamp(math.floor(ch * 0.26), S(130), S(210))
+	local mdlH = math.Clamp(math.floor(ch * (OPEN and 0.24 or 0.26)), S(OPEN and 100 or 130), S(210))
 	local stage = vgui.Create("DPanel", card)
-	stage:SetPos(pad, pad)
+	stage:SetPos(pad, pad + top)
 	stage:SetSize(iw, mdlH)
 	stage.Paint = function(_, w, h)
 		-- a little comic stage: dark backdrop, halftone dots and a spotlight on the floor
@@ -838,7 +884,7 @@ local function buildCard(card, ply)
 	-- name, badges, title, SteamID
 	-- each line is placed from the real height of the line above, so a long or
 	-- non-Latin name never touches the rank and the SteamID has its own line
-	local y = pad + mdlH + S(8)
+	local y = pad + top + mdlH + S(8)
 	local nameH = math.max(UI.FontH("Praetor.H2"), UI.NameH(ply:Nick(), "Praetor.H2"))
 	local badgeY = nameH + S(5)
 	local lineY = badgeY + S(22) + S(6)
@@ -1126,19 +1172,22 @@ function SB.Open()
 	SB.Keep(false)
 	SB.query = ""
 	SB.UpdatePodium()
-	local OFF = S(6)
+	OPEN = SB.Style() == "open"
+	local OFF = OPEN and 0 or S(6)
 	local w = math.min(ScrW() - S(40), S(1260))
 	local h = math.min(ScrH() - S(90), S(850))
-	local cardW = math.Clamp(math.floor(w * 0.28), S(290), S(344))
+	local boxW = w
+	if OPEN then w, h, boxW = ScrW(), ScrH(), math.min(math.floor(ScrW() * 0.8), S(1460)) end
+	local cardW = math.Clamp(math.floor(boxW * 0.28), S(290), S(344))
 	local ev = UI.Event("scoreboard")
 	-- an EditablePanel: text boxes only get the keyboard inside one
 	local f = vgui.Create("EditablePanel")
 	SB.frame = f
 	f:SetSize(w, h)
-	f:SetPos(math.floor((ScrW() - w) / 2), math.floor((ScrH() - h) / 2) + (ev and S(14) or 0))
+	f:SetPos(math.floor((ScrW() - w) / 2), math.floor((ScrH() - h) / 2) + (ev and not OPEN and S(14) or 0))
 	f:MakePopup()
 	f:SetKeyboardInputEnabled(false)
-	UI.PopIn(f, 0.3)
+	if OPEN then f:SetAlpha(0) f:AlphaTo(255, 0.16) else UI.PopIn(f, 0.3) end
 	SB.cols = columns()
 
 	-- ---------------------------------------------------------------- measures
@@ -1148,10 +1197,20 @@ function SB.Open()
 	local FOOT = S(34)
 	local notice = P.Trim(tostring(P.Setting("scoreboard_notice") or ""))
 	local top = HEAD + S(12)
+	if OPEN then
+		-- no window: the same parts, in a column in the middle of the screen
+		pad = math.floor((ScrW() - boxW) / 2)
+		HEAD = math.max(S(28), math.floor(ScrH() * 0.06)) + S(76)
+		FOOT = S(72)
+		top = HEAD + S(50)
+	end
 	local noticeY = top
 	if notice ~= "" then top = top + S(30) + S(8) end
 	local listX, listW = pad, pw - cardW - pad * 2 - S(12)
+	if OPEN then listW = boxW + S(3) end
 	local stats = P.Setting("scoreboard_stats") ~= false
+	local showStats = stats
+	if OPEN then stats = false end -- there they are in the line under the title
 	local statsY = top
 	local y = top
 	if stats then y = y + S(46) + S(10) end
@@ -1163,7 +1222,154 @@ function SB.Open()
 
 	local thumb = P.MapThumb and P.MapThumb(game.GetMap())
 	local sky, deco = {}, {}
+	-- what the header counts, in both models: { icon, text, colour }
+	local function counters(all, mode)
+		local staff, police, wanted = 0, 0, 0
+		for _, p in ipairs(all) do
+			if P.IsStaff(p) then staff = staff + 1 end
+			if mode == "darkrp" then
+				if isCP(p) then police = police + 1 end
+				if rp(p, "wanted") then wanted = wanted + 1 end
+			end
+		end
+		local chips = { { "shield", staff .. " " .. P.L("sb_staff_on") } }
+		if mode == "darkrp" then
+			chips[#chips + 1] = { "police", police .. " " .. P.L("sb_police_on") }
+			if wanted > 0 then chips[#chips + 1] = { "wanted", wanted .. " " .. P.L("sb_wanted_on"), C.crimson } end
+		elseif mode == "ttt" then
+			local tc = tttClock()
+			if tc then chips[#chips + 1] = { "clock", tc } end
+			local left = GetGlobalInt("ttt_rounds_left", -1)
+			if left >= 0 then chips[#chips + 1] = { "bolt", P.L("sb_rounds_left", { V = left }) } end
+		end
+		if ev then chips[#chips + 1] = { UI.EventInfo[ev].icon, P.L("ev_" .. ev), UI.EventInfo[ev].col } end
+		return chips
+	end
+	local function drawNotice(x, w2)
+		UI.Round(x, noticeY, w2, S(30), S(10), Color(70, 52, 16, 235), C.amber)
+		UI.Icon("megaphone", x + S(10), noticeY + (S(30) - 18) / 2, 18)
+		UI.Text(UI.Fit(notice, "Praetor.SmallB", w2 - S(50)), "Praetor.SmallB", x + S(38), noticeY + S(15), C.ivory, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+	end
+	-- the last things that happened, from x up to `limit`; returns how many fit
+	local function drawFeed(x, fy, limit, max)
+		local shown = 0
+		for _, e in ipairs(SB.Feed) do
+			local info = FEED[e.kind]
+			local ago = math.floor(RealTime() - e.t)
+			if info and ago < 600 then
+				local txt = P.L(info[2], { S = UI.Fit(UI.PlainName(e.name), "Praetor.Small", S(150)) })
+				local when = ago < 60 and ago .. "s" or math.floor(ago / 60) .. "m"
+				surface.SetFont("Praetor.Small")
+				local tw = surface.GetTextSize(txt)
+				surface.SetFont("Praetor.Tiny")
+				local aw = surface.GetTextSize(when)
+				local total = 16 + S(6) + tw + S(6) + aw
+				if x + total > limit or shown >= max then break end
+				local a = shown == 0 and 255 or 150
+				UI.Icon(info[1], x, fy - 8, 16, Color(255, 255, 255, a))
+				UI.Text(txt, "Praetor.Small", x + 16 + S(6), fy, Color(C.text.r, C.text.g, C.text.b, a), TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+				UI.Text(when, "Praetor.Tiny", x + 16 + S(6) + tw + S(6), fy, C.dim, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+				x = x + total + S(18)
+				shown = shown + 1
+			end
+		end
+		return shown
+	end
+
+	local function paintOpen()
+		local mode, all = SB.Mode(), everyone()
+		UI.Backdrop(pw, ph, 5)
+		if ev then UI.EventSky(sky, ev, 0, 0, pw, ph, ev == "halloween" and 8 or 60, 0.5) end
+		local x1, x2 = pad, pad + boxW
+		local hy, hh = HEAD - S(76), S(76)
+
+		-- left: picture of the map, a thin line, the title and the line under it
+		if not thumb and P.MapThumb then thumb = P.MapThumb(game.GetMap()) end
+		UI.Round(x1 - 1, hy - 1, hh + 2, hh + 2, S(12), glass(180), edge(60), 1)
+		if thumb then
+			surface.SetMaterial(thumb)
+			surface.SetDrawColor(255, 255, 255)
+			surface.DrawTexturedRect(x1 + S(4), hy + S(4), hh - S(8), hh - S(8))
+		else
+			UI.Icon("map", x1 + (hh - 32) / 2, hy + (hh - 32) / 2, 32)
+		end
+		if ev then UI.EventPic(ev, x1 + S(4), hy + S(4), hh - S(8)) end
+		UI.Rect(x1 + hh + S(20), hy + S(4), 1, hh - S(8), edge(90))
+		local tx = x1 + hh + S(40)
+
+		-- right: how many are here, and before it staff, police, the clock of the round...
+		local count = string.format("%02d / %02d", #all, game.MaxPlayers())
+		local label = P.Upper(P.L("sb_connected"))
+		surface.SetFont("Praetor.Hero")
+		local cw2 = surface.GetTextSize(count)
+		surface.SetFont("Praetor.Tiny")
+		local blockW = math.max(cw2, (surface.GetTextSize(label)))
+		UI.Text(count, "Praetor.Hero", x2, hy + S(28), color_white, TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
+		UI.Text(label, "Praetor.Tiny", x2, hy + S(62), C.muted, TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
+		local title = P.Upper(P.L("sb_players"))
+		surface.SetFont("Praetor.Giant")
+		local titleW = surface.GetTextSize(title)
+		local x = x2 - blockW - S(26)
+		local cy = hy + S(12)
+		for _, c in ipairs(counters(all, mode)) do
+			surface.SetFont("Praetor.SmallB")
+			local tw = surface.GetTextSize(c[2]) + S(44)
+			if x - tw < tx + titleW + S(24) then break end
+			x = x - tw
+			local col = c[3]
+			UI.Round(x, cy, tw, S(32), S(16), col and Color(col.r, col.g, col.b, 150) or glass(150), col and Color(col.r, col.g, col.b) or edge(40), 1)
+			UI.Icon(c[1], x + S(10), cy + (S(32) - 20) / 2, 20)
+			UI.Text(c[2], "Praetor.SmallB", x + S(34), cy + S(16), col and color_white or C.text, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+			x = x - S(8)
+		end
+		draw.SimpleText(title, "Praetor.Giant", tx + S(3), hy + S(28) + S(4), C.bronze, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+		draw.SimpleText(title, "Praetor.Giant", tx, hy + S(28), color_white, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+		local sub = P.Trim(tostring(P.Setting("scoreboard_title") or ""))
+		if sub == "" then sub = mode == "darkrp" and "DarkRP" or mode == "ttt" and "Trouble in Terrorist Town" or (GAMEMODE and GAMEMODE.Name) or engine.ActiveGamemode() end
+		UI.Text(UI.Fit(P.Upper(sub), "Praetor.SmallB", math.max(S(80), x - tx)), "Praetor.SmallB", tx, hy + S(64), C.bronzeL, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+
+		-- under it: the server on the left; the map and the numbers of the server on the right
+		local ly = HEAD + S(26)
+		local right = x2
+		right = right - UI.Text(game.GetMap(), "Praetor.Small", right, ly, C.text, TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER) - S(20)
+		if showStats then
+			for _, t in ipairs(serverTiles(all)) do
+				local lab, val = P.Upper(P.L(t[2])), tostring(t[3])
+				surface.SetFont("Praetor.SmallB")
+				local vw = surface.GetTextSize(val)
+				surface.SetFont("Praetor.Tiny")
+				local lw = surface.GetTextSize(lab)
+				local total = 16 + S(6) + lw + S(6) + vw
+				if right - total < x1 + boxW * 0.4 then break end
+				local at = right - total
+				UI.Icon(t[1], at, ly - 8, 16, Color(255, 255, 255, 200))
+				UI.Text(lab, "Praetor.Tiny", at + 16 + S(6), ly, C.dim, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+				UI.Text(val, "Praetor.SmallB", right, ly, t[4] or C.text, TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
+				right = at - S(18)
+			end
+		end
+		UI.Text(UI.Fit(GetHostName(), "Praetor.BodyB", right - x1 - S(10)), "Praetor.BodyB", x1, ly, C.ivory, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+		if notice ~= "" then drawNotice(x1, boxW) end
+
+		-- bottom of the screen: what happened, what to do, and how to close
+		local fy = ph - S(36)
+		local hint = P.L(f.cardOpen and "sb_open_hint2" or "sb_open_hint", { V = #all })
+		surface.SetFont("Praetor.Body")
+		local hw = surface.GetTextSize(hint)
+		UI.Text(hint, "Praetor.Body", pw / 2, fy, C.text, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+		drawFeed(f.linksX or S(28), fy, pw / 2 - hw / 2 - S(24), 2)
+		local key = SB.kept and "ESC" or "TAB"
+		local kt = P.L(SB.kept and (f.cardOpen and "sb_key_card" or "sb_key_close") or "sb_key_release")
+		local kx = f.keyX or pw - S(28)
+		kx = kx - UI.Text(kt, "Praetor.Body", kx, fy, C.text, TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER) - S(12)
+		surface.SetFont("Praetor.SmallB")
+		local kw = surface.GetTextSize(key) + S(22)
+		UI.Round(kx - kw, fy - S(15), kw, S(30), S(8), glass(150), edge(190), 1)
+		UI.Text(key, "Praetor.SmallB", kx - kw / 2, fy, color_white, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+	end
+
 	f.Paint = function()
+		if OPEN then paintOpen() return end
 		local mode = SB.Mode()
 		UI.Window(0, 0, pw, ph, Color(C.bg.r, C.bg.g, C.bg.b, 214))
 		local bw = UI.BW()
@@ -1184,32 +1390,12 @@ function SB.Open()
 			UI.Round(tx, ty, ts, ts, S(8), C.panel3)
 			UI.Icon("map", tx + (ts - 32) / 2, ty + (ts - 32) / 2, 32)
 		end
-		if ev then UI.EventPic(ev, tx, ty, ts) end
+		if ev then UI.EventPic(ev, tx, ty, ts, true) end
 
 		-- right: counters (the padlock has its own place at the end)
 		local all = everyone()
-		local staff, police, wanted = 0, 0, 0
-		for _, p in ipairs(all) do
-			if P.IsStaff(p) then staff = staff + 1 end
-			if mode == "darkrp" then
-				if isCP(p) then police = police + 1 end
-				if rp(p, "wanted") then wanted = wanted + 1 end
-			end
-		end
-		local chips = {
-			{ "players", #all .. " / " .. game.MaxPlayers() },
-			{ "shield", staff .. " " .. P.L("sb_staff_on") },
-		}
-		if mode == "darkrp" then
-			chips[#chips + 1] = { "police", police .. " " .. P.L("sb_police_on") }
-			if wanted > 0 then chips[#chips + 1] = { "wanted", wanted .. " " .. P.L("sb_wanted_on"), C.crimson } end
-		elseif mode == "ttt" then
-			local tc = tttClock()
-			if tc then chips[#chips + 1] = { "clock", tc } end
-			local left = GetGlobalInt("ttt_rounds_left", -1)
-			if left >= 0 then chips[#chips + 1] = { "bolt", P.L("sb_rounds_left", { V = left }) } end
-		end
-		if ev then chips[#chips + 1] = { UI.EventInfo[ev].icon, P.L("ev_" .. ev), UI.EventInfo[ev].col } end
+		local chips = counters(all, mode)
+		table.insert(chips, 1, { "players", #all .. " / " .. game.MaxPlayers() })
 		-- the chips that fit next to a name of at least S(200); the name gets the rest
 		local right = pw - pad - S(38) - S(10)
 		local nameX = tx + ts + S(14)
@@ -1245,12 +1431,7 @@ function SB.Open()
 		end
 		UI.Text(UI.Fit(sub, "Praetor.Small", math.max(S(40), leftW - (sx - nameX))), "Praetor.Small", sx, sy, C.muted, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
 
-		if notice ~= "" then
-			local nw = pw - pad * 2
-			UI.Round(pad, noticeY, nw, S(30), S(10), Color(70, 52, 16, 235), C.amber)
-			UI.Icon("megaphone", pad + S(10), noticeY + (S(30) - 18) / 2, 18)
-			UI.Text(UI.Fit(notice, "Praetor.SmallB", nw - S(50)), "Praetor.SmallB", pad + S(38), noticeY + S(15), C.ivory, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
-		end
+		if notice ~= "" then drawNotice(pad, pw - pad * 2) end
 
 		if stats then
 			local tiles = serverTiles(all)
@@ -1271,27 +1452,7 @@ function SB.Open()
 
 		-- bottom: the last things that happened
 		local fy = ph - FOOT / 2
-		local fx, shown = pad, 0
-		for _, e in ipairs(SB.Feed) do
-			local info = FEED[e.kind]
-			local ago = math.floor(RealTime() - e.t)
-			if info and ago < 600 then
-				local txt = P.L(info[2], { S = UI.Fit(UI.PlainName(e.name), "Praetor.Small", S(150)) })
-				local when = ago < 60 and ago .. "s" or math.floor(ago / 60) .. "m"
-				surface.SetFont("Praetor.Small")
-				local tw = surface.GetTextSize(txt)
-				surface.SetFont("Praetor.Tiny")
-				local aw = surface.GetTextSize(when)
-				local total = 16 + S(6) + tw + S(6) + aw
-				if fx + total > (f.linksX or pw) - S(20) then break end
-				local a = shown == 0 and 255 or 150
-				UI.Icon(info[1], fx, fy - 8, 16, Color(255, 255, 255, a))
-				UI.Text(txt, "Praetor.Small", fx + 16 + S(6), fy, Color(C.text.r, C.text.g, C.text.b, a), TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
-				UI.Text(when, "Praetor.Tiny", fx + 16 + S(6) + tw + S(6), fy, C.dim, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
-				fx = fx + total + S(18)
-				shown = shown + 1
-			end
-		end
+		local shown = drawFeed(pad, fy, (f.linksX or pw) - S(20), 99)
 		if shown == 0 then
 			UI.Text(UI.Fit(P.L("sb_hint"), "Praetor.Small", (f.linksX or pw) - pad - S(20)), "Praetor.Small", pad, fy, C.dim, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
 		end
@@ -1309,10 +1470,19 @@ function SB.Open()
 	lock:SetText("")
 	lock:SetSize(S(38), S(38))
 	lock:SetPos(pw - pad - S(38), math.floor((HEAD - S(38)) / 2))
+	if OPEN then
+		lock:SetPos(pw - S(28) - S(36), ph - S(36) - S(19))
+		f.keyX = pw - S(28) - S(36) - S(16)
+	end
 	lock:SetTooltip(P.L("sb_keep_d"))
 	lock.Paint = function(s, lw, lh)
 		s.hov = UI.Lerp(s.hov or 0, s:IsHovered() and 1 or 0, 14)
 		local on = SB.kept
+		if OPEN then
+			UI.Round(0, 0, lw - S(2), lh, S(10), on and C.bronze or glass(150 + 60 * s.hov), on and C.bronzeL or edge(50 + 90 * s.hov), 1)
+			UI.Icon(on and "lock" or "lock_ok", (lw - S(2) - 20) / 2, (lh - 20) / 2, 20)
+			return
+		end
 		UI.Round(S(2), S(3), lw - S(2), lh - S(3), S(12), C.ink)
 		UI.Round(0, 0, lw - S(2), lh - S(3), S(12), on and C.bronze or P.LerpColor(s.hov, C.panel2, C.hover), on and C.ink or P.LerpColor(s.hov, C.line, C.lineL))
 		UI.Icon(on and "lock" or "lock_ok", (lw - S(2) - 20) / 2, (lh - S(3) - 20) / 2, 20)
@@ -1337,12 +1507,14 @@ function SB.Open()
 	search.PaintOver = function(_, _, eh) UI.Icon("search", S(10), (eh - 16) / 2, 16) end
 	typing(search)
 
+	-- the colours of the buttons of this bar: solid in the window, glass without it
+	local plain, plainHov, rim = OPEN and glass(150) or C.panel2, OPEN and Color(40, 30, 74, 210) or C.hover, OPEN and edge(40) or C.line
 	local segW = S(34) * #VIEWS + S(6)
 	local seg = vgui.Create("DPanel", tools)
 	seg:SetPos(listW - segW, 0)
 	seg:SetSize(segW, S(32))
 	seg.Paint = function(s, sw, sh)
-		UI.Round(0, 0, sw, sh, S(12), C.bg, C.line)
+		UI.Round(0, 0, sw, sh, S(12), OPEN and plain or C.bg, rim)
 		local to = 0
 		for i, v in ipairs(VIEWS) do if view() == v[1] then to = i - 1 end end
 		s.at = UI.Lerp(s.at or to, to, 16)
@@ -1364,12 +1536,48 @@ function SB.Open()
 		b.DoClick = function() if view() ~= v[1] then UI.Sound("tab") RunConsoleCommand("praetor_tab_view", v[1]) viewVar:SetString(v[1]) SB.dirty, SB.fresh = true, true end end
 	end
 
+	-- goes from one model of the TAB to the other (only on this computer)
+	local swap = vgui.Create("DButton", tools)
+	swap:SetText("")
+	swap:SetTooltip(P.L(OPEN and "sb_to_window" or "sb_to_open"))
+	swap:SetSize(S(34), S(32))
+	swap:SetPos(listW - segW - S(8) - S(34), 0)
+	swap.Paint = function(b, bw, bh)
+		b.hov = UI.Lerp(b.hov or 0, b:IsHovered() and 1 or 0, 14)
+		UI.Round(0, 0, bw, bh, S(12), P.LerpColor(b.hov, plain, plainHov), P.LerpColor(b.hov, rim, C.lineL))
+		local n, t = S(16), math.max(1, S(2))
+		local ix, iy = math.floor((bw - n) / 2), math.floor((bh - n) / 2)
+		local col = Color(255, 255, 255, 170 + 85 * b.hov)
+		if OPEN then
+			-- a small window
+			UI.Outline(ix, iy, n, n, col, t)
+			UI.Rect(ix, iy, n, S(5), col)
+		else
+			-- the four corners of the screen
+			local c = S(6)
+			for _, q in ipairs({ { ix, iy, 1, 1 }, { ix + n, iy, -1, 1 }, { ix, iy + n, 1, -1 }, { ix + n, iy + n, -1, -1 } }) do
+				UI.Rect(q[3] > 0 and q[1] or q[1] - c, q[4] > 0 and q[2] or q[2] - t, c, t, col)
+				UI.Rect(q[3] > 0 and q[1] or q[1] - t, q[4] > 0 and q[2] or q[2] - c, t, c, col)
+			end
+		end
+	end
+	swap.DoClick = function()
+		UI.Sound("tab")
+		local to, kept = OPEN and "window" or "open", SB.kept
+		RunConsoleCommand("praetor_tab_style", to)
+		styleVar:SetString(to)
+		f:Remove()
+		SB.frame = nil
+		SB.Open()
+		SB.Keep(kept)
+	end
+
 	-- one button for all the filters: it draws the chips that fit and knows which was clicked
 	local chipsX = search:GetWide() + S(10)
 	local chipBar = vgui.Create("DButton", tools)
 	chipBar:SetText("")
 	chipBar:SetPos(chipsX, 0)
-	chipBar:SetSize(listW - segW - S(10) - chipsX, S(32))
+	chipBar:SetSize(listW - segW - S(42) - S(10) - chipsX, S(32))
 	local hits, lit = {}, {}
 	chipBar.Paint = function(s, bw, bh)
 		hits = {}
@@ -1394,7 +1602,7 @@ function SB.Open()
 					local l = lit[flt[1]] or { on and 1 or 0, 0 }
 					lit[flt[1]] = l
 					l[1], l[2] = UI.Lerp(l[1], on and 1 or 0, 14), UI.Lerp(l[2], hov and 1 or 0, 14)
-					UI.Round(x, S(1), total, ch, ch / 2, P.LerpColor(l[1], P.LerpColor(l[2], C.panel2, C.hover), C.bronze), P.LerpColor(l[1], C.line, C.ink))
+					UI.Round(x, S(1), total, ch, ch / 2, P.LerpColor(l[1], P.LerpColor(l[2], plain, plainHov), C.bronze), P.LerpColor(l[1], rim, C.ink))
 					UI.Text(label, "Praetor.SmallB", x + S(12), bh / 2, P.LerpColor(l[1], C.text, color_white), TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
 					UI.Round(x + total - S(7) - nw, bh / 2 - S(9), nw, S(18), S(9), P.LerpColor(l[1], C.bg, C.ink))
 					UI.Text(num, "Praetor.Tiny", x + total - S(7) - nw / 2, bh / 2, on and color_white or C.muted, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
@@ -1468,44 +1676,78 @@ function SB.Open()
 
 	list = UI.Scroll(f)
 
+	local card = vgui.Create("DPanel", f)
+	local cardTop = OPEN and colsY + S(24) or top
+	card:SetPos(pw - cardW - pad, cardTop)
+	card:SetSize(cardW + S(4), ph - FOOT - cardTop)
+	f.cardK = 0
+
 	local function placeList()
 		local cards = view() == "cards"
 		colHead:SetVisible(not cards)
 		local ly = cards and colsY or (colsY + S(24))
+		-- the open model: the list gives room to the card when it comes
+		local k = 1 - (1 - f.cardK) ^ 3
+		local lw = listW - (OPEN and math.floor((cardW + S(18)) * k) or 0)
+		colHead:SetWide(lw)
 		list:SetPos(listX, ly)
-		list:SetSize(listW, ph - FOOT - ly)
+		list:SetSize(lw, ph - FOOT - ly)
+		if OPEN then
+			card:SetPos(pad + boxW - cardW + math.floor(S(60) * (1 - k)), cardTop)
+			card:SetVisible(f.cardK > 0)
+			if not f.cardOpen then card:SetAlpha(255 * f.cardK) end
+		end
 	end
 
-	local card = vgui.Create("DPanel", f)
-	card:SetPos(pw - cardW - pad, top)
-	card:SetSize(cardW + S(4), ph - FOOT - top)
+	local function closeCard()
+		f.cardOpen = false
+		SB.selected = nil
+		card:Stop()
+	end
+	if OPEN then
+		card.HeadH, card.OnX = S(28), closeCard
+		card:SetVisible(false)
+		f.OnMousePressed = function() if f.cardOpen then closeCard() end end
+	end
 
 	local function pick(ply)
+		-- the same player again: the card goes away
+		if OPEN and f.cardOpen and SB.selected == ply then closeCard() return end
 		SB.selected = ply
+		f.cardOpen = true
+		card:Stop()
 		buildCard(card, ply)
 	end
 
 	-- ---------------------------------------------------------------- links of the server
-	local lx = pw - pad
+	local lx = OPEN and S(28) or pw - pad
 	for _, l in ipairs(SB.Links()) do
 		local b = vgui.Create("DButton", f)
 		b:SetText("")
 		surface.SetFont("Praetor.SmallB")
 		local bw = surface.GetTextSize(l[1]) + S(40)
-		lx = lx - bw
-		b:SetPos(lx, ph - FOOT + math.floor((FOOT - S(24)) / 2))
-		b:SetSize(bw, S(24))
+		if OPEN then
+			-- at the left, up to a third of the screen
+			if lx + bw > pw * 0.32 then b:Remove() break end
+			b:SetPos(lx, ph - S(36) - S(14))
+			b:SetSize(bw, S(28))
+			lx = lx + bw + S(8)
+		else
+			lx = lx - bw
+			b:SetPos(lx, ph - FOOT + math.floor((FOOT - S(24)) / 2))
+			b:SetSize(bw, S(24))
+			lx = lx - S(6)
+		end
 		b:SetTooltip(l[2])
 		local icon = l[2]:find("discord", 1, true) and "discord" or "link"
 		b.Paint = function(s, w2, h2)
-			UI.Round(0, 0, w2, h2, h2 / 2, s:IsHovered() and C.bronze or C.panel2, s:IsHovered() and C.ink or C.line)
+			UI.Round(0, 0, w2, h2, h2 / 2, s:IsHovered() and C.bronze or plain, s:IsHovered() and C.ink or rim)
 			UI.Icon(icon, S(9), (h2 - 16) / 2, 16)
 			UI.Text(l[1], "Praetor.SmallB", S(30), h2 / 2, s:IsHovered() and color_white or C.text, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
 		end
 		b.DoClick = function() UI.Sound("click") gui.OpenURL(l[2]) end
-		lx = lx - S(6)
 	end
-	f.linksX = lx
+	f.linksX = OPEN and lx > S(28) and lx + S(10) or lx
 
 	-- ---------------------------------------------------------------- filling the list
 	local signature
@@ -1525,7 +1767,7 @@ function SB.Open()
 				local t = UI.Fit(P.Upper(g.title or ""), "Praetor.SmallB", hw * 0.6)
 				surface.SetFont("Praetor.SmallB")
 				local pw2 = surface.GetTextSize(t) + S(24) + (g.icon and S(22) or 0)
-				UI.Comic(0, 0, pw2, ph2, ph2 / 2, col, C.ink, S(2))
+				if OPEN then UI.Round(0, 0, pw2, ph2, ph2 / 2, col) else UI.Comic(0, 0, pw2, ph2, ph2 / 2, col, C.ink, S(2)) end
 				x = S(12)
 				if g.icon then UI.Icon(g.icon, x - S(2), (ph2 - 16) / 2, 16) x = x + S(20) end
 				UI.Text(t, "Praetor.SmallB", x, ph2 / 2, inkOn(col), TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
@@ -1537,9 +1779,9 @@ function SB.Open()
 			if job and (tonumber(job.max) or 0) > 0 then n = n .. " / " .. job.max end
 			surface.SetFont("Praetor.Tiny")
 			local nw = surface.GetTextSize(n) + S(14)
-			UI.Round(x, (ph2 - S(18)) / 2, nw, S(18), S(9), C.panel3, C.line)
+			UI.Round(x, (ph2 - S(18)) / 2, nw, S(18), S(9), OPEN and glass(160) or C.panel3, OPEN and edge(40) or C.line)
 			UI.Text(n, "Praetor.Tiny", x + nw / 2, ph2 / 2, C.text, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
-			UI.Rect(x + nw + S(8), math.floor(ph2 / 2), hw - x - nw - S(12), 2, Color(C.line.r, C.line.g, C.line.b, 150))
+			UI.Rect(x + nw + S(8), math.floor(ph2 / 2), hw - x - nw - S(12), OPEN and 1 or 2, OPEN and edge(40) or Color(C.line.r, C.line.g, C.line.b, 150))
 		end
 	end
 
@@ -1617,8 +1859,12 @@ function SB.Open()
 		-- ESC closes it when it is kept open (and not the game's menu behind)
 		if SB.kept and gui.IsGameUIVisible() then
 			gui.HideGameUI()
-			SB.Close()
+			if f.cardOpen and OPEN then closeCard() else SB.Close() end
 			return
+		end
+		if OPEN and f.cardK ~= (f.cardOpen and 1 or 0) then
+			f.cardK = math.Approach(f.cardK, f.cardOpen and 1 or 0, FrameTime() * 4.5)
+			placeList()
 		end
 		if not SB.dirty and RealTime() < nextCheck then return end
 		nextCheck = RealTime() + (SB.sort and 1 or 0.3)
@@ -1628,12 +1874,15 @@ function SB.Open()
 		if s ~= signature then
 			signature = s
 			rebuild(groups)
-			if SB.selected and not IsValid(SB.selected) then pick(LocalPlayer()) end
+			if SB.selected and not IsValid(SB.selected) then
+				if OPEN then closeCard() else pick(LocalPlayer()) end
+			end
 		end
 	end
 	f.OnKeyCodePressed = function(_, key) if key == KEY_TAB then SB.Close() end end
 	-- never an empty card: the last player picked, or yourself
-	pick(IsValid(SB.selected) and SB.selected or LocalPlayer())
+	-- (the open model starts with the whole list, and the card only comes with a click)
+	if OPEN then SB.selected = nil else pick(IsValid(SB.selected) and SB.selected or LocalPlayer()) end
 	UI.Sound("open")
 	SB.MusicPlay()
 end

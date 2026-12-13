@@ -21,6 +21,7 @@ P.SettingChoices = {
 	lang = { auto = true, en = true, pt = true },
 	echo = { all = true, staff = true, none = true },
 	chat_mode = { praetor = true, tags = true, off = true },
+	scoreboard_style = { window = true, open = true },
 	scoreboard_group = { group = true, rank = true, job = true, none = true },
 	dupe_announce = { all = true, staff = true, none = true },
 	automod_action = { block = true, warn = true, mute = true, kick = true },
