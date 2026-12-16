@@ -408,7 +408,9 @@ local function stateIcons(ply, mode)
 	if ply:IsSpeaking() then add("mic", C.laurel) end
 	if ply ~= LocalPlayer() and ply:IsMuted() then add("mic_no") end
 	if SB.ChatHidden(ply) then add("bubble_no") end
-	if P.IsAFK(ply) then add("afk") end
+	if ply:GetNW2Bool("pr_lag", false) then add("warn", C.crimsonL)
+	elseif bit.band(ply:GetNW2Int("pr_st", 0), 1) ~= 0 then add("eye_no")
+	elseif P.IsAFK(ply) then add("afk") end
 	if ply ~= LocalPlayer() and ply:GetFriendStatus() == "friend" then add("heart") end
 	return out
 end
@@ -659,7 +661,12 @@ local function cardChips(ply)
 		if ply:GetNW2Bool("pr_fspec", false) then out[#out + 1] = { P.L("sb_ttt_specmode"), C.muted, "eye" } end
 	end
 	if P.OnDuty(ply) then out[#out + 1] = { P.L("on_duty"), C.bronzeL, "shield" } end
-	if P.IsAFK(ply) then out[#out + 1] = { P.AFKLabel(ply), C.amber, "afk" } end
+	-- what the player is doing now (the same as over the head), with the time
+	local main = P.Status and P.Status(ply)
+	local MAIN = { lag = true, out = true, afk = true, console = true, pause = true, spawn = true, context = true, f4 = true, tab = true, menu = true, camera = true, arrested = true, jail = true }
+	for _, it in ipairs(main or {}) do
+		if MAIN[it[1]] then out[#out + 1] = { it[2], it[4], it[3] } break end
+	end
 	if ply ~= LocalPlayer() and ply:GetFriendStatus() == "friend" then out[#out + 1] = { P.L("sb_friend"), C.laurel, "heart" } end
 	return out
 end

@@ -58,7 +58,7 @@ local SECTIONS = {
 	{ "overhead", {
 		{ "overhead", "bool" }, { "overhead_dist", "number" }, { "overhead_avatar", "bool" }, { "overhead_rank", "bool" },
 		{ "overhead_title", "bool" }, { "overhead_tag", "bool" }, { "overhead_job", "bool" }, { "overhead_hours", "bool" },
-		{ "overhead_staff", "bool" }, { "overhead_voice", "bool" }, { "overhead_typing", "bool" }, { "overhead_bubble", "bool" }, { "overhead_health", "bool" }, { "overhead_target", "bool" },
+		{ "overhead_status", "bool" }, { "overhead_rp", "bool" }, { "overhead_flags", "bool" }, { "overhead_newbie", "bool" }, { "overhead_newbie_h", "number" }, { "overhead_staff", "bool" }, { "overhead_voice", "bool" }, { "overhead_typing", "bool" }, { "overhead_bubble", "bool" }, { "overhead_health", "bool" }, { "overhead_target", "bool" },
 	} },
 	{ "moderation", {
 		{ "afk_time", "number" }, { "warn_decay_days", "number" }, { "warn_rules", "rules" },

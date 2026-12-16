@@ -101,6 +101,7 @@ local function drawAvatar(a, x, y, size, alpha)
 	render.SetStencilEnable(false)
 end
 
+local stCache, born = {}, {}
 hook.Add("EntityRemoved", "Praetor.Overhead", function(ent)
 	if ent:IsPlayer() then
 		local a = avs[avatarKey(ent)]
@@ -108,6 +109,7 @@ hook.Add("EntityRemoved", "Praetor.Overhead", function(ent)
 		avs[avatarKey(ent)] = nil
 	end
 	visible[ent], nextVis[ent] = nil, nil
+	stCache[ent], born[ent] = nil, nil
 	seenAt[ent], lastDrawn[ent] = nil, nil
 end)
 
@@ -162,6 +164,105 @@ end
 local NAME_H, BADGE_H, INFO_H, AV, PAD, GAP = 66, 50, 44, 112, 22, 20
 local SEP = "  " .. utf8.char(183) .. "  "
 local NAME_MAX = 760
+
+-- the list of states, worked out once in a while (the timers on it change once a second)
+local function statusOf(ply)
+	local c = stCache[ply]
+	local now = RealTime()
+	if not c or now > c.t then
+		local list, away = {}, false
+		if P.Status then list, away = P.Status(ply) end
+		c = { t = now + 0.25, list = list, away = away }
+		stCache[ply] = c
+	end
+	return c.list, c.away
+end
+
+-- when each state appeared, so it comes in with a little jump
+local function pop(ply, key)
+	born[ply] = born[ply] or {}
+	local b = born[ply]
+	local now = RealTime()
+	if not b[key] or now - (b[key].seen or 0) > 0.6 then b[key] = { at = now } end
+	b[key].seen = now
+	return UI.EaseBack(math.min(1, (now - b[key].at) / 0.35))
+end
+
+-- pills side by side, in rows of at most MAX_ROW wide; returns the top of the last row
+local PH, PGAP, MAX_ROW = 48, 12, 900
+local function drawPills(ply, pills, bottom, alpha)
+	surface.SetFont("Praetor.OH.Small")
+	local rows, row, rowW = {}, {}, 0
+	for _, it in ipairs(pills) do
+		it.w = surface.GetTextSize(it[2]) + 74
+		if #row > 0 and rowW + PGAP + it.w > MAX_ROW then rows[#rows + 1] = { row, rowW } row, rowW = {}, 0 end
+		row[#row + 1] = it
+		rowW = rowW + (rowW > 0 and PGAP or 0) + it.w
+	end
+	rows[#rows + 1] = { row, rowW }
+	local y = bottom
+	for _, r in ipairs(rows) do
+		y = y - PH
+		local x = -r[2] / 2
+		for _, it in ipairs(r[1]) do
+			local k = pop(ply, it[1])
+			local a = alpha * math.min(1, k * 1.5)
+			local col = it[4]
+			local cx, cy = x + it.w / 2, y + PH / 2
+			local m = Matrix()
+			m:Translate(Vector(cx, cy, 0))
+			m:Scale(Vector(0.6 + 0.4 * k, 0.6 + 0.4 * k, 1))
+			m:Translate(Vector(-cx, -cy, 0))
+			cam.PushModelMatrix(m, true)
+			UI.Round(x + 6, y + 6, it.w, PH, 24, Color(C.ink.r, C.ink.g, C.ink.b, 200 * a))
+			UI.Round(x, y, it.w, PH, 24, Color(col.r, col.g, col.b, 235 * a), Color(C.ink.r, C.ink.g, C.ink.b, 255 * a), 5)
+			UI.Icon(it[3], x + 16, y + (PH - 32) / 2, 32, Color(255, 255, 255, 255 * a))
+			local tc = it.ink and C.ink or color_white
+			draw.SimpleText(it[2], "Praetor.OH.Small", x + 56, y + PH / 2, Color(tc.r, tc.g, tc.b, 255 * a), TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+			cam.PopModelMatrix()
+			x = x + it.w + PGAP
+		end
+		y = y - PGAP
+	end
+	return y + PGAP
+end
+
+-- a big ribbon: WANTED (with the reason under it), ARRESTED, JAIL; returns its top
+local function drawBanner(ply, it, bottom, alpha)
+	local k = pop(ply, it[1])
+	local a = alpha * math.min(1, k * 1.5)
+	local sub = it.sub and UI.Fit(it.sub, "Praetor.OH.Small", 760) or nil
+	surface.SetFont("Praetor.OH.Tag")
+	local tw = surface.GetTextSize(it[2])
+	surface.SetFont("Praetor.OH.Small")
+	local sw = sub and surface.GetTextSize(sub) or 0
+	local w = math.max(tw + 96, sw + 48)
+	local h = sub and 104 or 62
+	local x, y = -w / 2, bottom - h
+	local col = it[4]
+	-- it rocks a little and, when wanted, the colour pulses
+	local wob = math.sin(RealTime() * 2.2 + ply:EntIndex()) * 1.5
+	local pulse = it.blink and (0.5 + 0.5 * math.sin(RealTime() * 6)) or 0
+	local m = Matrix()
+	m:Translate(Vector(0, y + h / 2, 0))
+	m:Rotate(Angle(0, wob, 0))
+	m:Scale(Vector(0.6 + 0.4 * k, 0.6 + 0.4 * k, 1))
+	m:Translate(Vector(0, -(y + h / 2), 0))
+	cam.PushModelMatrix(m, true)
+	local fill = P.LerpColor(pulse * 0.45, col, Color(col.r * 0.55, col.g * 0.55, col.b * 0.55))
+	UI.Round(x + 8, y + 8, w, h, 18, Color(C.ink.r, C.ink.g, C.ink.b, 210 * a))
+	UI.Round(x, y, w, h, 18, Color(fill.r, fill.g, fill.b, 245 * a), Color(C.ink.r, C.ink.g, C.ink.b, 255 * a), 6)
+	local tc = it.ink and C.ink or color_white
+	local ty = y + (sub and 34 or h / 2)
+	UI.Icon(it[3], x + w / 2 - tw / 2 - 48, ty - 20, 40, Color(255, 255, 255, 255 * a))
+	draw.SimpleText(it[2], "Praetor.OH.Tag", x + w / 2 + 24, ty, Color(tc.r, tc.g, tc.b, 255 * a), TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+	if sub then
+		UI.Round(x + 18, y + 60, w - 36, 34, 12, Color(C.ink.r, C.ink.g, C.ink.b, 110 * a))
+		draw.SimpleText(sub, "Praetor.OH.Small", 0, y + 77, Color(255, 255, 255, 240 * a), TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+	end
+	cam.PopModelMatrix()
+	return y
+end
 
 local function drawPlayer(ply, alpha)
 	local s = P.Setting
@@ -235,32 +336,14 @@ local function drawPlayer(ply, alpha)
 	local h = PAD * 2 + innerH + (showHP and 14 or 0)
 	local x0, y0 = -w / 2, -h
 
-	-- above the card: the "on duty" pill, then the title
+	-- above the card, from the bottom up: the state pills (what the player is doing, seals),
+	-- the banners (wanted, arrested, jail), the title and the speech bubble
 	local above = y0 - 10
-	-- pills above the card: "on duty" and "AFK 5m", side by side
-	local pills = {}
-	if s("overhead_staff") and P.OnDuty(ply) then pills[#pills + 1] = { P.L("on_duty"), "shield", Color(C.bronze.r, C.bronze.g, C.bronze.b, 230 * alpha), Color(255, 255, 255, A) } end
-	if P.IsAFK(ply) then pills[#pills + 1] = { P.AFKLabel(ply), "afk", Color(C.amber.r, C.amber.g, C.amber.b, 235 * alpha), Color(C.ink.r, C.ink.g, C.ink.b, A) } end
-	if #pills > 0 then
-		surface.SetFont("Praetor.OH.Small")
-		local ph, gap = 48, 12
-		local widths, total = {}, 0
-		for i, pl in ipairs(pills) do
-			widths[i] = surface.GetTextSize(pl[1]) + 74
-			total = total + widths[i] + (i > 1 and gap or 0)
-		end
-		above = above - ph
-		local px = -total / 2
-		for i, pl in ipairs(pills) do
-			local pw = widths[i]
-			UI.Round(px + 6, above + 6, pw, ph, 24, Color(C.ink.r, C.ink.g, C.ink.b, 200 * alpha))
-			UI.Round(px, above, pw, ph, 24, pl[3], Color(C.ink.r, C.ink.g, C.ink.b, A), 5)
-			UI.Icon(pl[2], px + 16, above + (ph - 32) / 2, 32, Color(255, 255, 255, A))
-			draw.SimpleText(pl[1], "Praetor.OH.Small", px + 56, above + ph / 2, pl[4], TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
-			px = px + pw + gap
-		end
-		above = above - 10
-	end
+	local list, away = statusOf(ply)
+	local pills, banners = {}, {}
+	for _, it in ipairs(list) do if it.banner then banners[#banners + 1] = it else pills[#pills + 1] = it end end
+	if #pills > 0 then above = drawPills(ply, pills, above, alpha) - 10 end
+	for _, b in ipairs(banners) do above = drawBanner(ply, b, above, alpha) - 12 end
 	if title then
 		UI.DrawStyle(title, "Praetor.OH.Small", 0, above - 24, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER, A)
 		above = above - 50
@@ -274,7 +357,7 @@ local function drawPlayer(ply, alpha)
 	local edge = talking and Color(C.laurel.r, C.laurel.g, C.laurel.b, (150 + 105 * vol) * alpha) or Color(C.lineL.r, C.lineL.g, C.lineL.b, 230 * alpha)
 	UI.Round(x0 + 12, y0 + 12, w, h, 26, Color(C.ink.r, C.ink.g, C.ink.b, 170 * alpha))
 	UI.Round(x0, y0, w, h, 26, Color(C.panel.r, C.panel.g, C.panel.b, 225 * alpha), edge, 7)
-	if P.IsAFK(ply) then alpha = alpha * 0.6 A = 255 * alpha end
+	if away then alpha = alpha * 0.6 A = 255 * alpha end
 	if talking then
 		-- microphone bubble on the top right corner, its ring follows the voice volume
 		local r = 34

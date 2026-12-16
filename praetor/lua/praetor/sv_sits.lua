@@ -355,6 +355,7 @@ function P.SitAdd(sit, ply, asStaff)
 	if not ply:Alive() then ply:Spawn() end
 	remember(sit, ply)
 	sit.members[sid] = true
+	ply:SetNW2Bool("pr_insit", true)
 	if asStaff then sit.staff[sid] = true end
 	placeIn(sit, ply)
 	return true
@@ -430,6 +431,7 @@ function P.EndSit(sit, by, silent)
 				p:SetLocalVelocity(vector_origin)
 			end
 			P.Send(p, "sit_state", { off = true })
+			p:SetNW2Bool("pr_insit", false)
 		end
 	end
 	for _, e in ipairs(sit.room.props or {}) do if IsValid(e) then e:Remove() end end

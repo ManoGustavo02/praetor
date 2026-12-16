@@ -231,6 +231,35 @@ timer.Create("Praetor.AFK", 5, 0, function()
 	end
 end)
 
+-- ------------------------------------------------------------------ status over the head
+-- The client says what it sees of itself (window in the background, menus open...); see
+-- cl_status.lua. The server keeps when each state started, for the time on the tag.
+local MAIN = { 1, 4, 2, 8, 16, 32, 64, 128, 256 }
+local function mainOf(s)
+	for _, b in ipairs(MAIN) do if bit.band(s, b) ~= 0 then return b end end
+	return 0
+end
+P.Receive("pstate", { rate = 6 }, function(ply, data)
+	local s = bit.band(math.floor(tonumber(data.s) or 0), 511)
+	local old = ply:GetNW2Int("pr_st", 0)
+	if s == old then return end
+	if mainOf(s) ~= mainOf(old) then ply:SetNW2Float("pr_st_t", CurTime()) end
+	ply:SetNW2Int("pr_st", s)
+	-- back in the game window: that is moving too
+	if bit.band(old, 1) ~= 0 and bit.band(s, 1) == 0 then ply.PraetorActive = CurTime() end
+end)
+
+-- a connection that stopped answering (the game froze, the internet fell)
+timer.Create("Praetor.Lag", 1, 0, function()
+	for _, ply in ipairs(player.GetHumans()) do
+		local lag = ply:IsTimingOut()
+		if lag ~= ply:GetNW2Bool("pr_lag", false) then
+			if lag then ply:SetNW2Float("pr_lag_t", CurTime() - 4) end
+			ply:SetNW2Bool("pr_lag", lag)
+		end
+	end
+end)
+
 hook.Add("PlayerSpawn", "Praetor.AFKSpawn", function(ply) ply.PraetorActive = ply.PraetorActive or CurTime() end)
 
 -- ------------------------------------------------------------------ users tab requests

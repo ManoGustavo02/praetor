@@ -212,6 +212,15 @@ hook.Add("playerWanted", "Praetor.WantedInfo", function(ply, actor, reason)
 		ply:SetNW2Float("pr_wantedend", left > 0 and CurTime() + left or 0)
 	end)
 end)
+-- the end of an arrest, for the countdown over the head
+hook.Add("playerArrested", "Praetor.ArrestInfo", function(ply, time)
+	if not IsValid(ply) then return end
+	time = tonumber(time) or 0
+	ply:SetNW2Float("pr_arrestend", time > 0 and CurTime() + time or 0)
+end)
+hook.Add("playerUnArrested", "Praetor.ArrestInfo", function(ply)
+	if IsValid(ply) then ply:SetNW2Float("pr_arrestend", 0) end
+end)
 hook.Add("playerUnWanted", "Praetor.WantedInfo", function(ply)
 	if not IsValid(ply) then return end
 	ply:SetNW2String("pr_wantedby", "")

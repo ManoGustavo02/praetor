@@ -99,6 +99,7 @@ local client = {
 	"cl_chat.lua",
 	"cl_chatmenu.lua",
 	"cl_chatbox.lua",
+	"cl_status.lua",
 	"cl_overhead.lua",
 	"cl_headchat.lua",
 	"cl_jailcell.lua",

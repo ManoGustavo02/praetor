@@ -1,0 +1,30 @@
+st_wanted|WANTED|PROCURADO
+st_arrested|ARRESTED|PRESO
+st_arrested_t|ARRESTED  ·  out in {V}|PRESO  ·  sai em {V}
+st_jail|IN JAIL|NA PRISÃO DA STAFF
+st_jail_t|IN JAIL  ·  out in {V}|NA PRISÃO  ·  sai em {V}
+st_lag|No connection · {V}|Sem conexão · {V}
+st_out|Out of the game · {V}|Fora do jogo · {V}
+st_afk|AFK · {V}|AFK · {V}
+st_console|In the console · {V}|No console · {V}
+st_pause|In the game menu · {V}|No menu do jogo · {V}
+st_spawn|In the props menu · {V}|No menu de props · {V}
+st_context|In the C menu · {V}|No menu C · {V}
+st_f4|In the F4 menu · {V}|No menu F4 · {V}
+st_tab|Looking at the TAB · {V}|Olhando o TAB · {V}
+st_menu|In a menu · {V}|Num menu · {V}
+st_camera|Taking a photo|Tirando foto
+st_sit|Being helped|Em atendimento
+st_frozen|Frozen|Congelado
+st_muted|Muted|Mutado
+st_gagged|No chat|Sem chat
+st_new|New here|Novato
+set_overhead_status|What the player is doing|O que o jogador está fazendo
+setd_overhead_status|Out of the game (with the window in the background or minimized), AFK, in the game menu, the console, the props menu, the C menu, F4, the TAB or another menu, or without connection. With the time of each one.|Fora do jogo (com a janela em segundo plano ou minimizada), AFK, no menu do jogo, no console, no menu de props, no menu C, no F4, no TAB ou em outro menu, ou sem conexão. Com o tempo de cada um.
+set_overhead_rp|Wanted and arrested (DarkRP)|Procurado e preso (DarkRP)
+setd_overhead_rp|A big red sign with the reason and the time left over who is wanted, and the time until leaving over who is arrested.|Uma placa vermelha grande com o motivo e o tempo que falta em cima de quem está procurado, e o tempo para sair em cima de quem está preso.
+set_overhead_flags|Jail, frozen, muted and support room|Prisão, congelado, mutado e atendimento
+setd_overhead_flags|Small seals for who is in the staff's jail (with the time), frozen, muted, without chat or in a support room.|Selos pequenos para quem está na prisão da staff (com o tempo), congelado, mutado, sem chat ou numa sala de atendimento.
+set_overhead_newbie|"New here" seal|Selo de "Novato"
+setd_overhead_newbie|Over players who have played less than the hours below on the server.|Em cima de quem jogou menos do que as horas abaixo no servidor.
+set_overhead_newbie_h|"New here" until (hours played)|"Novato" até (horas jogadas)
