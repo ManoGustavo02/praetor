@@ -86,6 +86,12 @@ class B:
         if isinstance(col, Image.Image): s.img.paste(col.crop((l - x, t - y, r - x, b - y)), (l, t), m)
         else: s.img.paste(tuple(max(0, min(255, int(v))) for v in col), (l, t, r, b), m)
 
+    def push(s, dx, dy):
+        s.mst = getattr(s, "mst", []); s.mst.append((s.ox, s.oy)); s.ox += dx; s.oy += dy
+
+    def pop(s):
+        if getattr(s, "mst", None): s.ox, s.oy = s.mst.pop()
+
     def stencil(s, mode):
         if mode == "clear": s.smask = Image.new("L", (W, H), 0)
         else: s.sten = mode or None

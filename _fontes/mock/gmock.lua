@@ -236,7 +236,17 @@ function DisableClipping(v) PY:noclip(v) return false end
 DynamicLight, ClientsideModel = nop, nop
 function GetRenderTargetEx(n) return { GetName = function() return n end } end
 GetRenderTarget = GetRenderTargetEx
-Matrix, EffectData, Mesh = stub, stub, stub
+EffectData, Mesh = stub, stub
+-- matriz: só deslocamento e escala (o simulador desenha o deslocamento e a escala 1)
+local MX = {} MX.__index = MX
+function Matrix() return setmetatable({ tx = 0, ty = 0, a = 1 }, MX) end
+function MX:Translate(v) self.tx = self.tx + self.a * (v.x or v[1] or 0) self.ty = self.ty + self.a * (v.y or v[2] or 0) end
+function MX:Scale(v) self.a = self.a * (v.x or v[1] or 1) end
+function MX:Rotate() end
+function MX:SetTranslation(v) self.tx, self.ty = v.x or 0, v.y or 0 end
+function MX:SetAngles() end
+cam.PushModelMatrix = function(m) PY:push(m.tx, m.ty) end
+cam.PopModelMatrix = function() PY:pop() end
 function Entity() return NULL end
 Player = Entity
 function AccessorFunc(t, v, n) t["Get" .. n] = function(s) return s[v] end t["Set" .. n] = function(s, x) s[v] = x end end

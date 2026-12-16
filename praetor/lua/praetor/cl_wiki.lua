@@ -566,6 +566,7 @@ en = { title = "Loading screen and chat", sub = "What every player sees", blocks
 	{ "b", {
 		"Settings > Chat: Praetor's chat box, avatars, rank tags, times, local chat distance and pictures in the chat.",
 		"Settings > Tag above the head: name, avatar, rank, title, tag, job, hours, health and the card when you aim at someone.",
+		"Over the head: out of the game (window in the background or minimized), AFK, in the game menu, the console, the props menu, the C menu, F4 or the TAB, or without connection, always with the time. DarkRP shows a big sign over who is wanted (reason and time left) and who is arrested (time to leave); the staff's jail, frozen, muted and support room get small seals.",
 		"While someone writes in the chat, three dots show over their head; when they send it, the message is written in a speech bubble. Only who gets the message in the chat sees the bubble, and commands never show. Both can be turned off there.",
 		"Each player turns sounds, music and the chat box off for themselves in Settings > This computer.",
 	} },
@@ -584,9 +585,71 @@ pt = { title = "Tela de loading e chat", sub = "O que todo jogador vê", blocks 
 	{ "b", {
 		"Configurações > Chat: a caixa de chat do Praetor, avatares, tags de cargo, horário, distância do chat local e imagens no chat.",
 		"Configurações > Tag em cima da cabeça: nome, avatar, cargo, título, tag, profissão, horas, vida e o cartão ao mirar em alguém.",
+		"Em cima da cabeça: fora do jogo (janela em segundo plano ou minimizada), AFK, no menu do jogo, no console, no menu de props, no menu C, no F4 ou no TAB, ou sem conexão, sempre com o tempo. No DarkRP aparece uma placa grande em cima de quem está procurado (motivo e tempo que falta) e de quem está preso (tempo para sair); a prisão da staff, congelado, mutado e atendimento ganham selos pequenos.",
 		"Enquanto alguém escreve no chat, aparecem três pontinhos em cima da cabeça; quando envia, a mensagem é escrita num balão de fala. Só vê o balão quem recebe a mensagem no chat, e comandos nunca aparecem. Dá para desligar os dois ali.",
 		"Cada jogador desliga sons, músicas e a caixa de chat para si em Configurações > Este computador.",
 	} },
+} } },
+
+-- ==================================================================== custom commands
+{ id = "custom", icon = "wrench",
+en = { title = "Custom commands", sub = "Blocks, automations and ready-made ones", blocks = {
+	{ "p", "The Custom Commands tab makes new commands and automations without code. Blocks snap into each other like puzzle pieces, on a free workspace." },
+	{ "h", "The workspace" },
+	{ "b", {
+		"Drag the background to move and use the wheel to zoom. The buttons in the corner zoom, go back to the start and tidy the loose stacks.",
+		"Drag a block from the left and drop it under another block, or inside the mouth of \"if\", \"repeat\", \"for each\" and \"with the players\". A light line shows where it goes.",
+		"Dragging a block takes the ones under it too. Hold Shift to take only that one.",
+		"Blocks dropped away from everything stay loose: they are kept, but only the stack under the START block runs.",
+		"Click a block to change it; right click to duplicate, take it out or delete it. Dropping a block on the list on the left deletes it.",
+	} },
+	{ "h", "When it runs" },
+	{ "p", "Click the START block to choose: a !command (with up to 3 things to ask: a player, a number, a text or a time), a player joining, spawning or dying, a word in the chat, or every few minutes." },
+	{ "h", "Text, variables and decisions" },
+	{ "b", {
+		"Any text takes placeholders: {caller}, {target}, {1} {2} {3}, {hp}, {armor}, {money}, {job}, {rank}, {players}, {map}, {time} and {rand:1-10}. The buttons under the text box put them in.",
+		"\"Set variable\" keeps a value with a name: {name} uses it in any text. \"Add to variable\" counts.",
+		"\"If\" checks the players (alive, staff, health, weapon, near...) or compares two values: {hp} > 50, {n} = 6. Who passes runs the top; the rest, the \"else\".",
+		"\"With the players\" runs the blocks inside with everyone, the staff, the ones near, random players...",
+		"\"Call command\" runs the blocks of another custom command, like a piece you reuse.",
+	} },
+	{ "h", "Rules and testing" },
+	{ "b", {
+		"The Rules page has who can use it, a wait per player and for everyone, a price in DarkRP money, only alive, other names and the colour.",
+		"Test runs what is in the editor on you, even before saving, and lights up in green what ran and in red what did not pass.",
+		"Ready-made has commands to start from: kit, heal, welcome, raffle, roulette, dice, event and more.",
+		"The switch on each command turns it off without deleting it.",
+	} },
+	{ "warn", "The server console block is for owners only, and so is changing a command that has it." },
+} },
+pt = { title = "Comandos personalizados", sub = "Blocos, automações e prontos", blocks = {
+	{ "p", "A aba Comandos Personalizados cria comandos e automações sem código. Os blocos se encaixam como peças de quebra-cabeça, num espaço livre." },
+	{ "h", "O espaço de trabalho" },
+	{ "b", {
+		"Arraste o fundo para andar e use a rodinha para dar zoom. Os botões do canto dão zoom, voltam para o início e organizam as pilhas soltas.",
+		"Arraste um bloco da esquerda e solte embaixo de outro bloco, ou dentro da boca do \"se\", \"repetir\", \"para cada alvo\" e \"com os jogadores\". Uma linha clara mostra onde ele vai entrar.",
+		"Arrastar um bloco leva os de baixo junto. Segure Shift para levar só ele.",
+		"Blocos soltos longe de tudo ficam soltos: são guardados, mas só a pilha embaixo do bloco INÍCIO roda.",
+		"Clique num bloco para mudar; botão direito para duplicar, tirar ou excluir. Soltar um bloco na lista da esquerda exclui.",
+	} },
+	{ "h", "Quando roda" },
+	{ "p", "Clique no bloco INÍCIO para escolher: um !comando (que pode pedir até 3 coisas: um jogador, um número, um texto ou um tempo), um jogador entrando, nascendo ou morrendo, uma palavra no chat, ou de tempo em tempo." },
+	{ "h", "Texto, variáveis e decisões" },
+	{ "b", {
+		"Todo texto aceita marcadores: {caller}, {target}, {1} {2} {3}, {hp}, {armor}, {money}, {job}, {rank}, {players}, {map}, {time} e {rand:1-10}. Os botões embaixo da caixa de texto colocam eles.",
+		"\"Definir variável\" guarda um valor com um nome: {nome} usa em qualquer texto. \"Somar na variável\" conta.",
+		"\"Se\" confere os jogadores (vivo, staff, vida, arma, perto...) ou compara dois valores: {hp} > 50, {n} = 6. Quem passa roda a parte de cima; o resto, o \"senão\".",
+		"\"Com os jogadores\" roda os blocos de dentro com todos, a staff, quem está perto, jogadores aleatórios...",
+		"\"Chamar comando\" roda os blocos de outro comando personalizado, como uma peça que você reaproveita.",
+	} },
+	{ "h", "Regras e teste" },
+	{ "b", {
+		"A página Regras tem quem pode usar, uma espera por jogador e para todos, um preço em dinheiro do DarkRP, só vivos, outros nomes e a cor.",
+		"Testar roda o que está no editor em você, mesmo antes de salvar, e acende em verde o que rodou e em vermelho o que não passou.",
+		"Prontos tem comandos para começar: kit, cura, boas-vindas, sorteio, roleta, dado, evento e mais.",
+		"A chave em cada comando desliga ele sem apagar.",
+	} },
+	{ "warn", "O bloco de console do servidor é só para donos, e mudar um comando que tem ele também." },
 } } },
 
 -- ==================================================================== the TAB

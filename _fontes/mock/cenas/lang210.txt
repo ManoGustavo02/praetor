@@ -28,3 +28,227 @@ setd_overhead_flags|Small seals for who is in the staff's jail (with the time), 
 set_overhead_newbie|"New here" seal|Selo de "Novato"
 setd_overhead_newbie|Over players who have played less than the hours below on the server.|Em cima de quem jogou menos do que as horas abaixo no servidor.
 set_overhead_newbie_h|"New here" until (hours played)|"Novato" até (horas jogadas)
+cu_find|Find a command|Procurar comando
+cu_find_block|Find a block|Procurar bloco
+cu_templates|Ready-made commands|Comandos prontos
+cu_templates_b|Ready-made|Prontos
+cu_templates_d|Pick one to open it in the editor. Change what you want and save.|Escolha um para abrir no editor. Mude o que quiser e salve.
+cu_trigger_title|When it runs|Quando roda
+cu_ws_hint|Drag the background to move · wheel to zoom · click a block to edit · right click for more · Shift takes only one block|Arraste o fundo para andar · rodinha dá zoom · clique num bloco para editar · botão direito para mais · Shift pega só um bloco
+cu_start_here|Snap blocks here|Encaixe blocos aqui
+cu_hat_tag|START|INÍCIO
+cu_no_other|(no other command yet)|(nenhum outro comando ainda)
+cu_aliases|Other names|Outros nomes
+cud_aliases|Up to 3, separated by commas. !kit can also be !kits.|Até 3, separados por vírgula. O !kit também pode ser !kits.
+cu_color|Colour|Cor
+cud_color|The colour of the start block and of the command in the list.|A cor do bloco de início e do comando na lista.
+cu_try_d|Runs what is in the editor on you, even without saving, and lights up the blocks that ran.|Roda o que está no editor em você, mesmo sem salvar, e acende os blocos que rodaram.
+cu_test_done|{V} blocks ran, {V2} did not pass.|{V} blocos rodaram, {V2} não passaram.
+cu_compare_hint|Placeholders work on both sides: {hp} > 50, {job} = Medic, {n} = 6.|Os marcadores valem dos dois lados: {hp} > 50, {job} = Médico, {n} = 6.
+cu_rules|Rules|Regras
+cu_rules_d|Limits for who uses it. They also hold for the automations.|Limites para quem usa. Também valem para as automações.
+cu_cooldown|Wait per player (seconds)|Espera por jogador (segundos)
+cud_cooldown|How long each player waits to use it again. 0 = no wait.|Quanto tempo cada jogador espera para usar de novo. 0 = sem espera.
+cu_gcooldown|Wait for everyone (seconds)|Espera para todos (segundos)
+cud_gcooldown|After someone uses it, nobody can use it for this time.|Depois que alguém usa, ninguém pode usar por esse tempo.
+cu_cost|Price (DarkRP money)|Preço (dinheiro do DarkRP)
+cud_cost|Taken from who uses it. Without money, it does not run.|Tirado de quem usa. Sem dinheiro, não roda.
+cu_alive|Only alive|Só vivos
+cud_alive|Dead players can not use it.|Quem está morto não pode usar.
+cu_onoff|On / off|Ligado / desligado
+cu_detach|Take this block out|Tirar só este bloco
+cu_delete_below|Delete it and the ones below|Excluir ele e os de baixo
+cu_duplicate_cmd|Duplicate the command|Duplicar o comando
+cu_none_found|Nothing with that name|Nada com esse nome
+cu_page_blocks|Blocks|Blocos
+cu_page_rules|Rules|Regras
+cu_tool_1|Zoom out|Diminuir
+cu_tool_2|Back to the start|Voltar para o início
+cu_tool_3|Zoom in|Aumentar
+cu_tool_4|Tidy the loose stacks|Organizar as pilhas soltas
+cu_cat_fx|Effects|Efeitos
+cu_cat_var|Variables|Variáveis
+err_cu_cooldown|Wait {V}s to use it again.|Espere {V}s para usar de novo.
+err_cu_cost|You need {V} to use it.|Você precisa de {V} para usar.
+err_cu_alive|Only alive players can use it.|Só quem está vivo pode usar.
+err_cu_word|Write the word that starts it.|Escreva a palavra que faz rodar.
+l_custom_log|{A} - !{V}: {V2}|{A} - !{V}: {V2}
+l_custom_test|{A} tested the command !{V}|{A} testou o comando !{V}
+cuf_fx|Effect|Efeito
+cuf_cmd|Command|Comando
+cuf_var|Name of the variable|Nome da variável
+cuh_var|x|x
+cuf_who|Who|Quem
+cuf_who_n|Distance (units) or how many|Distância (unidades) ou quantos
+cuf_compare|Compare|Comparar
+trg_cmd|A !command|Um !comando
+trg_join|Joins the server|Entra no servidor
+trg_spawn|Spawns|Nasce
+trg_death|Dies|Morre
+trg_chat|Word in the chat|Palavra no chat
+trg_timer|Every few minutes|De tempo em tempo
+trgd_cmd|Runs when someone with permission types the command. It can ask for up to 3 things: a player, a number, a text or a time.|Roda quando alguém com permissão digita o comando. Pode pedir até 3 coisas: um jogador, um número, um texto ou um tempo.
+trgd_join|Runs once when a player joins, for that player. {target} is who joined.|Roda uma vez quando um jogador entra, para esse jogador. {target} é quem entrou.
+trgd_spawn|Runs every time a player spawns. {target} is who spawned.|Roda toda vez que um jogador nasce. {target} é quem nasceu.
+trgd_death|Runs when a player dies. {target} is who died and {1} who killed (empty if nobody).|Roda quando um jogador morre. {target} é quem morreu e {1} quem matou (vazio se ninguém).
+trgd_chat|Runs when someone writes a message with this word. {1} is the whole message. The message is still sent.|Roda quando alguém escreve uma mensagem com essa palavra. {1} é a mensagem inteira. A mensagem continua sendo enviada.
+trgd_timer|Runs alone, every few minutes, with everyone online as targets.|Roda sozinho, de tempo em tempo, com todos os jogadores online como alvo.
+trg_join_hat|When a player joins|Quando um jogador entrar
+trg_spawn_hat|When a player spawns|Quando um jogador nascer
+trg_death_hat|When a player dies|Quando um jogador morrer
+trg_chat_hat|When someone says|Quando alguém disser
+trg_timer_hat|Every|A cada
+trg_minutes|{V} min|{V} min
+trg_word|Word|Palavra
+trg_word_ph|help|ajuda
+trg_every|Every how many minutes|A cada quantos minutos
+whok_all|Everyone|Todos
+whok_alive|Everyone alive|Todos os vivos
+whok_dead|Everyone dead|Todos os mortos
+whok_staff|The staff|A staff
+whok_others|Everyone but who used it|Todos menos quem usou
+whok_near|Near who used it|Perto de quem usou
+whok_random|Random players|Jogadores aleatórios
+whok_caller|Only who used it|Só quem usou
+who_all|everyone|todos
+who_alive|everyone alive|todos os vivos
+who_dead|everyone dead|todos os mortos
+who_staff|the staff|a staff
+who_others|everyone else|todos os outros
+who_near|near ({V} units)|perto ({V} unidades)
+who_random|{V} random|{V} aleatório(s)
+who_caller|who used it|quem usou
+fx_sparks|Sparks|Faíscas
+fx_explosion|Explosion (no damage)|Explosão (sem dano)
+fx_magic|Magic|Mágica
+fx_pop|Pop|Estouro
+fx_energy|Energy ball|Bola de energia
+fx_dispel|Vortigaunt|Vortigaunt
+cond_is_bot|target is a bot|alvo é bot
+cond_noclip|target is in noclip|alvo está no noclip
+cond_vehicle|target is in a vehicle|alvo está num veículo
+cond_duty|target is on duty|alvo está em serviço
+cond_afk|target is AFK|alvo está AFK
+cond_has_weapon|has {S}|tem {S}
+cond_near|is within {V} of who used it|está a até {V} de quem usou
+cond_wanted|target is wanted|alvo está procurado
+cond_arrested|target is arrested|alvo está preso
+condk_is_bot|Is a bot|É bot
+condk_noclip|Is in noclip|Está no noclip
+condk_vehicle|Is in a vehicle|Está num veículo
+condk_duty|Is on duty|Está em serviço
+condk_afk|Is AFK|Está AFK
+condk_has_weapon|Has the weapon|Tem a arma
+condk_near|Near who used it|Perto de quem usou
+condk_compare|Compare two values|Comparar dois valores
+condk_wanted|Is wanted|Está procurado
+condk_arrested|Is arrested|Está preso
+blk_msg_staff|Say to the staff|Falar para a staff
+blk_toast|Notice on the screen|Aviso na tela
+blk_center|Big text on the screen|Texto grande na tela
+blk_sound_all|Sound for everyone|Som para todos
+blk_heal|Heal|Curar
+blk_damage|Damage|Dar dano
+blk_ammo|Give ammo|Dar munição
+blk_strip_one|Take a weapon|Tirar uma arma
+blk_noclip|Noclip|Noclip
+blk_slap|Slap|Tapa
+blk_jump|Jump power|Força do pulo
+blk_gravity|Gravity|Gravidade
+blk_color|Colour of the player|Cor do jogador
+blk_effect|Effect|Efeito
+blk_flash|Flash the screen|Piscar a tela
+blk_shake|Shake the screen|Tremer a tela
+blk_wanted|Make wanted|Deixar procurado
+blk_unwanted|Remove wanted|Tirar procurado
+blk_arrest|Arrest|Prender
+blk_unarrest|Release|Soltar
+blk_license|Gun license|Porte de arma
+blk_targets|With the players|Com os jogadores
+blk_call|Call command|Chamar comando
+blk_var_set|Set variable|Definir variável
+blk_var_add|Add to variable|Somar na variável
+blk_log|Write in the logs|Escrever nos logs
+blk_discord|Send to Discord|Mandar no Discord
+blkd_msg_all|A chat message that everyone sees.|Uma mensagem no chat que todos veem.
+blkd_msg_target|A chat message only the targets see.|Uma mensagem no chat que só os alvos veem.
+blkd_msg_caller|A chat message only who used it sees.|Uma mensagem no chat que só quem usou vê.
+blkd_msg_staff|A chat message only the staff sees.|Uma mensagem no chat que só a staff vê.
+blkd_announce|The big announcement of the server, for everyone.|O anúncio grande do servidor, para todos.
+blkd_toast|A small card in the corner of the targets' screen.|Um cartão pequeno no canto da tela dos alvos.
+blkd_center|Big letters in the middle of the targets' screen, for a few seconds.|Letras grandes no meio da tela dos alvos, por alguns segundos.
+blkd_sound|A sound played on the targets (who is near hears it).|Um som tocado nos alvos (quem está perto ouve).
+blkd_sound_all|A sound that everyone hears, wherever they are.|Um som que todos ouvem, estejam onde estiverem.
+blkd_hp|Sets the health to this value.|Coloca a vida nesse valor.
+blkd_heal|Adds health, up to the maximum.|Soma vida, até o máximo.
+blkd_damage|Takes health as damage (it can kill).|Tira vida como dano (pode matar).
+blkd_armor|Sets the armor to this value.|Coloca o colete nesse valor.
+blkd_give|Gives a weapon or item by its class.|Dá uma arma ou item pela classe.
+blkd_ammo|Ammo for the weapon in the hand.|Munição da arma que está na mão.
+blkd_strip_one|Takes one weapon by its class.|Tira uma arma pela classe.
+blkd_strip|Takes every weapon.|Tira todas as armas.
+blkd_respawn|Spawns the target again.|Faz o alvo nascer de novo.
+blkd_god|Can not take damage.|Não toma dano.
+blkd_cloak|Nobody sees the target.|Ninguém vê o alvo.
+blkd_noclip|Flies through walls.|Voa através das paredes.
+blkd_freeze|Can not move.|Não consegue se mexer.
+blkd_ignite|Sets on fire for some seconds.|Põe fogo por alguns segundos.
+blkd_extinguish|Puts the fire out.|Apaga o fogo.
+blkd_launch|Throws up into the air.|Joga para o alto.
+blkd_slap|A slap: a push to the side and a bit of damage.|Um tapa: um empurrão para o lado e um pouco de dano.
+blkd_speed|Walks and runs faster or slower.|Anda e corre mais rápido ou mais devagar.
+blkd_jump|How high the target jumps (200 is normal).|Quanto o alvo pula (200 é o normal).
+blkd_gravity|1 is normal, 0.5 is like the moon.|1 é o normal, 0,5 é como na lua.
+blkd_scale|Bigger or smaller.|Maior ou menor.
+blkd_model|Changes the player model.|Troca o modelo do jogador.
+blkd_color|Paints the player.|Pinta o jogador.
+blkd_effect|A visual effect on the target. It does no damage.|Um efeito visual no alvo. Não dá dano.
+blkd_flash|The screen of the targets flashes with a colour.|A tela dos alvos pisca com uma cor.
+blkd_shake|The screen shakes (who is near feels it too).|A tela treme (quem está perto também sente).
+blkd_bring|Brings the targets to who used it.|Traz os alvos até quem usou.
+blkd_goto|Takes who used it to the target.|Leva quem usou até o alvo.
+blkd_return|Back to where they were before a teleport.|Volta para onde estava antes de um teleporte.
+blkd_tp_pos|Teleports to a place of the map.|Teleporta para um lugar do mapa.
+blkd_slay|Kills the target.|Mata o alvo.
+blkd_kick|Kicks from the server.|Expulsa do servidor.
+blkd_ban|Bans, with time and reason.|Bane, com tempo e motivo.
+blkd_jail|Praetor's jail, with time.|A prisão do Praetor, com tempo.
+blkd_mute|Can not write in the chat.|Não pode escrever no chat.
+blkd_setjob|Changes the DarkRP job.|Troca a profissão do DarkRP.
+blkd_money|Gives (or takes, with minus) DarkRP money.|Dá (ou tira, com menos) dinheiro do DarkRP.
+blkd_wanted|Makes the target wanted by the police, with a reason.|Deixa o alvo procurado pela polícia, com um motivo.
+blkd_unwanted|The target is no longer wanted.|O alvo não fica mais procurado.
+blkd_arrest|DarkRP arrest, with time.|Prisão do DarkRP, com tempo.
+blkd_unarrest|Releases from the DarkRP arrest.|Solta da prisão do DarkRP.
+blkd_license|Gives or takes the gun license.|Dá ou tira o porte de arma.
+blkd_if|Checks something. Who passes runs the top mouth; the rest, the "else" one.|Confere alguma coisa. Quem passa roda a boca de cima; o resto, a do "senão".
+blkd_each|Runs the blocks inside once for each target.|Roda os blocos de dentro uma vez para cada alvo.
+blkd_targets|Runs the blocks inside with other players: everyone, the staff, the ones near...|Roda os blocos de dentro com outros jogadores: todos, a staff, quem está perto...
+blkd_repeat|Runs the blocks inside several times.|Roda os blocos de dentro várias vezes.
+blkd_wait|Waits some seconds before the next block.|Espera alguns segundos antes do próximo bloco.
+blkd_call|Runs the blocks of another custom command, with the same targets.|Roda os blocos de outro comando personalizado, com os mesmos alvos.
+blkd_stop|Ends here.|Termina aqui.
+blkd_var_set|Keeps a value with a name. Use it in any text as {name}.|Guarda um valor com um nome. Use em qualquer texto como {nome}.
+blkd_var_add|Adds a number to a variable (with minus, it takes away).|Soma um número numa variável (com menos, tira).
+blkd_run|Runs another Praetor command, as who used it.|Roda outro comando do Praetor, como quem usou.
+blkd_log|Writes a line in the Praetor logs.|Escreve uma linha nos logs do Praetor.
+blkd_discord|Sends a message to the Discord webhook of the server.|Manda uma mensagem no webhook do Discord do servidor.
+blkd_console|A line in the server console. Owners only.|Uma linha no console do servidor. Só donos.
+tpl_kit|Weapon kit|Kit de armas
+tpld_kit|Gives a rifle, a shotgun and armor to a player (or to you). Says it if the player is dead. 5 minutes of wait.|Dá um fuzil, uma escopeta e colete para um jogador (ou para você). Avisa se o jogador estiver morto. 5 minutos de espera.
+tpl_cura|Heal|Cura
+tpld_cura|Anyone alive gets 50 health, with an effect and a sound. Once every 2 minutes.|Qualquer um vivo ganha 50 de vida, com efeito e som. Uma vez a cada 2 minutos.
+tpl_bemvindo|Welcome|Boas-vindas
+tpld_bemvindo|Who joins gets a big welcome on the screen, and the chat says how many are online.|Quem entra ganha um bem-vindo grande na tela, e o chat diz quantos estão online.
+tpl_aviso|Message every 10 minutes|Aviso a cada 10 minutos
+tpld_aviso|A message in the chat every 10 minutes, for everyone.|Uma mensagem no chat a cada 10 minutos, para todos.
+tpl_sorteio|Raffle|Sorteio
+tpld_sorteio|Counts 3 seconds and picks a random player, who gets a prize.|Conta 3 segundos e escolhe um jogador aleatório, que ganha um prêmio.
+tpl_roleta|Roulette|Roleta
+tpld_roleta|50% chance: whoever plays dies or gets armor. Everyone sees the result.|50% de chance: quem joga morre ou ganha colete. Todos veem o resultado.
+tpl_dado|Dice|Dado
+tpld_dado|Rolls a dice from 1 to 6 with a variable and tells everyone. A 6 gets a party.|Joga um dado de 1 a 6 com uma variável e conta para todos. O 6 ganha festa.
+tpl_evento|Event|Evento
+tpld_evento|Announces an event, brings everyone to you, freezes them, counts down and lets them go.|Anuncia um evento, traz todos até você, congela, faz uma contagem e solta.
+tpl_ajuda|Help word|Palavra de ajuda
+tpld_ajuda|When someone writes "help" in the chat, they get a notice of how to call the staff.|Quando alguém escreve "ajuda" no chat, recebe um aviso de como chamar a staff.

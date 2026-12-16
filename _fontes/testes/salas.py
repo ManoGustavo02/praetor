@@ -69,6 +69,7 @@ function Ply(name, o)
 	function p:SetLocalVelocity() end function p:GetHull() return Vector(), Vector() end
 	function p:GetMoveType() return self.move end function p:SetMoveType(m) self.move = m end
 	function p:ScreenFade() self.fades = (self.fades or 0) + 1 end
+	function p:SetNW2Bool(k, v) self[k] = v end
 	function p:InVehicle() return self.veh ~= nil end
 	function p:EnterVehicle(v) if self.novehicle or v.driver then return end self.veh = v v.driver = self Fire("PlayerEnteredVehicle", self, v) end
 	function p:ExitVehicle() local v = self.veh if not v then return end self.pos = v.pos self.veh = nil v.driver = nil Fire("PlayerLeaveVehicle", self, v) end
@@ -97,7 +98,7 @@ local function at(p) local d = WorldToLocal(p:GetPos(), nil, sit.room.c, Angle(0
 caso("staff na cadeira grande, jogadores nas duas da frente", START + '''
 assert(A.veh and A.veh.PraetorSeat.staff, "staff em pé") assert(B.veh and C.veh and B.veh ~= C.veh, "jogador em pé")
 assert(not B.veh.PraetorSeat.hidden and not C.veh.PraetorSeat.hidden, "foi para o sofá")
-assert(A.fades == 1, "sem escurecer")''')
+assert(A.fades == 1, "sem escurecer") assert(A.pr_insit and B.pr_insit, "sem o selo de atendimento")''')
 caso("a cadeira começa virada e termina de frente", START + '''
 assert(A.veh.PraetorOff == 150, "não começou virada: " .. A.veh.PraetorOff)
 local last, big = 150, 0
@@ -133,6 +134,6 @@ caso("limpar o mapa refaz a sala e senta todo mundo de novo", START + '''
 Tick(3) for _, e in ipairs(ENTS) do e:Remove() end Fire("PostCleanupMap") Later() Tick(3) assert(IsValid(sit.room.ent) and A.veh and A.veh.ok and B.veh and C.veh)''')
 caso("fim: todos voltam para onde estavam e nada sobra", START + '''
 local b0 = sit.back[B.sid].pos Tick(3) P.EndSit(sit, A) Tick(1)
-assert(not A.veh and not B.veh and not C.veh) assert(B.pos.x == b0.x and B.pos.z == b0.z, "voltou para outro lugar")
+assert(not A.veh and not B.veh and not C.veh) assert(B.pos.x == b0.x and B.pos.z == b0.z, "voltou para outro lugar") assert(B.pr_insit == false and A.pr_insit == false, "ficou em atendimento")
 for _, e in ipairs(ENTS) do assert(not e.ok, "sobrou " .. e.class) end''')
 print(ok, "OK,", ruins, "falhas"); sys.exit(1 if ruins else 0)

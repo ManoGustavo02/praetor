@@ -10,7 +10,7 @@ local S = P.S
 local GROUPS = {
 	{ "wiki_g_start", { "start", "ranks", "commands", "faq" } },
 	{ "wiki_g_staff", { "duty", "baton", "esp", "reports", "punish" } },
-	{ "wiki_g_server", { "webhook", "protect", "automod", "announce" } },
+	{ "wiki_g_server", { "webhook", "protect", "automod", "announce", "custom" } },
 	{ "wiki_g_look", { "tab", "looks", "tags", "events" } },
 	{ "wiki_g_modes", { "extra", "ttt" } },
 }

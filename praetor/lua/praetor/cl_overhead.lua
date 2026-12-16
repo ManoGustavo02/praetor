@@ -12,6 +12,7 @@ local enabled = CreateClientConVar("praetor_overhead", "1", true, false, "Show P
 local SCALE = 0.055
 local visible = {}
 local nextVis = {}
+local seenFrom = {}
 local seenAt, lastDrawn = {}, {}
 
 -- Steam avatars over the head. An AvatarImage can't be painted inside 3D2D (its
@@ -109,6 +110,7 @@ hook.Add("EntityRemoved", "Praetor.Overhead", function(ent)
 		avs[avatarKey(ent)] = nil
 	end
 	visible[ent], nextVis[ent] = nil, nil
+	seenFrom[ent] = nil
 	stCache[ent], born[ent] = nil, nil
 	seenAt[ent], lastDrawn[ent] = nil, nil
 end)
@@ -119,10 +121,13 @@ local function jobInfo(ply)
 	return name, team.GetColor(ply:Team())
 end
 
+-- The answer is kept a moment, but only for the same camera: maps with water also draw the
+-- world from the reflection (under the floor), and that "no" used to hide the tags on the
+-- real view
 local function canSee(ply, eye)
 	local now = RealTime()
-	if (nextVis[ply] or 0) > now then return visible[ply] end
-	nextVis[ply] = now + 0.15
+	if (nextVis[ply] or 0) > now and seenFrom[ply] and seenFrom[ply]:DistToSqr(eye) < 4 then return visible[ply] end
+	nextVis[ply], seenFrom[ply] = now + 0.15, eye
 	local tr = util.TraceLine({ start = eye, endpos = ply:EyePos(), filter = { LocalPlayer(), ply }, mask = MASK_SOLID_BRUSHONLY })
 	visible[ply] = not tr.Hit
 	return visible[ply]

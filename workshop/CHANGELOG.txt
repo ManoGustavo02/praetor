@@ -1,3 +1,36 @@
+[h2]2.1.0[/h2]
+[b]English[/b]
+A complete status over every player's head, and custom commands rebuilt from scratch: a free workspace with blocks that snap together.
+[list]
+[*][b]What the player is doing[/b]: over the head you now see if they are out of the game (the window in the background or minimized), AFK, in the game menu, the console, the props menu, the C menu, F4 or the TAB, or without connection. Always with the exact time.
+[*][b]DarkRP[/b]: a big sign over who is wanted, with the reason and the time left, and over who is arrested, with the time until they get out.
+[*][b]More seals[/b]: staff jail with the time, frozen, muted, no chat, in a support room, and "New here" for who has played less than 2 hours. Each group can be turned off in Settings > Tag above the head.
+[*][b]In the TAB too[/b]: the player card shows the same status with the time.
+[*][b]Fixed[/b]: on maps with water, like gm_construct, the tags could disappear.
+[*][b]Custom commands, new editor[/b]: a free workspace where you move around and zoom, and blocks snap into each other like puzzle pieces. Loose stacks can stay anywhere to use later.
+[*][b]When it runs[/b]: besides a !command, a command can run when a player joins, spawns or dies, when someone says a word in the chat, or every few minutes.
+[*][b]New blocks[/b]: heal, damage, slap, ammo, noclip, jump, gravity, colour, effects, screen flash and shake, big text and notices on the screen, sound for everyone, message to the staff, Discord, logs, and DarkRP wanted, arrest and gun license.
+[*][b]Smarter[/b]: variables, comparing values ({hp} > 50), random numbers, "with the players" (everyone, the staff, the ones near, random players) and "call command" to reuse another command.
+[*][b]Rules[/b]: a wait per player and for everyone, a price in DarkRP money, only alive, other names and a colour. A switch turns a command off without deleting it.
+[*][b]Test and ready-made[/b]: Test runs what is in the editor on you, even before saving, and lights up the blocks that ran. Ready-made has 9 commands to start from.
+[/list]
+
+[b]Português[/b]
+Um status completo em cima da cabeça de cada jogador, e os comandos personalizados refeitos do zero: um espaço livre com blocos que se encaixam.
+[list]
+[*][b]O que o jogador está fazendo[/b]: em cima da cabeça agora aparece se ele está fora do jogo (com a janela em segundo plano ou minimizada), AFK, no menu do jogo, no console, no menu de props, no menu C, no F4 ou no TAB, ou sem conexão. Sempre com o tempo exato.
+[*][b]DarkRP[/b]: uma placa grande em cima de quem está procurado, com o motivo e o tempo que falta, e em cima de quem está preso, com o tempo até sair.
+[*][b]Mais selos[/b]: prisão da staff com o tempo, congelado, mutado, sem chat, em atendimento, e "Novato" para quem jogou menos de 2 horas. Cada grupo pode ser desligado em Configurações > Tag em cima da cabeça.
+[*][b]No TAB também[/b]: o card do jogador mostra o mesmo status com o tempo.
+[*][b]Corrigido[/b]: em mapas com água, como o gm_construct, as tags podiam sumir.
+[*][b]Comandos personalizados, editor novo[/b]: um espaço livre onde você anda e dá zoom, e os blocos se encaixam como peças de quebra-cabeça. Pilhas soltas podem ficar em qualquer lugar para usar depois.
+[*][b]Quando roda[/b]: além de um !comando, um comando pode rodar quando um jogador entra, nasce ou morre, quando alguém diz uma palavra no chat, ou de tempo em tempo.
+[*][b]Blocos novos[/b]: curar, dar dano, tapa, munição, noclip, pulo, gravidade, cor, efeitos, piscar e tremer a tela, texto grande e avisos na tela, som para todos, mensagem para a staff, Discord, logs, e procurado, prisão e porte de arma do DarkRP.
+[*][b]Mais esperto[/b]: variáveis, comparar valores ({hp} > 50), números aleatórios, "com os jogadores" (todos, a staff, quem está perto, jogadores aleatórios) e "chamar comando" para reaproveitar outro comando.
+[*][b]Regras[/b]: uma espera por jogador e para todos, um preço em dinheiro do DarkRP, só vivos, outros nomes e uma cor. Uma chave desliga o comando sem apagar.
+[*][b]Teste e prontos[/b]: Testar roda o que está no editor em você, mesmo antes de salvar, e acende os blocos que rodaram. Prontos tem 9 comandos para começar.
+[/list]
+
 [h2]2.0.1[/h2]
 [b]English[/b]
 Visual fixes in the DarkRP HUD and in the TAB, and a Halloween made for the open TAB.
