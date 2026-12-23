@@ -112,7 +112,7 @@ P.AddTab("sits", {
 				local t0 = RealTime() - (tonumber(s.age) or 0)
 				c.Paint = function(_, w, h)
 					UI.Round(0, 0, w, h, S(8), C.panel, Color(C.sky.r, C.sky.g, C.sky.b, 120))
-					UI.Text(UI.Fit(s.room or "?", "Praetor.SmallB", w - S(170)), "Praetor.SmallB", S(12), S(16), C.ivory, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+					UI.Text(UI.Fit(P.RoomName(s.room), "Praetor.SmallB", w - S(170)), "Praetor.SmallB", S(12), S(16), C.ivory, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
 					local secs = math.floor(RealTime() - t0)
 					local tag = s.case and ("Blackbox #" .. s.case) or (s.rep and (P.L("sit_report") .. " #" .. s.rep) or nil)
 					UI.Text(string.format("%02d:%02d", math.floor(secs / 60), secs % 60) .. (tag and ("  ·  " .. tag) or ""), "Praetor.Tiny", S(12), S(34), C.sky, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
@@ -215,7 +215,7 @@ P.AddTab("sits", {
 				local function btn(label, icon, kind, fn, tipText)
 					local b = UI.Button(row, label, kind, icon, fn)
 					b:SetFont("Praetor.Small")
-					if tipText then b:SetTooltip(tipText) end
+					if tipText then UI.Tip(b, tipText) end
 					btns[#btns + 1] = b
 					return b
 				end

@@ -159,15 +159,15 @@ local function create()
 	local tab = vgui.Create("DButton")
 	tab:SetText("")
 	tab:ParentToHUD()
-	tab:SetTooltip(P.L("rpd_tab_tip"))
+	UI.Tip(tab, P.L("rpd_tab_tip"))
 	tab.anim = 0
 	tab.OnCursorEntered = function() UI.Sound("hover") end
 	tab.DoClick = function() D.Toggle() end
 	tab.Paint = function(s, w, h)
 		s.anim = UI.Lerp(s.anim, (s:IsHovered() or p.open) and 1 or 0, 12)
 		local a = 150 + 105 * s.anim
-		draw.RoundedBoxEx(S(10), 0, 0, w + S(10), h, Color(C.ink.r, C.ink.g, C.ink.b, a), true, false, true, false)
-		draw.RoundedBoxEx(S(8), S(2), S(2), w + S(10), h - S(4), Color(C.panel.r, C.panel.g, C.panel.b, a), true, false, true, false)
+		UI.Box(S(10), 0, 0, w + S(10), h, Color(C.ink.r, C.ink.g, C.ink.b, a), true, false, true, false)
+		UI.Box(S(8), S(2), S(2), w + S(10), h - S(4), Color(C.panel.r, C.panel.g, C.panel.b, a), true, false, true, false)
 		surface.SetDrawColor(C.bronze.r, C.bronze.g, C.bronze.b, a)
 		surface.DrawRect(S(2), S(10), S(3), h - S(20))
 		-- the arrow points where the panel goes

@@ -808,6 +808,10 @@ local function newWorkspace(parent, d, opts)
 		m:Translate(Vector(sx + s.panX, sy + s.panY, 0))
 		m:Scale(Vector(s.zoom, s.zoom, 1))
 		m:Translate(Vector(-sx, -sy, 0))
+		-- the game cuts a panel before what is drawn is moved and zoomed: that cut is turned off,
+		-- and the workspace is cut on the screen, after the move
+		local clip = DisableClipping(true)
+		render.SetScissorRect(sx + 2, sy + 2, sx + w - 2, sy + h - 2, true)
 		cam.PushModelMatrix(m, true)
 		drawHat()
 		for _, e in ipairs(entries) do if not (drag and e.st == drag.st) then drawBlock(e) end end
@@ -822,7 +826,11 @@ local function newWorkspace(parent, d, opts)
 			surface.SetAlphaMultiplier(1)
 		end
 		cam.PopModelMatrix()
-		-- bottom line: blocks used and how to use it
+		render.SetScissorRect(0, 0, 0, 0, false)
+		DisableClipping(clip)
+		-- bottom line: blocks used and how to use it, on a strip so nothing passes behind the text
+		UI.Box(S(9), 2, h - S(28), w - 4, S(26), Color(13, 12, 22), false, false)
+		UI.Rect(2, h - S(28), w - 4, 1, C.line)
 		local used = countBlocks(d.actions)
 		local txt = P.L("cu_blocks", { V = used, M = MAX_BLOCKS })
 		UI.Text(txt, "Praetor.Tiny", S(12), h - S(14), used >= MAX_BLOCKS and C.crimsonL or C.muted, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
@@ -833,7 +841,7 @@ local function newWorkspace(parent, d, opts)
 
 	-- ---------------------------------------------------------- tools on the corner
 	local tools = vgui.Create("DPanel", ws)
-	tools:SetSize(S(150), S(30))
+	tools:SetSize(S(186), S(30))
 	tools.Paint = function(_, w, h) UI.Round(0, 0, w, h, S(10), Color(C.panel.r, C.panel.g, C.panel.b, 240), C.line) end
 	local function zoomTo(z, cx, cy)
 		z = math.Clamp(z, 0.4, 1.6)
@@ -865,13 +873,22 @@ local function newWorkspace(parent, d, opts)
 		UI.Sound("click")
 	end
 	local tb = {}
-	for i, t in ipairs({ { "-", function() zoomTo(ws.zoom - 0.15) end }, { "%", function() center() end }, { "+", function() zoomTo(ws.zoom + 0.15) end }, { "grid", tidy } }) do
+	for i, t in ipairs({ { "-", function() zoomTo(ws.zoom - 0.15) end }, { "%", function() center() end }, { "+", function() zoomTo(ws.zoom + 0.15) end }, { "grid", tidy }, { "wide", function() if opts and opts.onWide then opts.onWide() end end } }) do
 		local b = vgui.Create("DButton", tools)
 		b:SetText("")
-		b:SetTooltip(P.L("cu_tool_" .. i))
+		UI.Tip(b, P.L("cu_tool_" .. i))
 		b.Paint = function(s, w, h)
 			if s:IsHovered() then UI.Round(S(2), S(2), w - S(4), h - S(4), S(8), C.hover) end
 			if t[1] == "grid" then UI.Icon("grid", (w - 16) / 2, (h - 16) / 2, 16)
+			elseif t[1] == "wide" then
+				-- the corners of the screen: more room (the list of commands goes away)
+				local n, c, th = S(15), S(5), math.max(1, S(2))
+				local ix, iy = math.floor((w - n) / 2), math.floor((h - n) / 2)
+				local col = P.CustomWide and C.bronzeL or C.ivory
+				for _, q in ipairs({ { ix, iy, 1, 1 }, { ix + n, iy, -1, 1 }, { ix, iy + n, 1, -1 }, { ix + n, iy + n, -1, -1 } }) do
+					UI.Rect(q[3] > 0 and q[1] or q[1] - c, q[4] > 0 and q[2] or q[2] - th, c, th, col)
+					UI.Rect(q[3] > 0 and q[1] or q[1] - th, q[4] > 0 and q[2] or q[2] - c, th, c, col)
+				end
 			elseif t[1] == "%" then UI.Text(math.Round(ws.zoom * 100) .. "%", "Praetor.Tiny", w / 2, h / 2, C.text, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
 			else UI.Text(t[1], "Praetor.BodyB", w / 2, h / 2, C.text, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER) end
 		end
@@ -879,11 +896,11 @@ local function newWorkspace(parent, d, opts)
 		tb[i] = b
 	end
 	tools.PerformLayout = function(_, w, h)
-		local bw = { S(30), S(50), S(30), S(36) }
+		local bw = { S(30), S(50), S(30), S(36), S(36) }
 		local x = S(2)
 		for i, b in ipairs(tb) do b:SetPos(x, 0) b:SetSize(bw[i], h) x = x + bw[i] end
 	end
-	ws.PerformLayout = function(_, w) tools:SetPos(w - S(158), S(8)) end
+	ws.PerformLayout = function(_, w) tools:SetPos(w - S(194), S(8)) end
 
 	-- ---------------------------------------------------------- moving things
 	local function removeStack(st)
@@ -1028,6 +1045,35 @@ local function newWorkspace(parent, d, opts)
 		zoomTo(s.zoom * (delta > 0 and 1.12 or 1 / 1.12), mx, my)
 		return true
 	end
+	-- what is held never leaves the workspace: its first block stays whole inside it
+	local function keepInside(x, y, bw, bh)
+		local w, h = ws:GetSize()
+		local x1, y1 = toWorld(S(8), S(16))
+		local x2, y2 = toWorld(w - S(8), h - S(30))
+		return math.Clamp(x, x1, math.max(x1, x2 - bw)), math.Clamp(y, y1, math.max(y1, y2 - bh))
+	end
+	-- and the view never goes so far that every block is lost: when none is on the screen, it
+	-- stops at the closest one
+	local function keepView()
+		local w, h = ws:GetSize()
+		if w < S(200) or h < S(200) then return end
+		local z, mg = ws.zoom, S(60)
+		local best, bx, by
+		local function try(x, y, bw, bh)
+			local x1, y1 = ws.panX + x * z, ws.panY + y * z
+			local x2, y2 = x1 + bw * z, y1 + bh * z
+			local dx = x2 < mg and mg - x2 or x1 > w - mg and w - mg - x1 or 0
+			local dy = y2 < mg and mg - y2 or y1 > h - mg and h - mg - y1 or 0
+			local dist = dx * dx + dy * dy
+			if not best or dist < best then best, bx, by = dist, dx, dy end
+		end
+		try(hat.x, hat.y, hat.w or S(320), S(HATH))
+		for _, e in ipairs(entries) do
+			if best == 0 then return end
+			if not (drag and e.st == drag.st) then try(e.x, e.y, e.w, S(BH)) end
+		end
+		ws.panX, ws.panY = ws.panX + bx, ws.panY + by
+	end
 	ws.Think = function(s)
 		local mx, my = s:CursorPos()
 		local wx, wy = toWorld(mx, my)
@@ -1038,10 +1084,11 @@ local function newWorkspace(parent, d, opts)
 		end
 		if press and press.moved then
 			if press.pan then s.panX, s.panY = press.px + (mx - press.mx), press.py + (my - press.my)
-			elseif press.hat then hat.x, hat.y = wx - press.hatDX, wy - press.hatDY end
+			elseif press.hat then hat.x, hat.y = keepInside(wx - press.hatDX, wy - press.hatDY, hat.w or S(320), S(HATH)) end
 		end
 		if drag then
-			drag.st.x, drag.st.y = wx - drag.dx, wy - drag.dy
+			local first = drag.st.list[1]
+			drag.st.x, drag.st.y = keepInside(wx - drag.dx, wy - drag.dy, first and headW(first) or S(170), S(BH))
 			-- slots are worked out without the stack that moves
 			local keep = drag.st
 			removeStack(keep)
@@ -1049,11 +1096,13 @@ local function newWorkspace(parent, d, opts)
 			stacks[#stacks + 1] = keep
 			snap = not overPalette() and findSnap(keep) or nil
 			if not input.IsMouseDown(MOUSE_LEFT) then drop() press = nil end
-			-- near the edges the view slides
+			-- near the edges the view slides, only while the mouse is really over the workspace
 			local w, h = s:GetSize()
-			local edge = S(30)
-			if mx < edge then s.panX = s.panX + FrameTime() * 400 elseif mx > w - edge then s.panX = s.panX - FrameTime() * 400 end
-			if my < edge then s.panY = s.panY + FrameTime() * 400 elseif my > h - edge then s.panY = s.panY - FrameTime() * 400 end
+			local edge, step = S(26), FrameTime() * 400
+			if mx >= 0 and my >= 0 and mx <= w and my <= h then
+				if mx < edge then s.panX = s.panX + step elseif mx > w - edge then s.panX = s.panX - step end
+				if my < edge then s.panY = s.panY + step elseif my > h - edge then s.panY = s.panY - step end
+			end
 		elseif not press then
 			hover = nil
 			if s:IsHovered() then
@@ -1062,6 +1111,7 @@ local function newWorkspace(parent, d, opts)
 			end
 			s:SetCursor(hover and "hand" or "sizeall")
 		end
+		keepView()
 	end
 	function ws:Lit(steps)
 		ws.trace = {}
@@ -1141,7 +1191,7 @@ local function rulesPage(page, d)
 		local style = UI.RankStyle(r)
 		local rc = style and style.c1 and Color(style.c1.r, style.c1.g, style.c1.b) or C.muted
 		local mine = P.CanManageRank(LocalPlayer(), r.name) or r.name == "user"
-		b:SetTooltip(P.L("cu_from", { S = disp }))
+		UI.Tip(b, P.L("cu_from", { S = disp }))
 		b.Paint = function(s2, w, h)
 			local on = d.def == "user" or P.Inherits(r.name, d.def)
 			local first = d.def == r.name
@@ -1246,7 +1296,7 @@ local function editor(right, src, onSaved)
 	iconBtn:SetText("")
 	iconBtn:Dock(LEFT)
 	iconBtn:SetWide(S(44))
-	iconBtn:SetTooltip(P.L("cu_icon"))
+	UI.Tip(iconBtn, P.L("cu_icon"))
 	iconBtn.Paint = function(s2, w, h)
 		local col = d.col and P.ReadColor(d.col, C.bronze) or C.bronze
 		UI.Round(0, 0, w, h, S(10), s2:IsHovered() and P.LerpColor(0.2, col, color_white) or col, shade(col, 0.55))
@@ -1258,7 +1308,7 @@ local function editor(right, src, onSaved)
 	nameBox:Dock(LEFT)
 	nameBox:SetWide(S(170))
 	nameBox:DockMargin(S(8), S(1), 0, S(1))
-	name:SetTooltip(P.L("cu_id"))
+	UI.Tip(name, P.L("cu_id"))
 	name.OnChange = function(s2)
 		local v = s2:GetValue():lower():gsub("[^%w_]", "")
 		if v ~= s2:GetValue() then s2:SetValue(v) s2:SetCaretPos(#v) end
@@ -1284,7 +1334,7 @@ local function editor(right, src, onSaved)
 	testB:Dock(RIGHT)
 	testB:SetWide(S(104))
 	testB:DockMargin(S(6), 0, S(6), 0)
-	testB:SetTooltip(P.L("cu_try_d"))
+	UI.Tip(testB, P.L("cu_try_d"))
 	local more = UI.Button(top, "", "ghost", "rows", function()
 		local items = {
 			{ P.L("cu_duplicate_cmd"), "copy", function()
@@ -1408,7 +1458,7 @@ local function editor(right, src, onSaved)
 								b:Dock(TOP)
 								b:SetTall(S(32))
 								b:DockMargin(0, 0, S(4), S(4))
-								b:SetTooltip(P.L("blkd_" .. t, nil, P.L("cu_palette_hint")))
+								UI.Tip(b, P.L("blkd_" .. t, nil, P.L("cu_palette_hint")))
 								b.blockType = t
 								b.Paint = function(s2, w, h)
 									s2.hov = UI.Lerp(s2.hov or 0, s2:IsHovered() and 1 or 0, 16)
@@ -1433,6 +1483,7 @@ local function editor(right, src, onSaved)
 		-- the workspace
 		local ws = newWorkspace(body, d, {
 			palette = pal, cmds = cmdsCache,
+			onWide = function() if right.ToggleWide then right.ToggleWide() end end,
 			onHat = function() editTrigger(d, function(tr, args) d.trigger, d.args = tr, args end) end,
 		})
 		ws:Dock(FILL)
@@ -1540,6 +1591,10 @@ P.AddTab("custom", {
 		right.Paint = nil
 		local selected
 		local function onSaved(id) selected = id end
+		-- more room for the blocks: the list of commands hides
+		local function wide() left:SetVisible(not P.CustomWide) panel:InvalidateLayout(true) end
+		right.ToggleWide = function() P.CustomWide = not P.CustomWide UI.Sound("toggle") wide() end
+		wide()
 		local btnRow = vgui.Create("DPanel", left)
 		btnRow:Dock(TOP)
 		btnRow:SetTall(S(38))
@@ -1585,7 +1640,7 @@ P.AddTab("custom", {
 					local tk = (c.trigger or {}).k or "cmd"
 					local sw = vgui.Create("DButton", b)
 					sw:SetText("")
-					sw:SetTooltip(P.L("cu_onoff"))
+					UI.Tip(sw, P.L("cu_onoff"))
 					sw:SetSize(S(34), S(20))
 					b.PerformLayout = function(_, w) sw:SetPos(w - S(44), S(10)) end
 					sw.Paint = function(_, w, h)

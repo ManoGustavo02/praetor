@@ -66,28 +66,36 @@ local function iconPath(class, override)
 	return nil
 end
 
--- every item of a kind that can be restricted: { c, name, cat, icon, mdl }
+-- the picture of an item. Looking for the file takes a while with many addons on the server, so
+-- it is only done for what is on the screen, and once
+function P.RestrictIcon(it)
+	if not it.cls then return it.icon end
+	if it.icon == nil then it.icon = iconPath(it.cls, it.over) or false end
+	return it.icon or nil
+end
+
+-- every item of a kind that can be restricted: { c, name, cat, mdl } (picture: P.RestrictIcon)
 local function buildCatalog(kind)
 	local out = {}
 	if kind == "weapon" then
 		for class, w in pairs(list.Get("Weapon")) do
 			if w.Spawnable ~= false then
 				local stored = weapons.GetStored(class)
-				out[#out + 1] = { c = class:lower(), name = nice(w.PrintName or class), cat = nice(w.Category or ""), icon = iconPath(class, w.IconOverride), mdl = stored and stored.WorldModel or nil }
+				out[#out + 1] = { c = class:lower(), name = nice(w.PrintName or class), cat = nice(w.Category or ""), cls = class, over = w.IconOverride, mdl = stored and stored.WorldModel or nil }
 			end
 		end
 	elseif kind == "entity" then
 		for class, e in pairs(list.Get("SpawnableEntities")) do
 			local stored = scripted_ents.GetStored(class)
-			out[#out + 1] = { c = class:lower(), name = nice(e.PrintName or class), cat = nice(e.Category or ""), icon = iconPath(class, e.IconOverride), mdl = stored and stored.t and stored.t.Model or nil }
+			out[#out + 1] = { c = class:lower(), name = nice(e.PrintName or class), cat = nice(e.Category or ""), cls = class, over = e.IconOverride, mdl = stored and stored.t and stored.t.Model or nil }
 		end
 	elseif kind == "npc" then
 		for class, n in pairs(list.Get("NPC")) do
-			out[#out + 1] = { c = class:lower(), name = nice(n.Name or class), cat = nice(n.Category or ""), icon = iconPath(class, n.IconOverride), mdl = n.Model }
+			out[#out + 1] = { c = class:lower(), name = nice(n.Name or class), cat = nice(n.Category or ""), cls = class, over = n.IconOverride, mdl = n.Model }
 		end
 	elseif kind == "vehicle" then
 		for class, v in pairs(list.Get("Vehicles")) do
-			out[#out + 1] = { c = class:lower(), name = nice(v.Name or class), cat = nice(v.Category or ""), icon = iconPath(class, v.IconOverride), mdl = v.Model }
+			out[#out + 1] = { c = class:lower(), name = nice(v.Name or class), cat = nice(v.Category or ""), cls = class, over = v.IconOverride, mdl = v.Model }
 		end
 	elseif kind == "prop" then
 		-- props of the spawn lists (Q menu > Spawnlists), without repeats
@@ -110,17 +118,35 @@ local function buildCatalog(kind)
 			end
 		end
 	end
-	table.sort(out, function(a, b) return a.name:lower() < b.name:lower() end)
+	-- small letters and the key are kept: the list asks for them for thousands of items
+	for _, it in ipairs(out) do it.low, it.k, it.key = it.name:lower(), kind, key(kind, it.c) end
+	table.sort(out, function(a, b) return a.low < b.low end)
 	return out
 end
 
 -- the lists change only when addons load, so they are kept for a minute
 local catCache = {}
+-- the lists are big (thousands of props): built one per frame before the tab needs them.
+-- done() is called at the end; returns false when they are all ready
+function P.RestrictWarm(done)
+	local left = {}
+	for _, k in ipairs(P.RestrictKinds) do if not (catCache[k] and catCache[k].t > RealTime()) then left[#left + 1] = k end end
+	if #left == 0 then return false end
+	local function step()
+		local k = table.remove(left, 1)
+		if not k then done() return end
+		P.RestrictCatalog(k)
+		timer.Simple(0, step)
+	end
+	timer.Simple(0.25, step)
+	return true
+end
+
 function P.RestrictCatalog(kind)
 	local c = catCache[kind]
 	if c and c.t > RealTime() then return c.list end
 	local list = buildCatalog(kind)
-	catCache[kind] = { t = RealTime() + 60, list = list }
+	catCache[kind] = { t = RealTime() + 600, list = list }
 	return list
 end
 
@@ -352,7 +378,7 @@ end)
 
 local function itemMat(kind, class)
 	local info = P.RestrictInfo(kind, class)
-	local m = info and info.icon and P.RestrictMat(info.icon)
+	local m = info and P.RestrictMat(P.RestrictIcon(info))
 	if m then return m end
 	if kind == "prop" and class:sub(-4) == ".mdl" then return P.RestrictMat("spawnicons/" .. class:sub(1, -5) .. ".png") end
 end

@@ -52,7 +52,7 @@ local function permEditor(sid, name, current, rank)
 		b.slot = x
 		b:SetSize(SEG - S(2), row:GetTall() - S(8))
 		local tips = { allow = P.L("perm_allow"), inherit = P.L("perm_inherit"), deny = P.L("perm_deny") }
-		b:SetTooltip(tips[kind])
+		UI.Tip(b, tips[kind])
 		b.Paint = function(s2, w, h)
 			s2.hov = UI.Lerp(s2.hov, s2:IsHovered() and 1 or 0, 16)
 			local cur = val[row.id] or "inherit"
@@ -120,7 +120,7 @@ local function permEditor(sid, name, current, rank)
 						UI.Text(sub, "Praetor.Tiny", w - right, h / 2, cur and t or C.dim, TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
 						UI.Text(UI.Fit(label, "Praetor.Small", w - S(34) - right - sw - S(10)), "Praetor.Small", S(34), h / 2, eff and C.ivory or C.muted, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
 					end
-					row:SetTooltip(id)
+					UI.Tip(row, id)
 					row.PerformLayout = function(s2, w)
 						for _, b in ipairs(s2:GetChildren()) do
 							if b.slot then b:SetPos(w - S(6) - SEG * (4 - b.slot), S(4)) end
@@ -154,7 +154,7 @@ local function permEditor(sid, name, current, rank)
 		UI.Sound("click")
 		val = {}
 	end)
-	reset:SetTooltip(P.L("usr_perms_reset"))
+	UI.Tip(reset, P.L("usr_perms_reset"))
 	reset:Dock(LEFT)
 	reset:SetWide(S(150))
 end
@@ -202,7 +202,7 @@ local function entry(parent, text, meta, col, onDelete)
 		UI.Text(t, UI.FontFor(t, "Praetor.Small"), S(10), S(12), C.ivory, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
 		UI.Text(UI.Fit(meta or "", "Praetor.Tiny", maxW), "Praetor.Tiny", S(10), S(29), C.muted, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
 	end
-	p:SetTooltip(text)
+	UI.Tip(p, text)
 	if onDelete then
 		local x = UI.Button(p, "", "subtle", "trash", onDelete)
 		x:Dock(RIGHT)
@@ -273,7 +273,7 @@ local function showSheet(panel, d)
 		b:SetSize(tw + S(30), S(22))
 		b:SetPos(x0, sidY)
 		x0 = x0 + tw + S(38)
-		b:SetTooltip(P.L("usr_copy_tip"))
+		UI.Tip(b, P.L("usr_copy_tip"))
 		b.Paint = function(s2, w, h)
 			local hov = s2:IsHovered()
 			if hov then UI.Round(0, 0, w, h, S(4), C.panel3) end
@@ -463,7 +463,7 @@ local function showSheet(panel, d)
 			r:Dock(TOP)
 			r:SetTall(S(44))
 			r:DockMargin(0, 0, 0, S(4))
-			r:SetTooltip(P.L("alt_open"))
+			UI.Tip(r, P.L("alt_open"))
 			r.Paint = function(s2, w, h)
 				UI.Round(0, 0, w, h, S(5), s2:IsHovered() and C.hover or C.panel2, a.ban and Color(C.crimson.r, C.crimson.g, C.crimson.b, 120) or nil)
 				local online = player.GetBySteamID64(a.sid)
@@ -572,9 +572,14 @@ P.AddTab("users", {
 			tbl:Clear()
 			if #d.rows == 0 then tbl:Empty(P.L("usr_none"), "players") return end
 			for _, r in ipairs(d.rows) do
-				local online = IsValid(P.BySID(r.sid))
+				local onlinePly = P.BySID(r.sid)
+				local online = IsValid(onlinePly)
 				tbl:AddRow({
-					{ r.name, online and C.laurel or C.ivory }, { P.SID32(r.sid), C.muted },
+					function(x, _, w, h)
+						local sz = h - S(10)
+						UI.DrawAvatar(r.sid, IsValid(onlinePly) and onlinePly or nil, x - S(2), S(5), sz, 255, nil, r.name)
+						UI.Name(r.name or "?", "Praetor.SmallB", x + sz + S(8), h / 2, online and C.laurel or C.ivory, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER, w - sz - S(14))
+					end, { P.SID32(r.sid), C.muted },
 					function(x, _, w, h)
 						local style, icon = UI.RankStyle(r.rank)
 						UI.Badge(style, icon, "Praetor.Tiny", x, (h - S(20)) / 2, S(20))

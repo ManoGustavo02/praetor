@@ -158,6 +158,35 @@ function UI.Button(parent, label, kind, icon, fn)
 	return b
 end
 
+-- ==================================================================== tips
+-- UI.Tip(panel, text): the same as SetTooltip, in the look of the menu and with long texts in lines
+do
+	local PANEL = {}
+	function PANEL:PerformLayout()
+		local f = "Praetor.Small"
+		self.lines = UI.Wrap(self:GetText(), f, S(320))
+		surface.SetFont(f)
+		local w = 0
+		for _, l in ipairs(self.lines) do w = math.max(w, (surface.GetTextSize(l))) end
+		self.lh = UI.FontH(f)
+		self:SetSize(w + S(24), #self.lines * self.lh + S(14))
+	end
+	function PANEL:Paint(w, h)
+		self:PositionTooltip()
+		if not IsValid(self) then return true end
+		self.born = self.born or RealTime()
+		self:SetAlpha(255 * math.min(1, (RealTime() - self.born) / 0.12))
+		UI.Round(0, 0, w, h, S(9), Color(C.ink.r, C.ink.g, C.ink.b, 250), C.bronze)
+		for i, l in ipairs(self.lines or {}) do UI.Text(l, "Praetor.Small", S(12), S(7) + (i - 1) * self.lh, C.ivory) end
+		return true
+	end
+	vgui.Register("PraetorTooltip", PANEL, "DTooltip")
+end
+function UI.Tip(p, text)
+	p:SetTooltip(text)
+	if p.SetTooltipPanelOverride then p:SetTooltipPanelOverride(text and "PraetorTooltip" or nil) end
+end
+
 -- ==================================================================== text entry
 do
 	local PANEL = {}
@@ -179,7 +208,11 @@ do
 		local r = self:IsMultiline() and S(10) or math.min(h / 2, S(12))
 		if self.focus > 0.01 then UI.Round(0, 0, w, h, r, Color(C.bronze.r, C.bronze.g, C.bronze.b, 60 * self.focus)) end
 		UI.Round(0, 0, w, h, r, P.LerpColor(self.focus, C.bg, Color(18, 13, 32)), P.LerpColor(self.focus, self:IsHovered() and C.lineL or C.line, C.bronze))
-		self:DrawTextEntryText(C.ivory, Color(142, 98, 255, 110), C.bronzeL)
+		-- the game writes from the very edge of the box, with no margin: while the text fits, it is
+		-- written here with one (text, selection and cursor); a longer one goes to the game
+		local shift = self:TextShift(w)
+		if shift > 0 then self:DrawInside(shift, h)
+		else self:DrawTextEntryText(C.ivory, Color(142, 98, 255, 110), C.bronzeL) end
 		-- keepPlaceholder: the hint stays while the box is focused and empty (the chat)
 		if self:GetText() == "" and self:GetPlaceholderText() and self:GetPlaceholderText() ~= "" and (self.keepPlaceholder or not self:HasFocus()) then
 			local x = self.phX or S(10)
@@ -189,6 +222,57 @@ do
 
 	function PANEL:PerformLayout()
 		self:SetTextInset(S(10), 0)
+	end
+
+	-- where the text starts; 0 = the game draws it
+	function PANEL:TextShift(w)
+		if self:IsMultiline() then return 0 end
+		surface.SetFont(self:GetFont())
+		return surface.GetTextSize(self:GetText()) <= w - S(24) and S(10) or 0
+	end
+
+	function PANEL:DrawInside(x, h)
+		local text, f = self:GetText(), self:GetFont()
+		local chars = P.Chars(text)
+		surface.SetFont(f)
+		local function at(n) return (surface.GetTextSize(table.concat(chars, "", 1, math.Clamp(n, 0, #chars)))) end
+		local _, th = surface.GetTextSize("Ag")
+		local y = math.floor((h - th) / 2)
+		if self:HasFocus() then
+			local a, b = self:GetSelectedTextRange()
+			if a and b and a ~= b then
+				local x1, x2 = at(math.min(a, b)), at(math.max(a, b))
+				UI.Rect(x + x1, y, x2 - x1, th, Color(142, 98, 255, 110))
+			end
+		end
+		draw.SimpleText(text, f, x, h / 2, C.ivory, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+		-- the cursor stays lit right after it moves
+		if self:HasFocus() then
+			local c = self:GetCaretPos()
+			if c ~= self.lastCaret then self.lastCaret, self.caretAt = c, RealTime() end
+			if (RealTime() - (self.caretAt or 0)) % 1 < 0.55 then UI.Rect(x + at(c), y, math.max(1, S(1)), th, C.bronzeL) end
+		end
+	end
+
+	-- a click puts the cursor where the letters are seen, not where the game thinks they are
+	function PANEL:OnMousePressed(code)
+		baseclass.Get("DTextEntry").OnMousePressed(self, code)
+		if code ~= MOUSE_LEFT or self:IsMultiline() then return end
+		local shift = self:TextShift(self:GetWide())
+		if shift <= 0 then return end
+		local x = self:CursorPos() - shift
+		timer.Simple(0, function()
+			if not IsValid(self) or not self:HasFocus() then return end
+			surface.SetFont(self:GetFont())
+			local chars, at, acc = P.Chars(self:GetText()), 0, ""
+			for i, c in ipairs(chars) do
+				local before = surface.GetTextSize(acc)
+				acc = acc .. c
+				if x < (before + surface.GetTextSize(acc)) / 2 then break end
+				at = i
+			end
+			self:SetCaretPos(at)
+		end)
 	end
 
 	vgui.Register("PraetorEntry", PANEL, "DTextEntry")
@@ -350,6 +434,41 @@ do
 	vgui.Register("PraetorSwitch", PANEL, "DPanel")
 end
 
+-- a bar to drag, with its value on the right. fmt(value) = the text of the value
+function UI.Slider(parent, min, max, dec, value, onChange, fmt)
+	local p = vgui.Create("DPanel", parent)
+	p:SetCursor("hand")
+	p.value = math.Clamp(tonumber(value) or min, min, max)
+	p.at = (p.value - min) / (max - min)
+	local function room(w) return S(9), w - S(9) * 2 - S(54) end
+	local function grab(s)
+		local x0, bw = room(s:GetWide())
+		local v = math.Round(min + (max - min) * math.Clamp((s:CursorPos() - x0) / bw, 0, 1), dec)
+		if v ~= s.value then s.value = v onChange(v) end
+	end
+	p.OnMousePressed = function(s, code) if code == MOUSE_LEFT then s.drag = true s:MouseCapture(true) grab(s) end end
+	p.OnMouseReleased = function(s) s.drag = false s:MouseCapture(false) end
+	p.Think = function(s) if s.drag then grab(s) end end
+	p.OnMouseWheeled = function(s, d)
+		if not s:IsHovered() or not input.IsShiftDown() then return end
+		s.value = math.Clamp(math.Round(s.value + d * (max - min) / 20, dec), min, max)
+		onChange(s.value)
+		return true
+	end
+	p.Paint = function(s, w, h)
+		local x0, bw = room(w)
+		s.at = UI.Lerp(s.at, (s.value - min) / (max - min), 22)
+		s.hov = UI.Lerp(s.hov or 0, (s:IsHovered() or s.drag) and 1 or 0, 14)
+		local cy, bh = h / 2, S(8)
+		UI.Round(x0, cy - bh / 2, bw, bh, bh / 2, C.bg, C.line)
+		UI.Round(x0, cy - bh / 2, math.max(bh, bw * s.at), bh, bh / 2, C.bronze)
+		local r = S(8) + S(2) * s.hov
+		UI.Round(x0 + bw * s.at - r, cy - r, r * 2, r * 2, r, P.LerpColor(s.hov, C.ivory, color_white), C.ink)
+		UI.Text(fmt and fmt(s.value) or tostring(s.value), "Praetor.SmallB", w, cy, C.text, TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
+	end
+	return p
+end
+
 function UI.Switch(parent, title, desc, value, onChange)
 	local s = vgui.Create("PraetorSwitch", parent)
 	s:Setup(title, desc, value, onChange)
@@ -389,6 +508,10 @@ do
 
 	function PANEL:Paint(w, h)
 		UI.Round(0, 0, w, h, math.min(h / 2, S(12)), self:IsHovered() and C.panel2 or C.bg, self:IsMenuOpen() and C.bronze or (self:IsHovered() and C.lineL or C.line))
+		-- the text is drawn here, so a long one never goes under the arrow
+		local t, f = UI.FitFont(self:GetText(), self:GetFont(), w - S(42))
+		draw.SimpleText(t, f, S(12), h / 2, C.ivory, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+		return true
 	end
 
 	function PANEL:PerformLayout(w, h)
@@ -812,7 +935,7 @@ function UI.PlayerPick(parent, value, onChange, opts)
 	b:Dock(RIGHT)
 	b:SetWide(S(38))
 	b:DockMargin(S(6), 0, 0, 0)
-	b:SetTooltip(P.L("ui_pick_player"))
+	UI.Tip(b, P.L("ui_pick_player"))
 	local box = vgui.Create("DPanel", p)
 	box:Dock(FILL)
 	local e = UI.Entry(box, "", value or "")

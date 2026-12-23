@@ -279,7 +279,7 @@ local function editor(right, name)
 				{ P.L("perm_inherit") .. "  (" .. (inherited(id) and P.L("perm_allow") or P.L("perm_deny")) .. ")", "undo", function() permChanges[id] = "inherit" end },
 			})
 		end
-		row:SetTooltip(id)
+		UI.Tip(row, id)
 	end
 
 	local function catHead(cat, ids)
@@ -538,7 +538,7 @@ P.AddTab("ranks", {
 		newGroup:Dock(RIGHT)
 		newGroup:SetWide(S(104))
 		newGroup:DockMargin(S(6), 0, 0, 0)
-		newGroup:SetTooltip(P.L("rg_new"))
+		UI.Tip(newGroup, P.L("rg_new"))
 
 		local list = UI.Scroll(left)
 		list:Dock(FILL)

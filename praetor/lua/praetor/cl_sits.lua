@@ -5,6 +5,12 @@ local UI = P.UI
 local C = UI.C
 local S = P.S
 
+-- the room made by the server has no name of its own: each player reads it in their language
+function P.RoomName(n)
+	n = tostring(n or "")
+	return n:sub(1, 1) == "@" and P.L(n:sub(2), nil, n) or n
+end
+
 P.MySit = nil
 P.ActiveSits = P.ActiveSits or {}
 
@@ -34,7 +40,7 @@ hook.Add("HUDPaint", "Praetor.SitBar", function()
 	for _, m in ipairs(s.m or {}) do if m.sid == me:SteamID64() and m.st then amStaff = true end end
 	local secs = math.max(0, math.floor(RealTime() - (s.t0 or RealTime())))
 	local clock = string.format("%02d:%02d", math.floor(secs / 60), secs % 60)
-	local title = P.L("sit_bar", { S = s.room or "" })
+	local title = P.L("sit_bar", { S = P.RoomName(s.room) })
 	local sub = amStaff and P.L("sit_bar_staff") or P.L("sit_bar_player")
 	local av = S(26)
 	local n = #(s.m or {})

@@ -83,6 +83,27 @@ end
 -- outline width of the comic look (2px at 1080p, 3px on big screens)
 function UI.BW() return math.max(2, math.floor(P.S(2) + 0.25)) end
 
+-- A filled box with round corners. The game's own draw.RoundedBox has jagged corners in small
+-- sizes; here each corner is a quarter of a big smooth circle, made smaller by the video card.
+-- tl, tr, bl, br = false leaves that corner square.
+local circle = Material("praetor/ui/circle.png", "smooth mips")
+function UI.Box(r, x, y, w, h, col, tl, tr, bl, br)
+	x, y, w, h = math.floor(x), math.floor(y), math.floor(w), math.floor(h)
+	if w <= 0 or h <= 0 then return end
+	r = math.floor(math.min(r, w / 2, h / 2))
+	surface.SetDrawColor(col.r, col.g, col.b, col.a or 255)
+	if r < 1 then surface.DrawRect(x, y, w, h) return end
+	if circle:IsError() then draw.RoundedBox(r, x, y, w, h, col) return end
+	surface.DrawRect(x + r, y, w - r * 2, h)
+	surface.DrawRect(x, y + r, r, h - r * 2)
+	surface.DrawRect(x + w - r, y + r, r, h - r * 2)
+	surface.SetMaterial(circle)
+	if tl == false then surface.DrawRect(x, y, r, r) surface.SetMaterial(circle) else surface.DrawTexturedRectUV(x, y, r, r, 0, 0, 0.5, 0.5) end
+	if tr == false then surface.DrawRect(x + w - r, y, r, r) surface.SetMaterial(circle) else surface.DrawTexturedRectUV(x + w - r, y, r, r, 0.5, 0, 1, 0.5) end
+	if bl == false then surface.DrawRect(x, y + h - r, r, r) surface.SetMaterial(circle) else surface.DrawTexturedRectUV(x, y + h - r, r, r, 0, 0.5, 0.5, 1) end
+	if br == false then surface.DrawRect(x + w - r, y + h - r, r, r) else surface.DrawTexturedRectUV(x + w - r, y + h - r, r, r, 0.5, 0.5, 1, 1) end
+end
+
 -- rounded rectangle, optionally with a thick (comic) border
 function UI.Round(x, y, w, h, r, fill, border, bw)
 	x, y, w, h = math.floor(x), math.floor(y), math.floor(w), math.floor(h)
@@ -90,20 +111,20 @@ function UI.Round(x, y, w, h, r, fill, border, bw)
 	r = math.max(0, math.floor(math.min(r or 0, h / 2, w / 2)))
 	fill = solid(fill)
 	if not border then
-		draw.RoundedBox(r, x, y, w, h, fill)
+		UI.Box(r, x, y, w, h, fill)
 		return
 	end
 	border = solid(border)
 	local t = bw or UI.BW()
-	if w <= t * 2 or h <= t * 2 then draw.RoundedBox(r, x, y, w, h, border) return end
+	if w <= t * 2 or h <= t * 2 then UI.Box(r, x, y, w, h, border) return end
 	if fill.a >= 255 then
-		draw.RoundedBox(r, x, y, w, h, border)
-		draw.RoundedBox(math.max(0, r - t), x + t, y + t, w - t * 2, h - t * 2, fill)
+		UI.Box(r, x, y, w, h, border)
+		UI.Box(math.max(0, r - t), x + t, y + t, w - t * 2, h - t * 2, fill)
 	else
 		-- see-through fill: the border is a ring of quads so it doesn't show through. The fill
 		-- goes one pixel under it: side by side, the corners let the background through
 		local u = border.a >= 200 and t - 1 or t
-		draw.RoundedBox(math.max(0, r - u), x + u, y + u, w - u * 2, h - u * 2, fill)
+		UI.Box(math.max(0, r - u), x + u, y + u, w - u * 2, h - u * 2, fill)
 		UI.Ring(x, y, w, h, r, t, border)
 	end
 end
@@ -128,15 +149,18 @@ function UI.Ring(x, y, w, h, r, t, col)
 	surface.DrawRect(x + r, y + h - t, w - r * 2, t)
 	surface.DrawRect(x, y + r, t, h - r * 2)
 	surface.DrawRect(x + w - t, y + r, t, h - r * 2)
-	-- corners (centre, start angle)
-	local ri = r - t
-	for _, c in ipairs({ { x + r, y + r, 180 }, { x + w - r, y + r, 270 }, { x + w - r, y + h - r, 0 }, { x + r, y + h - r, 90 } }) do
-		for i = 0, SEG - 1 do
-			local a1 = math.rad(c[3] + 90 * i / SEG)
-			local a2 = math.rad(c[3] + 90 * (i + 1) / SEG)
-			local c1, s1, c2, s2 = math.cos(a1), math.sin(a1), math.cos(a2), math.sin(a2)
-			-- clockwise winding: outer a1 -> outer a2 -> inner a2 -> inner a1
-			quad(c[1] + c1 * r, c[2] + s1 * r, c[1] + c2 * r, c[2] + s2 * r, c[1] + c2 * ri, c[2] + s2 * ri, c[1] + c1 * ri, c[2] + s1 * ri)
+	-- corners (centre, start angle): a wide faint pass under the real one softens the edge
+	for pass = 1, 2 do
+		local ro, ri = pass == 1 and r + 0.5 or r - 0.2, pass == 1 and r - t - 0.5 or r - t + 0.2
+		surface.SetDrawColor(col.r, col.g, col.b, (col.a or 255) * (pass == 1 and 0.4 or 0.85))
+		for _, c in ipairs({ { x + r, y + r, 180 }, { x + w - r, y + r, 270 }, { x + w - r, y + h - r, 0 }, { x + r, y + h - r, 90 } }) do
+			for i = 0, SEG - 1 do
+				local a1 = math.rad(c[3] + 90 * i / SEG)
+				local a2 = math.rad(c[3] + 90 * (i + 1) / SEG)
+				local c1, s1, c2, s2 = math.cos(a1), math.sin(a1), math.cos(a2), math.sin(a2)
+				-- clockwise winding: outer a1 -> outer a2 -> inner a2 -> inner a1
+				quad(c[1] + c1 * ro, c[2] + s1 * ro, c[1] + c2 * ro, c[2] + s2 * ro, c[1] + c2 * ri, c[2] + s2 * ri, c[1] + c1 * ri, c[2] + s1 * ri)
+			end
 		end
 	end
 end
@@ -145,7 +169,7 @@ end
 function UI.Shadow(x, y, w, h, r, off, a)
 	off = off or P.S(4)
 	if off <= 0 then return end
-	draw.RoundedBox(math.max(0, math.floor(math.min(r or 0, h / 2, w / 2))), math.floor(x + off), math.floor(y + off), math.floor(w), math.floor(h), Color(C.ink.r, C.ink.g, C.ink.b, a or 200))
+	UI.Box(math.max(0, math.floor(math.min(r or 0, h / 2, w / 2))), math.floor(x + off), math.floor(y + off), math.floor(w), math.floor(h), Color(C.ink.r, C.ink.g, C.ink.b, a or 200))
 end
 
 -- the points of a rounded rectangle, clockwise (u, v = the part of a picture, 0 - 1)
@@ -205,7 +229,7 @@ function UI.Comic(x, y, w, h, r, fill, border, off, a)
 	render.SetStencilPassOperation(STENCIL_KEEP)
 	render.SetStencilCompareFunction(STENCIL_NOTEQUAL)
 	UI.Shadow(x, y, w, h, r, off, a)
-	draw.RoundedBox(r, x, y, w, h, solid(border))
+	UI.Box(r, x, y, w, h, solid(border))
 	render.SetStencilCompareFunction(STENCIL_EQUAL)
 	surface.SetDrawColor(fill)
 	surface.DrawRect(x + t, y + t, w - t * 2, h - t * 2)

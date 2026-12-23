@@ -91,7 +91,7 @@ local function openViewer(meta, mat)
 	pic:SetText("")
 	pic:Dock(FILL)
 	pic:SetCursor("hand")
-	pic:SetTooltip(P.L("sg_zoom_tip"))
+	UI.Tip(pic, P.L("sg_zoom_tip"))
 	pic.DoClick = function() zoom = not zoom end
 	pic.Paint = function(s, w, h)
 		UI.Round(0, 0, w, h, S(8), Color(6, 7, 9), C.line)
@@ -272,7 +272,7 @@ P.AddTab("shots", {
 				row.Paint = function(s, w, h)
 					UI.Round(0, 0, w, h, S(8), s:IsHovered() and C.hover or C.panel, C.line)
 					UI.DrawAvatar(r.sid, player.GetBySteamID64(r.sid or ""), S(10), S(9), S(34), 255, C.line)
-					UI.Text(UI.Fit(r.name or "?", "Praetor.BodyB", w * 0.4), "Praetor.BodyB", S(56), S(17), C.ivory, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+					UI.Name(r.name or "?", "Praetor.BodyB", S(56), S(17), C.ivory, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER, w * 0.4)
 					UI.Text(P.L("sg_by", { S = r.by or "?", V = os.date("%H:%M", r.t) }), "Praetor.Tiny", S(56), S(35), C.muted, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
 					local x = w - S(14)
 					local p = loading[r.id]

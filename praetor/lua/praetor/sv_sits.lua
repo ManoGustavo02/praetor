@@ -393,7 +393,7 @@ function P.StartSit(caller, targets, opts)
 		local c = skySpot(caller:GetPos())
 		if not c then return false, "err_sit_nosky" end
 		local id = "gen" .. nextId
-		room = { id = id, name = P.LText(srvLang(), "sit_sky"), c = c, yaw = math.Round(caller:EyeAngles().y / 90) * 90, gen = true }
+		room = { id = id, name = "@sit_sky", c = c, yaw = math.Round(caller:EyeAngles().y / 90) * 90, gen = true }
 		buildSkyRoom(room)
 	end
 

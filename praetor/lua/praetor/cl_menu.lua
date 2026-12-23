@@ -127,9 +127,11 @@ function UI.Table(parent, cols)
 					else
 						local text, c = cell, C.text
 						if istable(cell) then text, c = cell[1], cell[2] or C.text end
-						text = UI.Fit(tostring(text or ""), "Praetor.Small", col.w - S(8))
+						text = UI.PlainName(tostring(text or ""))
+						local tf = UI.FontFor(text, "Praetor.Small")
+						text = UI.Fit(text, tf, col.w - S(8))
 						local x = a == TEXT_ALIGN_RIGHT and (col.x + col.w - S(6)) or col.x
-						UI.Text(text, "Praetor.Small", x, h / 2, c, a, TEXT_ALIGN_CENTER)
+						UI.Text(text, tf, x, h / 2, c, a, TEXT_ALIGN_CENTER)
 					end
 				end
 			end
@@ -269,8 +271,8 @@ function P.CloseMenu()
 end
 
 function P.BuildMenu()
-	local w = math.min(ScrW() - S(30), S(1220))
-	local h = math.min(ScrH() - S(30), S(790))
+	local w = math.min(ScrW() - S(30), S(1340))
+	local h = math.min(ScrH() - S(30), S(850))
 	local f = vgui.Create("EditablePanel")
 	P.Menu = f
 	f:SetSize(w, h)
@@ -285,7 +287,7 @@ function P.BuildMenu()
 		UI.Window(0, 0, pw, ph, Color(C.bg.r, C.bg.g, C.bg.b, 250))
 		-- sidebar
 		local bw = UI.BW()
-		draw.RoundedBoxEx(S(14), bw, bw, side - bw, ph - bw * 2, C.panel, true, false, true, false)
+		UI.Box(S(14), bw, bw, side - bw, ph - bw * 2, C.panel, true, false, true, false)
 		UI.Rect(side, bw, bw, ph - bw * 2, C.line)
 		-- logo: "PRAETOR" in the display font with a purple drop and a wobbling star
 		local lx, ly = side / 2, S(10)

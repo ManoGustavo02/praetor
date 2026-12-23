@@ -462,7 +462,7 @@ function UI.IconEditor(editId, onSaved)
 		b:SetText("")
 		b:SetSize(S(36), S(36))
 		b:SetPos(S(64) + i * S(40), S(5))
-		b:SetTooltip(P.L("ic_size") .. " " .. (i * 2 + 1))
+		UI.Tip(b, P.L("ic_size") .. " " .. (i * 2 + 1))
 		b.Paint = function(s, w, h)
 			if mode ~= "paint" then return end
 			local on = brush == i
@@ -564,7 +564,7 @@ function UI.IconEditor(editId, onSaved)
 		UI.Round(0, 0, w - S(2), h - S(2), S(10), color, s:IsHovered() and color_white or C.ink)
 	end
 	pickSwatch.DoClick = function() UI.PickColor(color, function(c) useColor(c) tool = mode == "paint" and "brush" or "pencil" end) end
-	pickSwatch:SetTooltip(P.L("ui_pick_color"))
+	UI.Tip(pickSwatch, P.L("ui_pick_color"))
 	local rec = vgui.Create("DIconLayout", cur)
 	rec:Dock(FILL)
 	rec:DockMargin(S(8), S(5), 0, 0)
@@ -695,7 +695,7 @@ function UI.PickIcon(cur, onDone, opts)
 		b.DoClick = function() onDone(name) m:Close() end
 		if onRight then b.DoRightClick = onRight end
 		local ic = P.CustomIcons[name]
-		if ic and ic.n and ic.n ~= "" then b:SetTooltip(ic.n) end
+		if ic and ic.n and ic.n ~= "" then UI.Tip(b, ic.n) end
 		return b
 	end
 
@@ -738,7 +738,7 @@ function UI.PickIcon(cur, onDone, opts)
 			local b = g2:Add("DButton")
 			b:SetText("")
 			b:SetSize(S(48), S(48))
-			b:SetTooltip(P.L("ic_create"))
+			UI.Tip(b, P.L("ic_create"))
 			b.Paint = function(s, w, h)
 				UI.Round(0, 0, w, h, S(12), s:IsHovered() and Color(C.bronze.r, C.bronze.g, C.bronze.b, 50) or C.panel2, s:IsHovered() and C.bronze or C.lineL)
 				local c = s:IsHovered() and C.bronzeL or C.muted

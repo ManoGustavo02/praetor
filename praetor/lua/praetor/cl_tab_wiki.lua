@@ -237,7 +237,7 @@ P.AddTab("wiki", {
 					b:SetTall(S(34))
 					b:DockMargin(0, 0, S(4), S(3))
 					b:SetText("")
-					b:SetTooltip(t.sub)
+					UI.Tip(b, t.sub)
 					b.Paint = function(s, w, h)
 						local sel = cur == a
 						s.hov = UI.Lerp(s.hov or 0, s:IsHovered() and 1 or 0, 14)

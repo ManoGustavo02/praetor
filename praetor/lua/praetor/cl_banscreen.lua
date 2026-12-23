@@ -70,7 +70,7 @@ local function openScreen(d)
 		UI.Round(0, 0, w, h, S(18), Color(C.panel.r, C.panel.g, C.panel.b, 250 * a), Color(C.ink.r, C.ink.g, C.ink.b, 255 * a))
 		-- top band
 		local bw = UI.BW()
-		draw.RoundedBoxEx(S(16), bw, bw, w - bw * 2, S(64) - bw, Color(RED.r, RED.g, RED.b, 255 * a), true, true, false, false)
+		UI.Box(S(16), bw, bw, w - bw * 2, S(64) - bw, Color(RED.r, RED.g, RED.b, 255 * a), true, true, false, false)
 		UI.Rect(bw, S(64), w - bw * 2, bw, Color(C.ink.r, C.ink.g, C.ink.b, 255 * a))
 		for x = -S(64), w, S(18) do
 			surface.SetDrawColor(255, 255, 255, 10 * a)
@@ -147,7 +147,7 @@ local function openScreen(d)
 		code:Dock(LEFT)
 		code:SetWide(S(170))
 		code:DockMargin(S(8), 0, 0, 0)
-		code:SetTooltip(P.L("bs_code_tip"))
+		UI.Tip(code, P.L("bs_code_tip"))
 	end
 
 	if hasLink then
@@ -165,7 +165,7 @@ local function openScreen(d)
 		copy:DockMargin(S(8), 0, 0, 0)
 		local open = UI.Button(linkRow, P.L("bs_open_link"), "primary", "send", function() gui.OpenURL(d.d) end)
 		open:Dock(FILL)
-		open:SetTooltip(d.d)
+		UI.Tip(open, d.d)
 	end
 
 	f.Paint = function(s, w, h)

@@ -381,7 +381,7 @@ P.AddTab("security", {
 			end
 			row.DoClick = function() eventMenu(r) end
 			row.DoRightClick = row.DoClick
-			row:SetTooltip(P.Date(tonumber(r.t)) .. (r.info and r.info ~= "" and ("\n" .. r.info) or ""))
+			UI.Tip(row, P.Date(tonumber(r.t)) .. (r.info and r.info ~= "" and ("\n" .. r.info) or ""))
 		end
 
 		-- ---------------------------------------------------------- side boxes

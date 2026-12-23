@@ -3,7 +3,7 @@
 -- files: addons written for ULX or SAM can find the compatibility bridge early.
 
 Praetor = Praetor or {}
-Praetor.Version = "2.1.0"
+Praetor.Version = "2.1.1"
 
 local shared = {
 	"sh_core.lua",
@@ -168,6 +168,7 @@ if SERVER then
 	end
 	send("materials/praetor/icons/", "*.png")
 	send("materials/praetor/events/", "*.png")
+	send("materials/praetor/ui/", "*.png")
 	send("materials/praetor/", "*.png")
 	send("sound/praetor/", "*.ogg")
 	send("sound/praetor/music/", "*.mp3")

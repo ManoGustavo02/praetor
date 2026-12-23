@@ -1,3 +1,34 @@
+[h2]2.1.1[/h2]
+[b]English[/b]
+Blocks no longer leave their workspace in the custom commands, and the whole menu got a visual cleanup.
+[list]
+[*][b]Custom commands, fixed[/b]: a block could be dragged out of the workspace, and out of the menu. Now it stops at the edge, nothing is drawn outside, and at least one block always stays on the screen.
+[*][b]More room for the blocks[/b]: a new button in the corner of the workspace hides the list of commands.
+[*][b]Smooth corners[/b]: buttons, switches, boxes and labels had jagged corners. They are now round and clean in the menu, the TAB, the chat and the HUD.
+[*][b]Easier to read[/b]: letters had uneven gaps in small texts, and what you typed was glued to the edge of the box.
+[*][b]Bigger menu[/b]: more room in every tab.
+[*][b]Players and Users[/b]: the lists now show each player's picture, and in Players also what they are doing now.
+[*][b]Names with emoji[/b]: no longer show empty squares.
+[*][b]Restrictions[/b]: the game froze for more than a second when the tab opened. It now opens right away.
+[*][b]Wrong command[/b]: if you type !kikc, Praetor asks if you meant !kick.
+[*][b]Small details[/b]: new tips and sliders in the look of the menu, long texts no longer go under the arrow of the lists, and "Sky room" now shows in each player's language.
+[/list]
+
+[b]Português[/b]
+Os blocos não saem mais do espaço deles nos comandos personalizados, e o menu inteiro ganhou uma limpeza visual.
+[list]
+[*][b]Comandos personalizados, corrigido[/b]: dava para arrastar um bloco para fora do espaço de trabalho, e até do menu. Agora ele para na borda, nada é desenhado do lado de fora, e pelo menos um bloco sempre fica na tela.
+[*][b]Mais espaço para os blocos[/b]: um botão novo no canto do espaço de trabalho esconde a lista de comandos.
+[*][b]Cantos lisos[/b]: botões, chaves, caixas e etiquetas tinham os cantos serrilhados. Agora são redondos e limpos no menu, no TAB, no chat e no HUD.
+[*][b]Mais fácil de ler[/b]: as letras tinham espaços tortos nos textos pequenos, e o que você digitava ficava colado na borda da caixa.
+[*][b]Menu maior[/b]: mais espaço em todas as abas.
+[*][b]Jogadores e Usuários[/b]: as listas agora mostram a foto de cada jogador e, em Jogadores, também o que ele está fazendo.
+[*][b]Nomes com emoji[/b]: não mostram mais quadradinhos vazios.
+[*][b]Restrições[/b]: o jogo travava por mais de um segundo quando a aba abria. Agora ela abre na hora.
+[*][b]Comando errado[/b]: se você digitar !kikc, o Praetor pergunta se você quis dizer !kick.
+[*][b]Pequenos detalhes[/b]: dicas e controles deslizantes novos no estilo do menu, textos compridos não ficam mais embaixo da seta das listas, e "Sala no céu" aparece no idioma de cada jogador.
+[/list]
+
 [h2]2.1.0[/h2]
 [b]English[/b]
 A complete status over every player's head, and custom commands rebuilt from scratch: a free workspace with blocks that snap together.

@@ -1015,7 +1015,7 @@ local function build()
 		local bw = UI.BW()
 		UI.Comic(0, 0, w, h, S(14), Color(C.bg.r, C.bg.g, C.bg.b, 228 * k), Color(C.lineL.r, C.lineL.g, C.lineL.b, 255 * k), OFF, 190 * k)
 		-- header strip with the channel tabs on the left
-		draw.RoundedBoxEx(S(12), bw, bw, w - bw * 2, S(40) - bw, Color(C.panel.r, C.panel.g, C.panel.b, 214 * k), true, true, false, false)
+		UI.Box(S(12), bw, bw, w - bw * 2, S(40) - bw, Color(C.panel.r, C.panel.g, C.panel.b, 214 * k), true, true, false, false)
 		UI.Rect(bw, S(40), w - bw * 2, bw, Color(C.line.r, C.line.g, C.line.b, 255 * k))
 		-- players online: a chip with a breathing green dot
 		local txt = #player.GetAll() .. " " .. P.L("online")
@@ -1053,7 +1053,7 @@ local function build()
 		b:DockMargin(0, 0, S(4), 0)
 		surface.SetFont("Praetor.SmallB")
 		b:SetWide(S(42) + surface.GetTextSize(P.L(def.key)))
-		if def.tip then b:SetTooltip(P.L(def.tip, { V = P.Setting("chat_local_dist") or 0 })) end
+		if def.tip then UI.Tip(b, P.L(def.tip, { V = P.Setting("chat_local_dist") or 0 })) end
 		b.anim = 0
 		b.OnCursorEntered = function() UI.Sound("hover") end
 		b.Paint = function(s, w, h)
@@ -1159,7 +1159,7 @@ local function build()
 	sendB:Dock(RIGHT)
 	sendB:SetWide(S(46))
 	sendB:DockMargin(S(6), 0, 0, 0)
-	sendB:SetTooltip(P.L("chat_send"))
+	UI.Tip(sendB, P.L("chat_send"))
 
 	-- microphone (opens the voice chat while it is on)
 	local mic = vgui.Create("DButton", bottom)
@@ -1167,7 +1167,7 @@ local function build()
 	mic:Dock(RIGHT)
 	mic:SetWide(S(46))
 	mic:DockMargin(S(6), 0, 0, 0)
-	mic:SetTooltip(P.L("chat_mic_tip"))
+	UI.Tip(mic, P.L("chat_mic_tip"))
 	mic.Paint = function(s, w, h)
 		local talking = IsValid(LocalPlayer()) and LocalPlayer():IsSpeaking()
 		local on = voiceOn or talking

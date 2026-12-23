@@ -689,7 +689,7 @@ local function buildJobs(panel, f)
 			else
 				t.PaintOver = function(_, w) UI.Icon("gun", (w - 32) / 2, S(14), 32) end
 			end
-			t:SetTooltip(class)
+			UI.Tip(t, class)
 			appear(t, i)
 			wl.tiles[i] = t
 		end
@@ -874,7 +874,7 @@ local function buildShop(panel, kind)
 					end)
 					b:SetSize(S(168) - S(3) - S(20), S(34))
 					b:SetPos(S(10), S(214) - S(3) - S(44))
-					if not ok then b:SetEnabled(false) b:SetTooltip(why) card:SetTooltip(why) end
+					if not ok then b:SetEnabled(false) UI.Tip(b, why) UI.Tip(card, why) end
 					appear(card, n)
 				end
 			end
@@ -1002,7 +1002,7 @@ local function cmdCard(parent, c, tint)
 	local t = vgui.Create("DButton", parent)
 	t:SetText("")
 	t.anim = 0
-	t:SetTooltip(P.L("f4cd_" .. c[1]))
+	UI.Tip(t, P.L("f4cd_" .. c[1]))
 	t.OnCursorEntered = function() UI.Sound("hover") end
 	t.Paint = function(s, w, h)
 		s.anim = UI.Lerp(s.anim, s:IsHovered() and 1 or 0, 14)
@@ -1347,7 +1347,7 @@ function F4.Open(tabId)
 		pw, ph = pw - OFF, ph - OFF
 		UI.Window(0, 0, pw, ph, Color(C.bg.r, C.bg.g, C.bg.b, 250))
 		local bw = UI.BW()
-		draw.RoundedBoxEx(S(14), bw, bw, side - bw, ph - bw * 2, C.panel, true, false, true, false)
+		UI.Box(S(14), bw, bw, side - bw, ph - bw * 2, C.panel, true, false, true, false)
 		UI.Rect(side, bw, bw, ph - bw * 2, C.line)
 		UI.Rect(side + S(18), S(61), pw - side - S(36), 2, Color(C.line.r, C.line.g, C.line.b, 160))
 	end

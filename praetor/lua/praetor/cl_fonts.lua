@@ -67,18 +67,22 @@ local function plainChar(c)
 	if c >= 0x1F130 and c <= 0x1F149 then return string.char(65 + c - 0x1F130) end -- 🄰
 	if c >= 0x1F150 and c <= 0x1F169 then return string.char(65 + c - 0x1F150) end -- 🅐
 	if c >= 0x1F170 and c <= 0x1F189 then return string.char(65 + c - 0x1F170) end -- 🅰
+	-- emoji and the marks that go with them, and a few ornaments: no font in the game has them
+	if c >= 0x1F000 and c <= 0x1FAFF then return "" end
+	if (c >= 0xFE00 and c <= 0xFE0F) or c == 0x200D or c == 0x20E3 or (c >= 0xA980 and c <= 0xA9DF) or (c >= 0xE0000 and c <= 0xE01FF) then return "" end
 	return LETTERLIKE[c]
 end
 function P.UI.PlainName(text)
-	if not isstring(text) or not text:find("[\240-\244\226\239]") then return text end
+	if not isstring(text) or not text:find("[\240-\244\226\234\239]") then return text end
 	local hit = plainCache[text]
 	if hit then return hit end
 	local ok, out = pcall(function()
 		local parts = {}
 		for _, c in utf8.codes(text) do parts[#parts + 1] = plainChar(c) or utf8.char(c) end
-		return table.concat(parts)
+		-- what was taken out may leave spaces in a row
+		return (table.concat(parts):gsub("%s+", " "):gsub("^%s+", ""):gsub("%s+$", ""))
 	end)
-	out = ok and out or text
+	out = ok and out ~= "" and out or text
 	if plainCount > 2000 then plainCache, plainCount = {}, 0 end
 	plainCache[text] = out
 	plainCount = plainCount + 1

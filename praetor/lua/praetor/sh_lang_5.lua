@@ -1381,3 +1381,16 @@ P.AddPhrases("pt", {
 })
 
 -- <<< 2.1.0
+
+-- >>> 2.1.1
+P.AddPhrases("en", {
+	cu_tool_5 = "More room for the blocks (hides the list)",
+	n_did_you_mean = "That command does not exist. Did you mean {S}?",
+})
+
+P.AddPhrases("pt", {
+	cu_tool_5 = "Mais espaço para os blocos (esconde a lista)",
+	n_did_you_mean = "Esse comando não existe. Você quis dizer {S}?",
+})
+
+-- <<< 2.1.1

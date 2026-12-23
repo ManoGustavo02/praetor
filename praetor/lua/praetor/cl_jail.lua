@@ -88,7 +88,7 @@ function P.DrawJailSign(ply, info)
 
 	UI.Round(x + 10, y + 12, w, h, 26, Color(C.ink.r, C.ink.g, C.ink.b, 200))
 	UI.Round(x, y, w, h, 26, Color(C.panel.r, C.panel.g, C.panel.b, 252), C.ink, 6)
-	draw.RoundedBoxEx(20, x + 6, y + 6, w - 12, bandH - 6, C.crimson, true, true, false, false)
+	UI.Box(20, x + 6, y + 6, w - 12, bandH - 6, C.crimson, true, true, false, false)
 	UI.Icon("jail", x + pad, y + (bandH - 48) / 2 + 3, 48)
 	draw.SimpleText(tag, "Praetor.OH.Tag", x + pad + 62, y + bandH / 2 + 3, color_white, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
 	UI.Round(x + w - pad - timeW - 34, y + 15, timeW + 40, bandH - 26, 25, Color(C.ink.r, C.ink.g, C.ink.b, 150))
@@ -168,7 +168,7 @@ hook.Add("HUDPaint", "Praetor.JailHUD", function()
 	UI.Comic(x, y, w, h, S(16), A(C.panel, 0.97), A(C.edge), S(5), 200 * a)
 	-- header: JAILED, and the record number on the right
 	local bw = UI.BW()
-	draw.RoundedBoxEx(S(13), x + bw, y + bw, w - bw * 2, headH - bw, A(C.crimson), true, true, false, false)
+	UI.Box(S(13), x + bw, y + bw, w - bw * 2, headH - bw, A(C.crimson), true, true, false, false)
 	for i = 0, 5 do -- hazard stripes fading to the right
 		local sx = x + w - S(150) + i * S(26)
 		draw.NoTexture()

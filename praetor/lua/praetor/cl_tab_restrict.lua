@@ -16,7 +16,7 @@ local MODES = {
 
 -- picture of an item: icon file, or the kind icon
 local function drawItemIcon(info, kind, x, y, size, alpha)
-	local m = P.RestrictMat(info and info.icon)
+	local m = P.RestrictMat(info and P.RestrictIcon(info))
 	if m then
 		surface.SetMaterial(m)
 		surface.SetDrawColor(255, 255, 255, alpha or 255)
@@ -126,7 +126,7 @@ local function openBrowser(startKind)
 				local t = grid:Add("DButton")
 				t:SetText("")
 				t:SetSize(S(112), S(124))
-				t:SetTooltip(it.name .. "\n" .. it.c .. (it.cat ~= "" and ("\n" .. it.cat) or ""))
+				UI.Tip(t, it.name .. "\n" .. it.c .. (it.cat ~= "" and ("\n" .. it.cat) or ""))
 				t.hov = 0
 				t.Paint = function(s2, w, h)
 					s2.hov = UI.Lerp(s2.hov, s2:IsHovered() and 1 or 0, 14)
@@ -306,7 +306,7 @@ P.AddTab("restrict", {
 				UI.Text(UI.Fit(sub, "Praetor.Tiny", w), "Praetor.Tiny", 0, S(50), C.dim)
 			end
 			local copy = UI.Button(head, "", "subtle", "copy", function() SetClipboardText(class) UI.Sound("click") end)
-			copy:SetTooltip(P.L("rs_copy"))
+			UI.Tip(copy, P.L("rs_copy"))
 			copy:SetSize(S(26), S(22))
 			head.PerformLayout = function(s2, w) copy:SetPos(w - S(26), S(28)) end
 
@@ -322,7 +322,7 @@ P.AddTab("restrict", {
 			for i, md in ipairs(MODES) do
 				local b = vgui.Create("DButton", grid)
 				b:SetText("")
-				b:SetTooltip(P.L(md.d))
+				UI.Tip(b, P.L(md.d))
 				b.Paint = function(s2, w, h)
 					local cur = P.Restrict[state.sel]
 					local on = (cur and cur.m or "free") == md.id
@@ -429,28 +429,39 @@ P.AddTab("restrict", {
 					end
 				end
 			end
-			-- then every other item of the server
-			if not state.only then
-				for _, kind in ipairs(P.RestrictKinds) do
-					if state.kind == "all" or state.kind == kind then
-						for _, it in ipairs(P.RestrictCatalog(kind)) do
-							local k = P.RestrictKey(kind, it.c)
-							if not seen[k] and match(it, it.c) then
-								seen[k] = true
-								rows[#rows + 1] = { key = k, k = kind, c = it.c, info = it }
-							end
-						end
-					end
-				end
-			end
-			-- blacklist, admin only, ranks, then the free ones; by name inside
+			-- blacklist, admin only, ranks; by name inside
 			local order = { block = 1, staff = 2, rank = 3 }
 			table.sort(rows, function(a, b)
-				local ra, rb = P.Restrict[a.key], P.Restrict[b.key]
-				local oa, ob = ra and order[ra.m] or 4, rb and order[rb.m] or 4
+				local oa, ob = order[P.Restrict[a.key].m] or 4, order[P.Restrict[b.key].m] or 4
 				if oa ~= ob then return oa < ob end
 				return tostring(a.info.name):lower() < tostring(b.info.name):lower()
 			end)
+			-- then the other items of the server. The lists are already in order: only the first
+			-- ones that fit are taken, one from each list at a time, and the rest is just counted
+			local total = #rows
+			if not state.only then
+				local lists, at = {}, {}
+				for _, kind in ipairs(P.RestrictKinds) do
+					if state.kind == "all" or state.kind == kind then lists[#lists + 1] = P.RestrictCatalog(kind) at[#lists] = 1 end
+				end
+				local function skip(n)
+					local l, a = lists[n], at[n]
+					while l[a] and (seen[l[a].key] or not (q == "" or l[a].low:find(q, 1, true) or l[a].c:find(q, 1, true) or l[a].cat:lower():find(q, 1, true))) do a = a + 1 end
+					at[n] = a
+					return l[a]
+				end
+				while #rows <= MAX_ROWS do
+					local best, bn
+					for n = 1, #lists do
+						local it = skip(n)
+						if it and (not best or it.low < best.low) then best, bn = it, n end
+					end
+					if not best then break end
+					at[bn] = at[bn] + 1
+					rows[#rows + 1] = { key = best.key, k = best.k, c = best.c, info = best }
+				end
+				if q == "" then for _, l in ipairs(lists) do total = total + #l end else total = #rows end
+			end
 			if #rows == 0 then
 				local e = vgui.Create("DPanel", sc)
 				e:Dock(TOP)
@@ -468,7 +479,7 @@ P.AddTab("restrict", {
 					more:Dock(TOP)
 					more:SetTall(S(40))
 					more.Paint = function(_, w, h)
-						UI.Text(P.L("rs_more", { V = MAX_ROWS, M = #rows }), "Praetor.Small", w / 2, h / 2, C.dim, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+						UI.Text(P.L("rs_more", { V = MAX_ROWS, M = math.max(total, #rows) }), "Praetor.Small", w / 2, h / 2, C.dim, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
 					end
 					break
 				end
@@ -538,7 +549,16 @@ P.AddTab("restrict", {
 			if state.sel and not P.Restrict[state.sel] then state.sel = nil end
 			showDetail()
 		end)
-		refresh()
 		showDetail()
+		-- the first time the lists are made little by little, with a notice, instead of the game
+		-- stopping for more than a second
+		local wait = vgui.Create("DPanel", sc)
+		wait:Dock(TOP)
+		wait:SetTall(S(120))
+		wait.Paint = function(_, w, h)
+			UI.IconRot("reload", w / 2 - 16, S(24), 32, RealTime() * -200 % 360)
+			UI.Text(P.L("ui_loading"), "Praetor.SmallB", w / 2, S(80), C.muted, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+		end
+		if not P.RestrictWarm(function() refresh() end) then refresh() end
 	end,
 })

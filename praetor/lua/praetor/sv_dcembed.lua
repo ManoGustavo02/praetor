@@ -12,6 +12,8 @@ local DC = P.DC
 
 local function lang() return P.Setting("webhook_lang") end
 local function T(k, a, f) return P.LText(lang(), k, a, f) end
+-- "@sit_sky": the room made by the server, in the language of the webhook
+local function room(v) v = tostring(v or "") return v:sub(1, 1) == "@" and T(v:sub(2)) or v end
 DC.T = T
 
 local function esc(s) return (tostring(s or ""):gsub("([\\%*_~`|>%[%]])", "\\%1")) end
@@ -142,8 +144,8 @@ local CARDS = {
 	l_report_claim = { e = "🙋", c = "sky", who = "wh_staff", body = function(a) return { { "wh_report", "**#" .. tostring(a.V) .. "**" } } end },
 	l_report_drop = { e = "↩️", c = "grey", who = "wh_player", body = function(a) return { { "wh_report", "**#" .. tostring(a.V) .. "**" } } end },
 	l_report_close = { e = "✅", c = "green", who = "wh_staff", body = function(a) return { { "wh_report", "**#" .. tostring(a.V) .. "**" } }, a.V2, "wh_verdict" end },
-	l_sit_start = { e = "🎧", c = "sky", who = "wh_staff", target = "wh_with", body = function(a) return { { "wh_room", esc(a.V) } } end },
-	l_sit_end = { e = "🚪", c = "grey", who = "wh_staff", body = function(a) return { { "wh_room", esc(a.V) }, { "wh_lasted", "**" .. tostring(a.V2) .. "**" } } end },
+	l_sit_start = { e = "🎧", c = "sky", who = "wh_staff", target = "wh_with", body = function(a) return { { "wh_room", esc(room(a.V)) } } end },
+	l_sit_end = { e = "🚪", c = "grey", who = "wh_staff", body = function(a) return { { "wh_room", esc(room(a.V)) }, { "wh_lasted", "**" .. tostring(a.V2) .. "**" } } end },
 	-- ranks
 	l_setrank = { e = "👑", c = "purple", pic = "T", body = function(a)
 		local function name(id) local r = P.Ranks[id or ""] return esc(r and r.display or id or "?") end

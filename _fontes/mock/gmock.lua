@@ -308,7 +308,15 @@ end
 function draw.NoTexture() curmat = { p = "#white" } end
 local function tex(x, y, w, h, a) PY:texrect(curmat.p, x, y, w, h, dc.r, dc.g, dc.b, dc.a or 255, a or 0) end
 function surface.DrawTexturedRect(x, y, w, h) tex(x, y, w, h) end
-surface.DrawTexturedRectUV = surface.DrawTexturedRect
+-- cantos do UI.Box: um quarto do círculo; o resto ignora o uv
+function surface.DrawTexturedRectUV(x, y, w, h, u1, v1, u2, v2)
+	if curmat.p:find("ui/circle", 1, true) then
+		local c = v1 == 0 and (u1 == 0 and "1000" or "0100") or (u1 == 0 and "0010" or "0001")
+		PY:quarter(w, x, y, c, dc.r, dc.g, dc.b, dc.a or 255)
+		return
+	end
+	tex(x, y, w, h)
+end
 function surface.DrawTexturedRectRotated(x, y, w, h, a) tex(x - w / 2, y - h / 2, w, h, a) end
 function draw.RoundedBox(r, x, y, w, h, c) PY:rbox(r, x, y, w, h, c.r, c.g, c.b, c.a or 255, "1111") end
 function draw.RoundedBoxEx(r, x, y, w, h, c, a, b, d, e)

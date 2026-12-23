@@ -12,7 +12,7 @@ local function infoRows(ply)
 		{ P.L("pl_health"), ply:Health() .. " / " .. ply:GetMaxHealth() },
 		{ P.L("pl_armor"), tostring(ply:Armor()) },
 		{ P.L("sb_hours"), P.FormatHours(P.PlayTime(ply)) },
-		{ P.L("sb_ping"), tostring(ply:Ping()) },
+		{ "Ping", ply:IsBot() and "BOT" or ply:Ping() .. " ms" },
 		{ P.L("pl_authority"), P.IsOwner(ply) and P.L("owner") or tostring(P.Authority(ply)) },
 	}
 	if P.IsDarkRP() then rows[#rows + 1] = { P.L("sb_job"), ply.getDarkRPVar and ply:getDarkRPVar("job") or team.GetName(ply:Team()) } end
@@ -103,7 +103,7 @@ P.AddTab("players", {
 				return n
 			end, "shield" },
 			{ P.L("st_reports"), function() return P.OpenReports or 0 end, "flag" },
-			{ P.L("st_map"), function() return game.GetMap() end, "anchor" },
+			{ P.L("st_map"), function() return game.GetMap() end, "map" },
 		}
 		for _, t in ipairs(tiles) do
 			local s = UI.Stat(stats, t[1], t[2], t[3])
@@ -146,7 +146,17 @@ P.AddTab("players", {
 					tbl:AddRow({
 						function(x, _, w, h)
 							if not IsValid(p) then return end
-							UI.Name(p:Nick(), "Praetor.BodyB", x, h / 2, selected == p and C.bronzeL or C.ivory, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER, w - S(8))
+							local sz = h - S(12)
+							UI.DrawAvatar(p:SteamID64(), p, x - S(2), S(6), sz, 255, UI.AvatarFrame(p), p:Nick())
+							x, w = x + sz + S(10), w - sz - S(18)
+							-- under the name, what the player is doing now
+							local st = P.Status and P.Status(p)[1]
+							local ny = st and h / 2 - S(8) or h / 2
+							UI.Name(p:Nick(), "Praetor.BodyB", x, ny, selected == p and C.bronzeL or C.ivory, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER, w)
+							if st then
+								UI.Icon(st[3], x, h / 2 + S(9) - 8, 16)
+								UI.Text(UI.Fit(st[2], "Praetor.Tiny", w - S(22)), "Praetor.Tiny", x + 16 + S(5), h / 2 + S(9), P.LerpColor(0.45, st[4], color_white), TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+							end
 						end,
 						function(x, _, w, h)
 							if not IsValid(p) then return end
@@ -156,7 +166,7 @@ P.AddTab("players", {
 						function(x, _, w, h) if IsValid(p) then UI.Text(P.FormatHours(P.PlayTime(p)), "Praetor.Small", x + w - S(6), h / 2, C.muted, TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER) end end,
 						function(x, _, w, h) if IsValid(p) then UI.Text(p:Ping(), "Praetor.Small", x + w - S(6), h / 2, C.text, TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER) end end,
 					}, {
-						accent = selected == p and C.bronze or nil,
+						accent = selected == p and C.bronze or nil, h = S(46),
 						onClick = function() selected = p detail(right, p) end,
 						onRight = function() P.PlayerMenu(p) end,
 					})

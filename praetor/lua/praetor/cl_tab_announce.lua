@@ -215,7 +215,7 @@ local function buildEditor(right, it, canManage, onDeleted)
 		UI.Icon("pen", w - S(24), (h - 16) / 2, 16, Color(255, 255, 255, 140))
 	end
 	iconBtn.DoClick = function() UI.PickIcon(it.icon, function(name) it.icon = name end) end
-	iconBtn:SetTooltip(P.L("an_icon_tip"))
+	UI.Tip(iconBtn, P.L("an_icon_tip"))
 	for _, c in ipairs(COLORS) do
 		local b = vgui.Create("DButton", look)
 		b:SetText("")
@@ -232,7 +232,7 @@ local function buildEditor(right, it, canManage, onDeleted)
 	local custom = UI.Swatch(look, Color(it.col.r, it.col.g, it.col.b), function(c) it.col = { r = c.r, g = c.g, b = c.b } end)
 	custom:Dock(LEFT)
 	custom:SetWide(S(36))
-	custom:SetTooltip(P.L("an_custom_col"))
+	UI.Tip(custom, P.L("an_custom_col"))
 
 	-- when, time on screen, who
 	if canManage then
@@ -320,7 +320,7 @@ local function buildEditor(right, it, canManage, onDeleted)
 		end)
 		del:Dock(LEFT)
 		del:SetWide(S(40))
-		del:SetTooltip(P.L("an_delete"))
+		UI.Tip(del, P.L("an_delete"))
 	end
 end
 

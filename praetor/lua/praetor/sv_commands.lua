@@ -151,6 +151,36 @@ end
 
 local menuWords = { menu = true, praetor = true, p = true, admin = true }
 
+-- how many letters change from one word to the other (two swapped letters count as one)
+local function distance(a, b)
+	local prev2, prev = nil, {}
+	for j = 0, #b do prev[j] = j end
+	for i = 1, #a do
+		local cur = { [0] = i }
+		for j = 1, #b do
+			local same = a:byte(i) == b:byte(j) and 0 or 1
+			cur[j] = math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + same)
+			if prev2 and i > 1 and j > 1 and a:byte(i) == b:byte(j - 1) and a:byte(i - 1) == b:byte(j) then cur[j] = math.min(cur[j], prev2[j - 2] + 1) end
+		end
+		prev2, prev = prev, cur
+	end
+	return prev[#b]
+end
+
+-- "!kikc" -> kick: the closest command this player may use, or nil
+function P.ClosestCommand(ply, name)
+	if #name < 3 or #name > 20 then return nil end
+	local best, bd
+	local function try(word, id)
+		if math.abs(#word - #name) > 2 then return end
+		local d = distance(name, word)
+		if d <= (#name <= 4 and 1 or 2) and (not bd or d < bd or (d == bd and word < best)) and P.CanRun(ply, P.Commands[id]) then best, bd = word, d end
+	end
+	for id in pairs(P.Commands) do try(id, id) end
+	for al, id in pairs(P.Aliases) do if P.Commands[id] then try(al, id) end end
+	return best
+end
+
 hook.Add("PlayerSay", "Praetor.Commands", function(ply, text, teamChat)
 	text = P.Trim(text)
 	if text == "" then return end
@@ -204,6 +234,11 @@ hook.Add("PlayerSay", "Praetor.Commands", function(ply, text, teamChat)
 	end
 	if not def then
 		if P.ChatBlocked and P.ChatBlocked(ply, text) then return "" end
+		-- a command with a wrong letter: say which one it looks like
+		if first == "!" and not silent then
+			local near = P.ClosestCommand(ply, name)
+			if near then timer.Simple(0, function() if IsValid(ply) then P.Notify(ply, "n_did_you_mean", { S = "!" .. near }) end end) end
+		end
 		-- "//ooc", "/advert", "/pm"... of DarkRP and other addons still go to the chat log
 		P.Log("chat", teamChat and "l_chat_team" or "l_chat", { A = P.LogPly(ply), V = P.Str(text, 300) }, { ply })
 		return

@@ -230,7 +230,7 @@ P.AddTab("restart", {
 					UI.Text(t, "Praetor.BodyB", S(30), h / 2, C.ivory, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
 					UI.Text(hov and "x" or "", "Praetor.BodyB", w - S(12), h / 2 - 1, C.crimsonL, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
 				end
-				b:SetTooltip(P.L("rst_time_del"))
+				UI.Tip(b, P.L("rst_time_del"))
 				b.DoClick = function()
 					UI.Sound("click")
 					table.remove(cfg.times, i)

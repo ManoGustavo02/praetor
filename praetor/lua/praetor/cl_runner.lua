@@ -85,7 +85,9 @@ end)
 -- ------------------------------------------------------------------ run dialog
 
 local function argLabel(a)
-	return P.L("arg_" .. (a.h or a.t), nil, a.h or a.t)
+	local t = P.L("arg_" .. (a.h or a.t), nil, a.h or a.t)
+	local first = P.Chars(t)[1] or ""
+	return P.Upper(first) .. t:sub(#first + 1)
 end
 
 -- Opens a dialog to fill the arguments of command `id`. `target`: SteamID64 to pre-fill.
@@ -174,7 +176,7 @@ function P.RunDialog(id, target, presets)
 			ctl = UI.Combo(sc, opts, pre or game.GetMap())
 			getters[i] = function() local _, d = ctl:GetSelected() return d or "" end
 		else
-			ctl = UI.Entry(sc, a.h or "", pre or (a.d ~= nil and tostring(a.d) or ""))
+			ctl = UI.Entry(sc, argLabel(a), pre or (a.d ~= nil and tostring(a.d) or ""))
 			if a.t == "number" then ctl:SetNumeric(true) end
 			getters[i] = function() return ctl:GetValue() end
 		end
@@ -472,7 +474,7 @@ do
 	function PANEL:Setup(a, tint)
 		self.a = a
 		self.tint = tint or C.bronze
-		self:SetTooltip(a.label)
+		UI.Tip(self, a.label)
 		return self
 	end
 
@@ -615,7 +617,7 @@ function P.ActionPages(parent, ply)
 		for i, g in ipairs(order) do
 			local b = vgui.Create("DButton", box)
 			b:SetText("")
-			b:SetTooltip(P.L("qa_g_" .. g))
+			UI.Tip(b, P.L("qa_g_" .. g))
 			b.hov = 0
 			b.OnCursorEntered = function() UI.Sound("hover") end
 			b.DoClick = function() if current ~= g then UI.Sound("tab") show(g, true) end end

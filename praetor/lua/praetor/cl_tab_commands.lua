@@ -122,7 +122,7 @@ P.AddTab("commands", {
 							{ P.L("cmd_make_bind"), nil, function() P.OpenMenu("shortcuts", { line = c.id }) end },
 						})
 					end
-					b:SetTooltip(table.concat(c.al or {}, ", ") ~= "" and (P.L("cmd_aliases") .. ": " .. table.concat(c.al, ", ")) or nil)
+					UI.Tip(b, table.concat(c.al or {}, ", ") ~= "" and (P.L("cmd_aliases") .. ": " .. table.concat(c.al, ", ")) or nil)
 				end
 			end
 		end
@@ -157,7 +157,7 @@ P.AddTab("shortcuts", {
 		local silent
 		if P.MyHas("silent") then
 			silent = UI.Toggle(bar, P.L("bind_silent"), "eye", false)
-			silent:SetTooltip(P.L("run_silent"))
+			UI.Tip(silent, P.L("run_silent"))
 			silent:SetFont("Praetor.Small")
 			silent.GetChecked = function(s) return s:GetValue() end
 			silent:SizeToLabel(S(12))

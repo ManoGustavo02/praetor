@@ -119,6 +119,14 @@ class B:
             if len(s.masks) < 3000: s.masks[k] = m
         s.blit(m, x + s.ox, y + s.oy, (r, g, b), a)
 
+    def quarter(s, rad, x, y, c, r, g, b, a):
+        rad = int(rad); k = ("q", rad, c); m = s.masks.get(k)
+        if m is None:
+            b4 = Image.new("L", (rad * 8, rad * 8), 0); ImageDraw.Draw(b4).ellipse((0, 0, rad * 8 - 1, rad * 8 - 1), fill=255)
+            i = c.index("1"); ox, oy = (i % 2) * rad * 4, (i // 2) * rad * 4
+            m = s.masks[k] = b4.crop((ox, oy, ox + rad * 4, oy + rad * 4)).resize((rad, rad), Image.BOX)
+        s.blit(m, x + s.ox, y + s.oy, (r, g, b), a)
+
     def poly(s, pts, r, g, b, a):
         P = [(float(pts[i][1]), float(pts[i][2])) for i in range(1, len(pts) + 1)]
         x0, y0 = math.floor(min(p[0] for p in P)), math.floor(min(p[1] for p in P))

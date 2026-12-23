@@ -139,9 +139,9 @@ P.AddTab("logs", {
 		local live = UI.Tool(bar, UI.Toggle(bar, P.L("log_live"), nil, state.live), S(124), RIGHT)
 		local search = UI.Tool(bar, UI.Entry(bar, P.L("log_search"), state.q), nil, FILL)
 		local who = UI.Tool(bar2, UI.PlayerPick(bar2, state.sid), nil, FILL)
-		live:SetTooltip(P.L("log_live_tip"))
+		UI.Tip(live, P.L("log_live_tip"))
 		local crash = P.MyHas("crash_logs") and UI.Tool(bar, UI.Toggle(bar, P.L("log_crash"), "skull", state.sess ~= nil), S(184), RIGHT) or nil
-		if crash then crash:SetTooltip(P.L("log_crash_tip")) end
+		if crash then UI.Tip(crash, P.L("log_crash_tip")) end
 
 		-- "before the crash" banner with the list of old sessions
 		local banner = vgui.Create("DPanel", panel)
